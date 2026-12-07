@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { dismissInteraction, saveInteractionFromEditor } from "../lib/interactionActions";
+import {lifecycleEnabled,lifecycleAvailable} from "../lib/calendarSourceLifecycle";
+import {manualRequest} from "../lib/sharedCalendarClient";
+import {notifyNetworkingDataChanged} from "../lib/networkingDataRevision";
 import { interactionLabel } from "../lib/format";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { Button } from "./ui/Button";
@@ -43,6 +46,24 @@ export function InteractionEditorDialog({ contact, interaction, open, onClose, o
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState("");
+
+  type GuestChoice={event:string;guest:string;label:string;revision:number;evidence:string;contacts:number};
+  const [scope,setScope]=useState<{key:string;synced:boolean;lines:GuestChoice[]}|null>(null);
+  const [guest,setGuest]=useState(""),[retry,setRetry]=useState(0),[readFailed,setReadFailed]=useState(false);
+  const scopeKey=interaction?.id+":"+contact.id;
+  useEffect(()=>{
+    if(!lifecycleEnabled||!open||!interaction?.id)return;
+    let active=true;setScope(null);setReadFailed(false);setGuest("");
+    const interactionId=interaction.id;
+    lifecycleAvailable().then(enabled=>enabled?manualRequest({operation:"profile_lines",interaction:interactionId,contact:contact.id}):{synced:false,lines:[]}).then(r=>{
+      if(typeof r.synced!=="boolean"||!Array.isArray(r.lines))throw Error();
+      if(active){setScope({...r,key:scopeKey});if(r.lines.length===1)setGuest("0");}
+    }).catch(()=>{if(active)setReadFailed(true);});
+    return ()=>{active=false;};
+  },[contact.id,interaction?.id,open,scopeKey,retry]);
+  const unknown=lifecycleEnabled&&scope?.key!==scopeKey;
+  const synced=lifecycleEnabled&&!unknown&&scope?.synced;
+  const line=synced && guest!==""?scope?.lines[Number(guest)]:null;
 
   useEffect(() => {
     if (!open) return;
@@ -91,7 +112,7 @@ export function InteractionEditorDialog({ contact, interaction, open, onClose, o
   }
 
   async function remove() {
-    if (!interaction?.id || saving || deleting) return;
+    if (!interaction?.id || saving || deleting || unknown) return;
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
@@ -100,14 +121,24 @@ export function InteractionEditorDialog({ contact, interaction, open, onClose, o
     setDeleting(true);
     setMessage("");
     try {
-      await dismissInteraction(interaction.id, {
+      if(synced){
+        if(!line)return;
+        const r=await manualRequest({operation:"manager_edit",intent:"toggle",contact:null,event:line.event,guest:line.guest,revision:line.revision,evidence:line.evidence});
+        if(r?.revision!==line.revision+1)throw Error("unconfirmed");
+        notifyNetworkingDataChanged();
+      }else await dismissInteraction(interaction.id, {
         source: "interaction_editor",
         preventReimport
       });
       onSaved?.();
       onClose();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No pude eliminar la interaccion.");
+      if(synced){
+        // A missing receipt does not mean the toggle rolled back. Reload before another decision.
+        setConfirmingDelete(false);setScope(null);setGuest("");setRetry(n=>n+1);
+        notifyNetworkingDataChanged();
+        setMessage("No pudimos confirmar la omisión. Revisa el estado actualizado antes de volver a intentarlo.");
+      }else setMessage(error instanceof Error ? error.message : "No pude eliminar la interaccion.");
     } finally {
       setDeleting(false);
     }
@@ -202,7 +233,13 @@ export function InteractionEditorDialog({ contact, interaction, open, onClose, o
             />
           </label>
 
-          {interaction && confirmingDelete ? (
+          {synced && confirmingDelete && <div>
+            <p>Esta cita dejará de aparecer en el historial del contacto. Podrás recuperarla desde Gestionar citas</p>
+            {scope!.lines.length>1 && <label className="field"><span>Invitado</span><select value={guest} onChange={e=>setGuest(e.target.value)}>
+              <option value="">Selecciona el invitado</option>{scope!.lines.map((l,i)=><option key={l.event+l.guest} value={i}>{l.label}</option>)}</select></label>}
+            {line && line.contacts>1 && <small>Esta participación está vinculada a {line.contacts} contactos. Se omitirá para todos ellos.</small>}
+          </div>}
+          {interaction && confirmingDelete && !synced ? (
             <label className="interaction-delete-option">
               <input
                 checked={preventReimport}
@@ -220,14 +257,15 @@ export function InteractionEditorDialog({ contact, interaction, open, onClose, o
         {message ? <div className="modal-message danger-text">{message}</div> : null}
 
         <footer className="modal-actions">
-          {interaction ? (
-            <Button disabled={saving || deleting} onClick={remove} tone="danger">
-              {deleting ? "Eliminando..." : confirmingDelete ? "Eliminar de la app" : "Eliminar"}
+          {interaction && unknown && readFailed && <Button onClick={()=>setRetry(n=>n+1)}>Reintentar lectura</Button>}
+          {interaction && !unknown && (!synced || !!scope?.lines.length) ? (
+            <Button disabled={saving || deleting || (!!synced && confirmingDelete && !line)} onClick={remove} tone="danger">
+              {synced?"Omitir cita":deleting ? "Eliminando..." : confirmingDelete ? "Eliminar de la app" : "Eliminar"}
             </Button>
           ) : null}
           {confirmingDelete ? (
             <Button disabled={deleting} onClick={() => setConfirmingDelete(false)}>
-              Cancelar eliminacion
+              {synced?"Cancelar":"Cancelar eliminacion"}
             </Button>
           ) : (
             <>

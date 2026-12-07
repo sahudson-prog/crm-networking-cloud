@@ -212,7 +212,8 @@ test('panel stays independent and confirmed; AuthGate change is presentation-onl
   assert.doesNotMatch(panel, /Invitation|admin_update_invitation|registrations_enabled/);
   assert.match(read('AdminMaintenancePage.tsx'), /<PublicRegistrationAdminPanel \/>/);
   const landing = read('PublicLanding.tsx');
-  assert.match(landing, /registration.enabled \? "Crear mi cuenta" : "Entrar con mi invitación"/);
+  assert.match(landing, /registration.status === "ready" && registration.enabled/);
+  assert.match(landing, /!checking &&/);
   assert.match(landing, /¿Sin invitación\? La mejor recomendación es la de alguien que ya la usa: pídésela\./);
   assert.doesNotMatch(landing, /El registro libre está disponible|No necesitas una invitación/);
   assert.equal((landing.match(/href="\/ingresar"/g) || []).length, 2);

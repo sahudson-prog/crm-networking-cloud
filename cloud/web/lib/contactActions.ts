@@ -1,3 +1,4 @@
+import { sharedCalendarBuild } from "./sharedCalendarEnvironment";
 import { supabase } from "./supabaseClient";
 import { notifyNetworkingDataChanged } from "./networkingDataRevision";
 import { cleanContactCompany, cleanContactRole } from "./format";
@@ -7,6 +8,8 @@ import { networkingWriteContext } from "./networkingCycles";
 import type { ContactRow } from "./readModel";
 import { measureOperation } from "./operationDiagnostics";
 import { INVALID_PHONE_MESSAGE, isValidPhone } from "./phoneValidation";
+import { normalizeEmail } from "./emailValidation";
+export { isValidEmail, normalizeEmail } from "./emailValidation";
 export { isValidPhone } from "./phoneValidation";
 
 export const NETWORKING_STATUSES = [
@@ -29,6 +32,7 @@ export type ContactEditorInput = {
   isHeadhunter: boolean;
   headhunterDomains: string[];
   emails: string[];
+  originalEmails?: string[];
   phones: string[];
   objectiveIds?: string[];
   source?: string;
@@ -450,7 +454,11 @@ export async function saveContactFromEditor(input: ContactEditorInput) {
     }
 
     if (!contactId) throw new Error("No pude determinar el ID del contacto.");
-    await replaceContactEmails(userId, contactId, normalized.emails);
+    if (process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED==="1" && sharedCalendarBuild() && (input.originalEmails || isCreate)) {
+      await updateVisibleEmails(userId, contactId, input.originalEmails??[], normalized.emails);
+    } else {
+      await replaceContactEmails(userId, contactId, normalized.emails);
+    }
     await replaceContactPhones(userId, contactId, normalized.phones);
     if (normalized.objectiveIds !== undefined) {
       await setContactObjectiveAssignments({
@@ -548,14 +556,23 @@ async function readContactSnapshot(userId: string, contactId: string | undefined
   return { contact, emails: emails ?? [], phones: phones ?? [] };
 }
 
-async function replaceContactEmails(userId: string, contactId: string, emails: string[]) {
+// Only remove addresses that the editor actually displayed. Calendar enrichment is append-only.
+async function updateVisibleEmails(userId:string,contactId:string,original:string[],emails:string[]){
+  if(!supabase)throw Error("Supabase no esta configurado.");
+  const {error}=await supabase.rpc("contact_email_delta_v1",{p_contact:contactId,p_before:uniqueClean(original.map(normalizeEmail).filter(Boolean)),p_after:emails});
+  if(error?.code==="PGRST202"){
+    // Before the DEV migration is installed, scope the legacy writer to the form's original snapshot.
+    await replaceContactEmails(userId,contactId,emails,original);return;
+  }
+  if(error)throw error;
+}
+async function replaceContactEmails(userId: string, contactId: string, emails: string[], visible?:string[]) {
   if (!supabase) throw new Error("Supabase no esta configurado.");
-  const { error: deleteError } = await supabase
-    .from("contact_emails")
-    .delete()
-    .eq("user_id", userId)
-    .eq("contact_id", contactId);
-  if (deleteError) throw deleteError;
+  if(!visible || visible.length){
+    const deletion=supabase.from("contact_emails").delete().eq("user_id",userId).eq("contact_id",contactId);
+    const {error}=await (visible ? deletion.in("normalized_email",visible.map(normalizeEmail)) : deletion);
+    if(error)throw error;
+  }
   if (!emails.length) return;
 
   const { error: insertError } = await supabase.from("contact_emails").insert(
@@ -603,16 +620,6 @@ function uniqueClean(values: string[]) {
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
 }
 
-export function normalizeEmail(email: string) {
-  return email.trim().toLowerCase();
-}
-
-export function isValidEmail(email: string) {
-  const normalized = normalizeEmail(email);
-  if (!normalized) return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
-}
-
 export function normalizePhone(phone: string) {
   return phone.replace(/[^\d+]/g, "");
 }
@@ -641,6 +648,7 @@ export function contactToEditorInput(contact: ContactRow): ContactEditorInput {
     networkingFocus: Boolean(contact.networking_focus),
     isHeadhunter: Boolean(contact.is_headhunter),
     headhunterDomains: contact.headhunter_domains ?? [],
+    originalEmails: (contact.contact_emails ?? []).map((item) => item.email),
     emails: (contact.contact_emails ?? []).map((item) => item.email),
     phones: (contact.contact_phones ?? []).map((item) => item.phone),
     objectiveIds: (contact.contact_objective_assignments ?? [])

@@ -60,6 +60,7 @@ export function ContactEditorDialog({ contact, initialValues, open, onClose, onS
   const [deleteError, setDeleteError] = useState("");
   const [message, setMessage] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const originalEmails=useRef<string[]>([]);
   const initialSnapshot = useRef("");
   const editorSession = useRef<string | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -86,6 +87,7 @@ export function ContactEditorDialog({ contact, initialValues, open, onClose, onS
     editorSession.current = session;
     const base = contact ? contactToEditorInput(contact) : undefined;
     const source = initialValues ? { ...base, ...initialValues } : base;
+    originalEmails.current=base?.emails??source?.emails??[];
     initialSnapshot.current = JSON.stringify([
       source?.displayName ?? "", source?.company ?? "", source?.role ?? "",
       source?.networkingStatus ?? "Pendiente", source?.networkingFocus ?? true,
@@ -165,6 +167,7 @@ export function ContactEditorDialog({ contact, initialValues, open, onClose, onS
     try {
       const result = await saveContactFromEditor({
         contactId: contact?.id || initialValues?.contactId,
+        originalEmails:originalEmails.current,
         displayName,
         company,
         role,

@@ -9,6 +9,11 @@ const root = path.resolve(__dirname, '../..');
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'contact-redesign-'));
 const write = (name, value) => fs.writeFileSync(path.join(out, name), value);
 const imp = file => JSON.stringify(path.join(root, file).replaceAll('\\', '/'));
+const meetings = process.argv.includes('--meetings') || process.argv.includes('--serve-meetings');
+const lifecycleQA=process.argv.includes('--google-lifecycle-qa');
+const slotQA=process.argv.includes('--calendar-slot-qa');
+const sources=slotQA||lifecycleQA||process.argv.includes('--calendar-sources');
+const realManager=sources||process.argv.includes('--manager-contract');
 let browser, server;
 async function main() {
   write('loader.cjs', `const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=src=>ts.transpileModule(src,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;`);
@@ -16,13 +21,16 @@ async function main() {
 export const useRouter=()=>({replace(){}});export const useWorkspace=()=>({setProfile(){}});
 export const CoachModule=()=>null;export const ContactDataSyncButton=()=>null;export const ReferralEditorDialog=()=>null;
 export const ContactDeactivationButton=()=>null;export const ContactDeactivationConfirmDialog=()=>null;
-export const readHeadhunterCompanyMaster=async()=>[];export const readAllActiveContacts=async()=>[];
+export const readHeadhunterCompanyMaster=async()=>[];export const readAllActiveContacts=async()=>window.testPeople||[];
+export const manualRequest=async body=>window.managerRequest(body);
+export const supabase={auth:{getSession:async()=>({data:{session:{user:{id:'fixture-owner'}}}}),
+onAuthStateChange(fn){window.authFixture=fn;queueMicrotask(()=>fn('INITIAL_SESSION',{user:{id:'fixture-owner'}}));return {data:{subscription:{unsubscribe(){}}}};}}};
 export const readGoogleOAuthOperationEligibility=async()=>false;
 export const normalizeHeadhunterCompanyName=x=>x.trim().toLowerCase();
 export const contactToEditorInput=c=>({displayName:c.display_name,company:c.company,role:c.role,networkingFocus:c.networking_focus,isHeadhunter:c.is_headhunter,phones:(c.contact_phones||[]).map(row=>row.phone)});
 export const normalizeEmail=x=>x.trim().toLowerCase();export const isValidEmail=x=>/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(x);
 export {isValidPhone} from ${imp('lib/phoneValidation.ts')};
-export async function saveContactFromEditor(input){window.fixture.saves.push(input);return {contactId:'created'};}
+export async function saveContactFromEditor(input){window.fixture.saves.push(input);return {contactId:(window.meetingPreview?'created-'+window.fixture.saves.length:'created')};}
 export const deactivateContacts=async()=>{};export const updateContactFlags=async()=>{};export const updateContactNetworkingStatus=async()=>{};
 export const dismissReferrals=async()=>{};export const dismissInteraction=async()=>{};
 export async function saveInteractionFromEditor(input){window.fixture.interactions.push(input);}
@@ -31,7 +39,29 @@ export const readObjectives=async()=>{if(window.fixture.failRead)throw Error('si
 export async function setContactObjectiveAssignments(input){if(window.fixture.failPriority)throw Error('simulated');window.fixture.assignments.push(input);}
 export default function Link({children,href,...props}){return <a href={href} {...props}>{children}</a>}
 `);
-  write('entry.tsx', `import React,{useState} from 'react';import{createRoot}from'react-dom/client';
+  if(slotQA) write('entry.tsx',require('./shared-meetings/calendar-slot-qa.cjs').entry(imp));
+  else if(lifecycleQA) write('entry.tsx',require('./shared-meetings/google-lifecycle-qa.cjs').entry(imp));
+  else if(sources) write('entry.tsx', `import React from 'react';import {createRoot} from 'react-dom/client';
+import {CalendarSources} from ${imp('components/CalendarSources.tsx')};
+import {CalendarSyncSection} from ${imp('components/CalendarSyncSection.tsx')};import {CalendarEntryRead} from ${imp('components/CalendarEntryRead.tsx')};
+window.calls=[];
+window.managerRequest=async b=>{window.calls.push(b);if(b.operation==='lifecycle_status')return {available:true};
+if(b.operation==='manager_status')return {available:true,matching:true,pending:4};
+if(b.operation==='removal_scope')return {exclusive:2,shared:1,token:'a'.repeat(32)};
+if(b.operation==='source_edit')return {ok:true};
+if(b.operation==='sync_source'){if(b.source==='fail')throw Error('Synthetic');return {changes:1,changedEvents:['event-one']};}
+if(location.search==='?sync'&&b.operation==='source_list')return {calendars:['ok','fail','ok2','paused'].map(id=>({id,name:id,paused:id==='paused',disconnected:false})),files:[],unattributed:false};
+if(b.operation!=='source_list')throw Error('No network or writes');return {calendars:[{id:'demo',name:'Networking',provider:'Google',count:13,generation:2,revision:4,failed:true,paused:false,disconnected:false,lastSuccess:'2026-12-03T13:00Z'}],files:location.search==='?empty'?[]:[{id:'file',name:'Reuniones.ics',date:'2026-12-01T13:00Z',count:3}],unattributed:true};};
+createRoot(document.getElementById('root')).render(location.search==='?sync'?<><CalendarEntryRead/><CalendarSyncSection onOpen={()=>{}}/></>:<CalendarSources onClose={()=>{}} onConnect={()=>{window.connectOpened=true}}/>);`);
+  else if(realManager) write('entry.tsx', `import React from 'react';import {createRoot} from 'react-dom/client';
+import {MeetingManagerHost,MeetingManagerEntry} from ${imp('components/MeetingManager.tsx')};
+import {installFixture} from ${imp('tests/local/shared-meetings/contract-fixture.ts')};
+installFixture();createRoot(document.getElementById('root')).render(<><MeetingManagerEntry/><MeetingManagerHost/></>);`);
+  else if(meetings) write('entry.tsx', `import React from 'react';import {createRoot} from 'react-dom/client';
+import {MeetingManager} from ${imp('tests/local/shared-meetings/MeetingManager.tsx')};import {person} from ${imp('tests/local/shared-meetings/fixtures.ts')};
+window.meetingPreview=true;window.fixture={saves:[],choices:[]};
+createRoot(document.getElementById('manager')).render(<MeetingManager savedContact={id=>{const c=window.fixture.saves.at(-1);return person(id,c.displayName,c.emails[0]||'',c.company,c.role)}}/>);`);
+  else write('entry.tsx', `import React,{useState} from 'react';import{createRoot}from'react-dom/client';
 import{ContactEditorDialog}from ${imp('components/ContactEditorDialog.tsx')};
 import{ContactProfile}from ${imp('components/ContactProfile.tsx')};
 window.fixture={saves:[],interactions:[],assignments:[],choices:[{id:'p1',objective_name:'Prioridad de prueba',objective_type:'industry',priority_level:'MEDIUM'},{id:'p2',objective_name:'Una prioridad con un nombre extenso para comprobar el ajuste de los chips',objective_type:'industry',priority_level:'MEDIUM'}]};
@@ -51,16 +81,22 @@ if(historyCase){profile.interactions=[{id:'history-test',interaction_type:'calen
 createRoot(document.getElementById('root')).render(<App/>);`);
   await new Promise((resolve,reject)=>{
     const gatePlugin = new webpack.NormalModuleReplacementPlugin(/googleSyncAuthorization$/,path.join(out,'stubs.tsx'));
-    const compiler=webpack({mode:'development',devtool:false,context:root,entry:path.join(out,'entry.tsx'),output:{path:out,filename:'bundle.js'},resolve:{extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules')]},module:{rules:[{test:/\.tsx?$/,use:path.join(out,'loader.cjs')}]},plugins:[new webpack.NormalModuleReplacementPlugin(/(WorkspaceState|CoachPreview|ContactDataSyncButton|ReferralEditorDialog|ContactDeactivationButton|ContactDeactivationConfirmDialog|contactActions|cycleObjectiveActions|headhunterCompanyActions|headhunterCompanyMaster|cloudData|referralActions|interactionActions|next\/navigation|next\/link)$/,path.join(out,'stubs.tsx')),new webpack.NormalModuleReplacementPlugin(/supabaseClient(\.ts)?$/,()=>{throw Error('Remote transport forbidden');})]});
+    const compiler=webpack({mode:'development',devtool:false,context:root,entry:path.join(out,'entry.tsx'),output:{path:out,filename:'bundle.js'},resolve:{extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules')]},module:{rules:[{test:/\.tsx?$/,use:path.join(out,'loader.cjs')}]},plugins:[...(realManager?[new webpack.DefinePlugin({'process.env.NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE':JSON.stringify(sources?'1':'0'),'process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED':JSON.stringify('1'),'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('https://wwlbxrdnrojqkhdxkzdx.supabase.co')}),new webpack.NormalModuleReplacementPlugin(/sharedCalendarClient$/,path.join(out,'stubs.tsx'))]:[]),new webpack.NormalModuleReplacementPlugin(/(WorkspaceState|CoachPreview|ContactDataSyncButton|ReferralEditorDialog|ContactDeactivationButton|ContactDeactivationConfirmDialog|contactActions|cycleObjectiveActions|headhunterCompanyActions|headhunterCompanyMaster|cloudData|referralActions|interactionActions|next\/navigation|next\/link)$/,path.join(out,'stubs.tsx')),new webpack.NormalModuleReplacementPlugin(/supabaseClient(\.ts)?$/,sources?path.join(out,'stubs.tsx'):()=>{throw Error('Remote transport forbidden');})]});
     gatePlugin.apply(compiler);
     compiler.run((error,stats)=>compiler.close(()=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
   });
+  // Keep the account and editor harnesses isolated: their adapters have different purposes.
+  const accountBundle = meetings && require('node:child_process').execFileSync(process.execPath,
+    [path.join(__dirname,'contact-import-browser.cjs'),'--meeting-account-bundle'],{encoding:'utf8'}).trim();
   server=http.createServer((req,res)=>{
+    if(meetings||lifecycleQA||slotQA)res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'");
+    if(accountBundle && req.url==='/account.js'){res.setHeader('Content-Type','text/javascript');return res.end(fs.readFileSync(accountBundle));}
     if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript');return res.end(fs.readFileSync(path.join(out,'bundle.js')));}
-    if(req.url==='/styles.css'){res.setHeader('Content-Type','text/css');return res.end(['styles/tokens.css','styles/components.css','styles/contact-redesign.css','app/globals.css'].map(f=>fs.readFileSync(path.join(root,f),'utf8').replace(/^@import.*$/gm,'')).join('\n'));}
-    res.end('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><div id="root"></div><script src="/bundle.js"></script></html>');
+    if(req.url==='/styles.css'){res.setHeader('Content-Type','text/css');return res.end(['styles/tokens.css','styles/components.css','styles/contact-redesign.css','app/globals.css',...((meetings||realManager)?['styles/shell.css','styles/meeting-manager.css','tests/local/shared-meetings/manager.css']:[])].map(f=>fs.readFileSync(path.join(root,f),'utf8').replace(/^@import.*$/gm,'')).join('\n'));}
+    res.end('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><div id="root"></div>'+(meetings?'<div id="manager"></div><script src="/account.js"></script>':'')+'<script src="/bundle.js"></script></html>');
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  if(process.argv.includes('--serve-meetings')){console.log('Gestor local: http://127.0.0.1:'+server.address().port);await new Promise(resolve=>server.once('close',resolve));return;}
   const {chromium}=require(process.env.CONTACT_PLAYWRIGHT_MODULE||'playwright');
   browser=await chromium.launch({channel:'msedge',headless:true});
   const page=await browser.newPage({locale:'es-CL',timezoneId:'America/Santiago'});const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -70,7 +106,67 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     return page.screenshot({path:path.join(out,name+'.png'),animations:'disabled'});
   };
+  if(meetings){
+    // The original visual preview remains independent of the functional transport.
+    await require('./shared-meetings/check.cjs')({page,url,shot,errors});await browser.close();browser=null;server.close();console.log('PASS gestor de citas. Capturas: '+out);return;
+  }
+  if(slotQA){
+    await require('./shared-meetings/calendar-slot-qa.cjs').check(page,url);
+    assert.deepEqual(errors,[]);console.log('PASS: shared calendar slot UI (isolated fixtures).');return;
+  }
+  if(lifecycleQA){
+    const qa=require('./shared-meetings/google-lifecycle-qa.cjs');
+    await (process.argv.includes('--lost-result')?qa.lost:qa.check)({page,url});
+    assert.deepEqual(errors,[]);console.log('PASS: Google lifecycle QA (isolated fixtures).');
+    return;
+  }
+  if(sources){
+    for(const width of [1280,390,320]){
+      await page.setViewportSize({width,height:800});await page.goto(url);
+      const row=page.getByText('Networking',{exact:true});await row.waitFor({timeout:5000}).catch(e=>{throw Error(String(errors)+' '+e.message)});
+      const geometry=()=>page.locator('dialog').boundingBox(), tabs=page.getByRole('tab');
+      const base=await geometry(), hdr=await page.getByRole('heading').boundingBox();
+      const styles=await tabs.evaluateAll(els=>els.map(el=>{const s=getComputedStyle(el);return [s.font,s.padding,s.height,s.textAlign];}));
+      assert.deepEqual(styles[0],styles[1]);
+      await page.getByText('No se pudo actualizar',{exact:true}).waitFor();await page.getByText('Google Calendar · 13 citas').waitFor();
+      await shot('calendarios-'+width);
+      const trigger=page.getByLabel('Opciones de Networking');
+      await trigger.press('Enter');await page.getByRole('menuitem',{name:'Quitar calendario'}).waitFor();
+      assert.equal(await page.getByRole('menuitem').count(),3);assert.deepEqual(await geometry(),base);
+      await shot('menu-'+width);await page.keyboard.press('Escape');assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+      for(const erase of [false,true]){
+        await trigger.click();await page.getByRole('menuitem',{name:'Quitar calendario'}).click();
+        const check=page.getByRole('checkbox');assert.equal(await check.isChecked(),false);
+        if(erase){await check.check();await page.getByText(/2 citas sin otra fuente/).waitFor();}
+        else await page.getByText(/Las citas que ya tienes/).waitFor();
+        await shot((erase?'retirar':'conservar')+'-'+width);
+        await page.getByRole('button',{name:erase?'Quitar calendario y sus citas':'Quitar calendario',exact:true}).click();
+        await row.waitFor();
+        const op=await page.evaluate(()=>window.calls.filter(b=>b.operation==='source_edit').at(-1));
+        assert.deepEqual(op,{operation:'source_edit',source:'demo',action:erase?'remove':'unlink',revision:4,generation:2,...(erase?{token:'a'.repeat(32)}:{})});
+      }
+      await page.getByLabel('Opciones de Networking').click();await page.getByText('Cambiar enlace',{exact:true}).click();
+      assert.equal(await page.getByLabel('Nuevo enlace del calendario').inputValue(),'');await page.getByRole('button',{name:'Cancelar'}).click();
+      await page.getByRole('tab',{name:'Archivos'}).click();await page.getByText('Reuniones.ics').waitFor();assert.deepEqual(await page.getByRole('heading').boundingBox(),hdr);await shot('archivos-'+width);
+      await page.getByLabel('Opciones de Reuniones.ics').click();await page.getByRole('menuitem',{name:'Eliminar importación'}).click();await page.getByText(/2 citas sin otra fuente/).waitFor();
+      assert.ok(await page.evaluate(()=>{const d=document.querySelector('dialog');return d.scrollWidth<=d.clientWidth+1 && d.getBoundingClientRect().right<=innerWidth;}));
+    }
+    await page.goto(url+'/?empty');await page.getByRole('tab',{name:'Archivos'}).click();await page.getByText('No hay archivos importados',{exact:true}).waitFor();
+    await shot('archivos-vacio');await page.getByRole('tab',{name:'Calendarios'}).click();assert.equal(await page.getByRole('button',{name:'Conectar calendario'}).count(),0);
+    await page.goto(url+'/?sync');await page.getByText('Gestionar citas (4)').waitFor();await page.waitForFunction(()=>window.calls.filter(x=>x.mode==='entry').length===3);
+    await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));history.pushState({},'',location.href);window.authFixture('SIGNED_IN',{user:{id:'fixture-owner'}});window.authFixture('TOKEN_REFRESHED',{user:{id:'fixture-owner'}});});
+    await page.getByRole('button',{name:'Actualizar citas'}).click();await page.getByText(/Actualización parcial.*1 citas incorporadas/).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.calls.filter(x=>x.mode==='manual').map(x=>x.source)),['ok','fail','ok2']);
+    assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.mode==='entry').length),3);
+    await page.reload();await page.waitForFunction(()=>window.calls.filter(x=>x.mode==='entry').length===3);
+    assert.deepEqual(errors,[]);await browser.close();browser=null;server.close();console.log('PASS: fuentes desktop/movil. Capturas: '+out);return;
+  }
+  if(realManager){
+    await require('./shared-meetings/contract-check.cjs')({page,url,errors});
+    await browser.close();browser=null;server.close();console.log('PASS: functional manager UI with isolated writers.');return;
+  }
   if(process.env.CONTACT_HISTORY_ONLY==='1'){
+    // Contact-profile checks intentionally stay separate from the meeting-manager smoke.
     for(const width of [1280,390,320])for(const kind of ['long','short','empty']){
       await page.setViewportSize({width,height:1000});await page.goto(url+'?visual=1&history='+kind);
       const methods=page.locator('.contact-method-grid');

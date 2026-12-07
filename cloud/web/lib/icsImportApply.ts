@@ -42,7 +42,7 @@ export type IcsApplyRpcItem = {
 };
 
 export type IcsImportApplyGateway = {
-  apply(items: IcsApplyRpcItem[], context?: HistoryWindow): Promise<unknown>;
+  apply(items: IcsApplyRpcItem[], context?: HistoryWindow, file?:{id:string;name:string}): Promise<unknown>;
 };
 
 export class IcsImportApplyError extends Error {
@@ -68,6 +68,7 @@ export async function applyIcsImportSelection(input: {
   snapshot: IcsImportReviewSnapshot;
   selectedChangeIds: Iterable<string>;
   gateway?: IcsImportApplyGateway;
+  file?:{id:string;name:string};
 }): Promise<IcsApplyResult> {
   const items = buildIcsApplyItems(input.snapshot, input.selectedChangeIds);
   if (!items.length) {
@@ -80,7 +81,7 @@ export async function applyIcsImportSelection(input: {
     await revalidateHistoryWindow(input.snapshot.historyWindow);
   }
   try {
-    return parseApplyResult(await (input.gateway ?? supabaseIcsImportApplyGateway).apply(items, input.snapshot.historyWindow));
+    return parseApplyResult(await (input.gateway ?? supabaseIcsImportApplyGateway).apply(items, input.snapshot.historyWindow,input.file));
   } catch (error) {
     if (error instanceof IcsImportApplyError) throw error;
     throw sanitizedApplyError(error);
@@ -140,10 +141,10 @@ export function assertApplyLimits(items: IcsApplyRpcItem[]) {
 }
 
 export const supabaseIcsImportApplyGateway: IcsImportApplyGateway = {
-  async apply(items, context) {
+  async apply(items, context,file) {
     if (!supabase) throw new IcsImportApplyError("apply_failed", "Supabase no está configurado.");
     if (!context) throw new IcsImportApplyError("stale_review", "Vuelve a revisar el archivo antes de aplicar.");
-    const { data, error } = await supabase.rpc("apply_ics_import_v2", { p_items: items, p_context: context });
+    const { data, error } = file ? await supabase.rpc("apply_ics_file_v3",{p_items:items,p_context:context,p_file:file.id,p_name:file.name}) : await supabase.rpc("apply_ics_import_v2", { p_items: items, p_context: context });
     if (error) throw error;
     return data;
   }

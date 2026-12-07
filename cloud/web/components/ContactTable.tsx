@@ -343,7 +343,7 @@ export function ContactTable({ contacts, onReload, view = "all", tutorial, onSta
         {view !== "states" ? <div className="contacts-import-actions">
           {tutorial ? <ContactImportButton label="Importar" onClosed={() => void onReload?.()} /> : null}
           <Button onClick={() => { setEditingContact(null); setContactEditorOpen(true); }}><Plus aria-hidden="true" size={16} />Crear contacto</Button>
-          {!tutorial ? <ContactImportButton /> : <span className="meta">Todo lo que cargues queda guardado de verdad.</span>}
+          {!tutorial ? <ContactImportButton onImported={() => void onReload?.()} /> : <span className="meta">Todo lo que cargues queda guardado de verdad.</span>}
         </div> : null}
       </div>
 

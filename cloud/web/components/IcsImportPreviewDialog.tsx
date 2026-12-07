@@ -14,11 +14,11 @@ const ICS_PREVIEW_TABS: readonly SyncPreviewTabDefinition[] = [
   { key: "modified", label: "Modificadas", matches: category("modified") },
   {
     key: "possible_duplicate",
-    label: "Duplicados",
+    label: "Posibles coincidencias",
     description: "Coinciden en fecha, título y participantes con otra cita. No se seleccionan automáticamente.",
     matches: category("possible_duplicate")
   },
-  { key: "unchanged", label: "Sin cambios", matches: category("unchanged") }
+  { key: "unchanged", label: "Ya registradas sin cambios", matches: category("unchanged") }
 ];
 
 export function IcsImportPreviewDialog({
@@ -42,13 +42,24 @@ export function IcsImportPreviewDialog({
   );
   if (!snapshot) return null;
 
+  const found = snapshot.sourceCounts.total;
+  const contacts = new Set(snapshot.events.flatMap(row => row.focusContactIds)).size;
+  const registered = snapshot.changes.filter(row => row.metadata?.existingInteractionId).length;
+  const summary = [
+    found === 1 ? "Encontramos 1 cita." : `Encontramos ${found} citas.`,
+    "Revisa las coincidencias con tus contactos.",
+    `Contactos en Foco identificados: ${contacts}.`,
+    `Citas sin contacto en Foco identificado: ${snapshot.focusOmittedCount}.`,
+    `Citas ya registradas con vínculo ICS: ${registered}.`
+  ].join(" ");
   return (
     <SyncPreviewDialog
       applyLabel="Importar selección"
       applying={applying}
-      applyingLabel="Importando..."
+      applyingLabel="Importando…"
+      progress={applying ? { label: "Importando citas…", indeterminate: true } : undefined}
       changes={snapshot.changes}
-      description={icsReviewDescription(snapshot)}
+      description={`${summary} ${icsReviewDescription(snapshot)}`}
       feedbackMessage={feedbackMessage}
       feedbackTone="error"
       onApply={(selectedChanges) => onConfirmSelection(selectedChanges.map((change) => change.id))}

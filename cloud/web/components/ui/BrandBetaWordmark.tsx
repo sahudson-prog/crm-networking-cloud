@@ -8,7 +8,7 @@ export function BrandBetaWordmark({ className = "" }: { className?: string }) {
 
   return (
     <span aria-hidden="true" className={`brand-beta-wordmark ${className}`.trim()}>
-      Coffeecito
+      <span>Coffeecito</span>
       <span className="brand-beta-mark">BETA</span>
     </span>
   );

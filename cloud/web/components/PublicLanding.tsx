@@ -19,8 +19,13 @@ const features = [
   { icon: "growth", title: "Networking con foco y basado en datos", body: "Para ir directo al grano." }
 ];
 
+const invitationLabel = "Entrar con mi invitación";
+const invitationNote = "¿Sin invitación? La mejor recomendación es la de alguien que ya la usa: pídésela.";
+
 export function PublicLanding() {
   const registration = usePublicRegistrationStatus();
+  const checking = registration.status === "checking";
+  const open = registration.status === "ready" && registration.enabled;
   return <main className="public-landing">
     <div className="auth-landing-background" aria-hidden="true" />
     <header className="public-landing-header landing-inner">
@@ -34,9 +39,16 @@ export function PublicLanding() {
       <div className="landing-proposal">
         <h1 id="landing-title">Conseguir pega se hace <span>tomando cafés.</span> Nosotros los ordenamos.</h1>
         <p className="landing-description">Organizar tu red no debería quitarte tiempo para conectar. Coffeecito ordena tus contactos, recuerda cada conversación y orienta tus próximos pasos.</p>
-        <div className="landing-invitation">
-          <Link href="/ingresar" className="button landing-cta">{registration.enabled ? "Crear mi cuenta" : "Entrar con mi invitación"} <ArrowRight aria-hidden="true" size={22} /></Link>
-          {!registration.enabled ? <p>¿Sin invitación? La mejor recomendación es la de alguien que ya la usa: pídésela.</p> : null}
+        <div className="landing-action-slot" aria-busy={checking}>
+          {/* Measure the longest variant with the same font and wrapping, without a focusable fallback. */}
+          <div className="landing-invitation landing-invitation-size" aria-hidden="true">
+            <span className="button landing-cta" data-label={invitationLabel}><ArrowRight size={22} /></span>
+            <p data-label={invitationNote} />
+          </div>
+          {!checking && <div className="landing-invitation">
+            <Link href="/ingresar" className="button landing-cta">{open ? "Crear mi cuenta" : invitationLabel} <ArrowRight aria-hidden="true" size={22} /></Link>
+            {!open && <p>{invitationNote}</p>}
+          </div>}
         </div>
       </div>
       <ProductSlideshow slides={slides} />

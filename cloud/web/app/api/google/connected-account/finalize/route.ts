@@ -128,7 +128,10 @@ export async function POST(request: NextRequest) {
   // Google may carry an earlier grant even when this request only asks for Contacts.
   // Never persist Calendar capability for a non-admin through that shared path.
   let effectiveScopes = verification.effectiveScopes;
-  if (calendarScopeGranted(effectiveScopes) && !requestedOperations.includes("calendar")) {
+  if (!googleProductOperationEnabled("calendar")) {
+    effectiveScopes = effectiveScopes.filter(scope =>
+      scope !== GOOGLE_CALENDAR_OWNED_SCOPE && scope !== "https://www.googleapis.com/auth/calendar.readonly");
+  } else if (calendarScopeGranted(effectiveScopes) && !requestedOperations.includes("calendar")) {
     const { data: adminAllowed, error: adminError } = await userClient.rpc("current_user_can_use_calendar_admin_v1");
     if (adminError) return jsonError("access_check_failed", "No pudimos verificar acceso.", 403);
     if (adminAllowed !== true) effectiveScopes = effectiveScopes.filter(scope =>
