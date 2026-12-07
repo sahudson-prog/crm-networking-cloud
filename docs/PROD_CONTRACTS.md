@@ -1,6 +1,8 @@
 # Contratos persistentes de PROD
 
-## Calendarios compartidos: promoción consolidada (RED, no ejecutada)
+## Calendarios compartidos: contrato vigente en PROD (RED)
+
+La instalación OFF descrita a continuación es una fase completada, no el estado operativo. Tras el corte, motor y gestor están activos por cohorte, el rol dedicado admite LOGIN y el RPC anterior de Calendar ya no es ejecutable por clientes. La parada del motor no reabre V2.
 
 El paquete revisable está en `cloud/supabase/operations/prod/cal-shared`. Su manifiesto fija los bytes SQL; el generador comprueba nueve entradas históricas inmutables. Solo admite instalación nueva con Calendar V2/005 y REG-OPEN integrados, R2-B estándar abierto, y sin objetos parciales. No se aplican de nuevo las migraciones DEV. La instalación en una transacción conserva escritor V2 y finalize preexistentes, gates OFF y rol NOLOGIN. Separa el alta del rol de su aprovisionamiento posterior. CSV usa el contrato existente de `contact.create`: no requiere DDL.
 
@@ -24,7 +26,9 @@ Abrir registro exige revisar por ambiente verificación de email, Auth Hook conf
 
 La primera admisión toma locks breves para serializar la decisión frente al cierre y a vetos administrativos, incluidas tablas de invitaciones/allowlist. No mantener transacciones administrativas abiertas durante altas. Un cruce con una asignación manual de rol puede terminar en deadlock con rollback completo de la transacción afectada, nunca en una admisión parcial. PostgreSQL puede abortar cualquiera de las dos operaciones: no se presume confirmado un cambio administrativo fallido, que debe releerse y reintentarse si corresponde. Este coste de contención requiere seguimiento en DEV antes de abrir el registro, sin ampliar aquí los escritores administrativos existentes.
 
-## Calendar admin-only y frontera de escritura 005
+## Calendar admin-only y frontera de escritura 005 (histórico)
+
+El detalle que sigue describe el escritor anterior y sus verificadores históricos, no una ruta habilitada ni instrucciones para reactivarla.
 
 `PROD CONTRACT CHANGE`. El owner confirma 001-005 y sus verifiers PASS en DEV, incluido el gate admin-only, sin una nueva comprobacion remota. Calendar exige rol `system_admin` vigente, `admin.manage_access` e `interactions.sync_calendar`; finalize y RPC rechazan no-admin. Login Google, Contacts y Gmail no reciben este gate. Calendar V2 independiente, migrations 001-005 y sus verificaciones fueron integrados, desplegados y validados en PROD segun confirmacion del owner.
 
@@ -39,6 +43,8 @@ DEV: preflight, migration y verifier 005 PASS, runtime posterior activo y smoke 
 Rollback: antes de COMMIT revierte; despues conservar datos, cursor y recibos, y usar forward-fix. Runtime v2/004 es compatible con 005; un runtime pre-v2 conserva Gmail/Histórico para sus recursos, pero Calendar legacy falla cerrado. Nunca restaurar su escritor compartido ni reotorgar helpers como rollback. La cadena promocionable es 001 -> 002 -> 003 -> 004 -> 005; variantes DEV-only multi-tester y credenciales QA no forman parte de ella.
 
 ## Calendar independiente: contrato integrado en PROD
+
+Esta sección documenta el baseline V2 previo a CAL-SHARED. No describe permisos de ejecución vigentes.
 
 `PROD CONTRACT CHANGE`. El owner confirma SQL/verifiers 202611060001 y 202611060002 PASS en DEV y EXECUTE de finalize exclusivamente service_role; no es una nueva certificacion remota. 001 admite Calendar owned con capability efectiva/denies y corrige created real; 002 incorpora reconciliacion update-only/procedencia y preserva notas/vinculos. Los archivos aplicados permanecen intactos. Calendar V2 independiente, migrations 001-005 y sus verificaciones fueron integrados, desplegados y validados en PROD segun confirmacion del owner.
 
@@ -202,7 +208,9 @@ Mantener [ARCHITECTURE.md](ARCHITECTURE.md) como arquitectura lógica compartida
 
 Antes de automatizar, acordar revisión base de comparación, registro de migrations desplegadas y criterios de recuperación. El repo por sí solo no demuestra paridad continua con DEV remoto. Las futuras evoluciones deben ensayarse con fixtures sintéticas y verificadores antes de aplicarse en PROD.
 
-## CAL-SHARED-03: PROD CONTRACT CHANGE RED, candidato local
+## CAL-SHARED-03 a 06: antecedentes de los paquetes DEV
+
+Las restricciones de instalación y autorización siguientes corresponden a los incrementos DEV originales. El contrato vigente y el paquete consolidado PROD se describen al inicio; no aplicar estos incrementos DEV en PROD.
 
 **Incremento 04 (RED, solo candidato local DEV):** 202612020001 conserva la firma y el único EXECUTE del rol dedicado; delega las operaciones anteriores al escritor privado original. Instala el gestor OFF sin backfill ni cambios a V2/LOGIN/lectura. La activación permite decisiones del tester principal y proyección transaccional a interactions/interaction_participants. El rollback de runtime no revierte escrituras: apagar únicamente manager_enabled, conservar tablas, claves, decisiones e interacciones; forward-fix si hay incertidumbre. No restaurar datos masivamente. Ventana breve de DDL con lock_timeout y STOP ante drift. El correctivo local 202612030001 requiere el gestor ya activo en DEV. No cambia gates, permisos del ejecutor ni contratos del feed. Materializa referencias privadas del tester; reconcilia únicamente participaciones gestionadas afectadas por identidad propia. Conserva notas, IDs, resoluciones e historial independiente. Antes del commit SQL, error implica rollback; después, detener solo el gestor y forward-fix, no reinstalar el escritor anterior. Ninguna autorización PROD; una promoción futura requiere revisar compatibilidad y respaldo recuperable según el runbook.
 

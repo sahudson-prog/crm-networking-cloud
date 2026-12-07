@@ -1,8 +1,10 @@
 # Ingestión y sincronización
 
-**Promoción de CAL-SHARED (preparada, no ejecutada).** El procedimiento del tester DEV no es el procedimiento PROD. El paquete de [contratos PROD](PROD_CONTRACTS.md) mantiene V2 operativo durante la instalación, sustituye el tester por una cohorte privada por propietario y conserva las reglas de identidad, idempotencia, matching, omisión y proyección ya validadas. La admisión en la cohorte no concede acceso ni capabilities y no descarga feeds. La retirada del escritor V2 es global; fuera de la cohorte no hay sincronización compartida todavía. Login Google y las operaciones no Calendar conservan sus controles. No hay scheduler nuevo.
+**Contrato vigente en PROD.** CAL-SHARED reemplazó al escritor Calendar V2 para todos los roles y clientes antiguos. Para operar el motor y el gestor, el propietario necesita admisión en la cohorte privada, acceso efectivo y capability; la admisión no otorga permisos ni lee un feed. Las citas se incorporan desde ICS o un calendario compartido (Google, Outlook o iCloud); no hay scheduler. Login Google, Gmail y Contacts conservan sus controles. Véanse los [contratos PROD](PROD_CONTRACTS.md).
 
-## Calendar V2 independiente: integrado y validado en PROD
+## Calendar V2 independiente: histórico retirado
+
+El detalle que sigue describe el escritor anterior y sus verificadores históricos, no una ruta habilitada ni instrucciones para reactivarla.
 
 Calendar V2 independiente, migrations 001-005 y sus verificaciones fueron integrados, desplegados y validados en PROD según confirmación del owner; el smoke post-005 y admin-only ya habían pasado en DEV. Calendar requiere `system_admin` vigente y capabilities efectivas; no modifica el login Google ni habilita Gmail/Contacts. Un clic en Actualizar completa automaticamente paginas y lotes: no divide el trabajo en tandas que exijan nuevos clics. Reconectar, recargar y navegar no ejecutan sync.
 
@@ -16,13 +18,13 @@ El estado v2 se aísla por usuario/cuenta/calendario y version. Leases renovable
 
 Las tablas nuevas no almacenan cuerpos de citas ni tokens OAuth. Los registros contienen hashes, IDs operacionales, cursor, conteos y tiempos, con acceso por RPC y cascadas de cuenta/fuente. Google transitorio puede devolver cambios fuera de ventana: se descartan si no corresponden a fuentes vinculadas o nuevas citas elegibles.
 
-Google Historico conserva Review/Apply. El contrato detallado de parametros, errores, permisos, compatibilidad y cutover vive en [Google](connectors/GOOGLE.md#calendar-v2-independiente-integrado-y-validado-en-prod) y [PROD](PROD_CONTRACTS.md#calendar-independiente-contrato-integrado-en-prod).
+Google Historico conserva Review/Apply. El contrato detallado de parametros, errores, permisos, compatibilidad y cutover vive en [Google](connectors/GOOGLE.md#calendar-v2-independiente-histórico-retirado) y [PROD](PROD_CONTRACTS.md#calendar-independiente-contrato-integrado-en-prod).
 
 ## Propósito
 
 Este documento describe cómo CRM Networking lee datos externos, los convierte en estructuras internas o propuestas de cambio, y mantiene continuidad entre proveedor, cuenta conectada, identidad externa, snapshot externo y objeto local.
 
-La aplicación vigente tiene Google como proveedor implementado. Los conceptos de este documento son agnósticos cuando el código lo permite, pero se distinguen los comportamientos que hoy pertenecen al conector implementado y no deben elevarse automáticamente a contrato universal.
+Los conectores de APIs Google y los calendarios compartidos por iCalendar son vías distintas de ingestión. Los conceptos de este documento son agnósticos cuando el código lo permite, pero se distinguen los comportamientos que hoy pertenecen al conector implementado y no deben elevarse automáticamente a contrato universal.
 
 No documenta scopes, endpoints, parámetros concretos de APIs, diseño visual, permisos comerciales, contratos completos de acciones ni reglas del Coach. Esos temas pertenecen a documentos especializados.
 
@@ -266,7 +268,7 @@ El sondeo registró cuándo se observaron los cambios, pero no acreditó la late
 
 **Privacidad y criterios para evaluar un futuro diseño.** Estas URL funcionan como credenciales de lectura: quien obtenga una URL vigente puede leer los datos que el calendario publique, incluidos asuntos, descripciones y correos si el feed los expone. HTTPS protege el tránsito, no una URL compartida por error. Usar calendarios de prueba dedicados con el mínimo de datos, no incluir URL completas, credenciales ni contenido de citas en Git, logs o reportes, y revocar la publicación o regenerar el enlace si se expone, según las opciones del proveedor. Para un eventual diseño, no inferir participación desde `DESCRIPTION`, no inferir equivalencia entre fichas por similitud ni tratar una ausencia como cancelación confirmada. Estas son cautelas de diseño, no funcionalidades implementadas.
 
-### Calendarios compartidos: contrato aprobado y fundamento local CAL-SHARED-03
+### Calendarios compartidos: contrato vigente
 
 Una sola lectura HTTPS de iCalendar para Google, Outlook y Apple; sin OAuth. El nombre es heredado, no editable (la UI puede usar un genérico si falta). Añadir una cita elegible al calendario dedicado es la decisión de importarla: no requiere contacto ni Foco. Las citas individuales futuras disponibles no tienen horizonte de negocio; los límites de tamaño, componentes, participantes y duración son operacionales y nunca justifican declarar éxito parcial de una instantánea truncada. Histórico: UX-DATE-01, contexto vigente y límite revalidado al guardar. Se excluyen días completos; una hora no fiable no acredita un instante ni puede proyectarse. No se descarta un futuro distante por su fecha.
 
@@ -278,7 +280,7 @@ CAL-SHARED-05 (aprobado funcional y visualmente en DEV): vincular por correo de 
 
 Al vincular, se ofrecen correos de la cita no registrados en la ficha elegida; no se preselecciona ninguno. Si ya tiene el del invitado se vincula directamente. Los correos de DESCRIPTION son solo opciones explícitas, rotuladas como descripción; en los feeds nuevos solo se conservan hasta 32 direcciones extraídas, no el texto. No se reconstruye una descripción no guardada de una lectura anterior. La elección añade, sin reemplazar medios, y comparte transacción con la decisión. Tras cambios de ficha, Apply ICS o sincronización compartida se reconcilia la proyección sin cambiar estado de networking ni inventar cafés. El archivo ICS conserva Review/Apply, límites y selección explícita: su futuro adaptador canónico no autoriza una importación automática de archivos.
 
-No hay scheduler. La futura actualización por conexión, ingreso o recarga completa (una hora desde el último éxito por calendario) y la manual usarán el mismo motor; sin navegación SPA, foco o temporizadores. Pausa y reemplazo invalidarán generaciones anteriores. Solo reemplazar un enlace si se acredita el mismo calendario; de lo contrario, conectar otro. Ningún punto de entrada se habilita en esta expansión. Ver DATA_MODEL, SECURITY_ACCESS y PROD_CONTRACTS para sus respectivas fronteras.
+No hay scheduler. La lectura inicial, la actualización al ingresar o recargar (una hora desde el último éxito por calendario para la lectura al ingreso) y la actualización manual usan el mismo motor. Navegación SPA, foco y temporizadores no inician lecturas. Pausa y reemplazo invalidan generaciones anteriores. Solo se reemplaza un enlace si se acredita el mismo calendario; para usar otro hay que quitar primero la conexión anterior. Ver DATA_MODEL, SECURITY_ACCESS y PROD_CONTRACTS para sus respectivas fronteras.
 
 ### Runtime manual DEV y secuencia de operación
 

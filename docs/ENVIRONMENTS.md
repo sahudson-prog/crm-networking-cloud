@@ -1,6 +1,6 @@
 # Ambientes
 
-## Runtime de calendarios compartidos (candidato PROD)
+## Runtime de calendarios compartidos en PROD
 
 Solo Vercel Production con origen exacto del proyecto PROD, `NEXT_PUBLIC_SHARED_CALENDAR_PROD=1` y `SHARED_CALENDAR_PROD_MANUAL=1` admite el nuevo transporte. Nunca copiar `SHARED_CALENDAR_DEV_MANUAL` ni `SHARED_CALENDAR_DEV_TESTER` a producción. La cohorte y las capacidades se comprueban en PostgreSQL, no en un flag público. Preview no usa credenciales PROD. `NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE=1` y `NEXT_PUBLIC_CALENDAR_V2_RETIRED=1` requieren un nuevo artefacto web; no equivalen a retirar el escritor en la base.
 
