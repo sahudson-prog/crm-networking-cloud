@@ -6,10 +6,10 @@ Este archivo contiene solo instrucciones transversales para trabajar en este rep
 
 - La aplicación activa vive en `cloud/web`.
 - El backend usa Supabase/Postgres; schema, migraciones y verificadores viven en `cloud/supabase`.
-- Código, schema, migrations, tests y configuración actuales prevalecen sobre documentación desactualizada.
+- Código, schema, migrations, tests y configuración prueban el estado observado; no sustituyen el contrato ni otorgan permisos.
 - La documentación especializada se consulta solo cuando es relevante para la tarea.
-- Antes de planificar o implementar trabajo de producto o release, leer `docs/ACTIVE_PLAN.md` si existe. Es la autoridad para el pipeline de ejecución y el checkpoint activos; los owner docs siguen siendo la autoridad para contratos estables.
-- La antigua app local/Streamlit no forma parte del runtime activo. Cualquier herramienta legacy debe tratarse como migración aislada, no como arquitectura vigente.
+- Antes de planificar o implementar producto o release, leer [ACTIVE_PLAN.md](docs/ACTIVE_PLAN.md) para el checkpoint y los documentos especializados para los contratos estables.
+- Mantener herramientas legacy aisladas del runtime cloud.
 
 ## Forma de trabajo
 
@@ -17,15 +17,14 @@ Este archivo contiene solo instrucciones transversales para trabajar en este rep
 - Antes de crear una función, componente, tabla, regla o flujo nuevo, revisar si ya existe algo reutilizable en el contexto directamente relacionado.
 - Preferir extender, parametrizar o corregir piezas existentes antes que duplicar lógica.
 - No hacer refactors amplios, limpiezas colaterales ni cambios de alcance si no son necesarios para el objetivo.
-- Si una contradicción documental se resuelve contrastando código, schema, tests o configuración, continuar. Informar antes de actuar solo si persiste una ambigüedad material sobre arquitectura, datos, seguridad, permisos o una operación irreversible.
+- Si el encargo contradice un .md aplicable, o dos fuentes discrepan sobre un contrato material, detener el paso afectado y reportar las dos referencias y una propuesta. Separar una descripción desactualizada de un conflicto de contrato o autorización; no resolver este último eligiendo una fuente en silencio. Si solo hay ambigüedad de implementación, elegir lo más conservador y reversible y declarar el supuesto.
 
 ## Seguridad y efectos externos
 
 - No exponer secretos, tokens, variables `.env`, credenciales, cuerpos de correos, minutas, teléfonos, correos personales ni datos sensibles.
-- Editar código local, migrations o adaptadores puede ser parte normal de una tarea autorizada.
-- Ejecutar efectos sobre sistemas remotos o datos reales requiere autorización explícita cuando no esté implícito en la tarea: migrations remotas, cambios productivos, permisos reales, OAuth real, escritura a proveedores externos u operaciones destructivas.
-- Si el usuario ya autorizó explícitamente una operación, no pedir confirmación de nuevo salvo que aparezca un riesgo material no evidente.
-- Antes de implementar un cambio incompatible o sensible sobre contratos persistentes, marcarlo como `PROD CONTRACT CHANGE` y presentar impacto, compatibilidad, migration, rollback y necesidad de backup/mantenimiento según `docs/PROD_CONTRACTS.md`. No incorporarlo silenciosamente a una tarea normal; requiere aprobación de ese alcance.
+- La revisión y aprobación de cambios persistentes, incluidas migraciones, se rigen por [PROD_CONTRACTS.md](docs/PROD_CONTRACTS.md#regla-para-agentes-y-aprobación).
+- No inferir permiso para operaciones externas, destructivas o con datos reales. La publicación y promoción se rigen por [RELEASE_RUNBOOK.md](docs/RELEASE_RUNBOOK.md); fuera de ese flujo, pedir autorización explícita para cambios en servicios externos, permisos, secretos, borrados o gastos.
+- Una autorización explícita cubre solo el paso aprobado y no se pide de nuevo. Si aparece un riesgo material nuevo, informarlo y detener ese paso hasta que el dueño decida. No inferir los OK separados de SQL, respaldo, push, PR, merge o despliegue.
 
 ## Validación
 
@@ -37,13 +36,12 @@ Este archivo contiene solo instrucciones transversales para trabajar en este rep
 
 ## Git y archivos
 
-- Antes de validar un baseline basado en `main`, ejecutar `git fetch origin main --prune` desde el clone canónico y comprobar el SHA real de `origin/main`; este fetch no autoriza otras operaciones remotas.
-- Mantener un único clone local canónico activo, con canonical `main` limpio y las features en worktrees, no en clones independientes. Si aparecen varios repositorios aparentemente activos, detenerse hasta identificar el canónico; los repos históricos no se usan para planificar ni implementar.
-- Para promoción y releases seguir `docs/RELEASE_RUNBOOK.md`.
+- Usar el clone canónico y el worktree aislado según [RELEASE_RUNBOOK.md](docs/RELEASE_RUNBOOK.md#repositorio-canónico). No usar clones históricos para implementar.
 - No revertir cambios del usuario salvo solicitud explícita.
 - No usar comandos destructivos como reset, clean o borrados masivos sin autorización clara.
 - Antes de editar archivos, entender el contexto cercano y mantener los cambios limitados al objetivo.
-- No hacer commit, push, merge, rebase o cambio de rama salvo que el usuario lo pida explícitamente.
+- No hacer commit, push, PR, merge, rebase ni cambios de rama fuera del alcance autorizado y del flujo del runbook.
+- El commit local está permitido en el worktree de la tarea, nunca en `main`. Push, apertura del PR en borrador y merge requieren el OK explícito del dueño según el runbook; el dueño realiza el merge con un OK separado.
 
 ## Routing documental
 
@@ -63,4 +61,4 @@ Consulta documentación adicional solo según el tipo de tarea:
 - Privacidad y datos personales: `docs/PRIVACY_COMPLIANCE.md`.
 - UI: `docs/UI_SYSTEM.md`.
 - Testing: `docs/TESTING.md`.
-- Planificación: `docs/planning/NOW.md` o `docs/planning/BACKLOG.md`.
+- Planificación: [checkpoint activo](docs/ACTIVE_PLAN.md) y [candidatos](docs/planning/BACKLOG.md).
