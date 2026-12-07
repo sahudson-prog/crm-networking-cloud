@@ -36,6 +36,7 @@ export function accountHarness({ ics = false } = {}) {
     './ui/Icon': {Icon: () => null}, './ui/ProviderIcon': {ProviderIcon: () => null},
     './ui/Button': {Button: ({children, icon, tone, square, ...props}) => React.createElement('button', props, children)},
     './ContactImportDialog': {ContactImportButton: ({google}) => React.createElement('button', {'data-google': google.enabled}, 'Importar contactos')},
+    './CalendarImportDialog': {CalendarImportButton: ({fileEnabled}) => React.createElement('button', {disabled: !fileEnabled}, 'Importar y sincronizar citas')},
     './IcsImportPanel': {IcsImportPanel: () => React.createElement('button', null, 'Importar ICS')},
     './GoogleInteractionsSyncPanel': {GoogleInteractionsSyncPanel: () => React.createElement('button', null, 'Seleccionar correos')}
   });
@@ -50,11 +51,11 @@ test('normal/admin/loading visibility is fail closed; import gates remain indepe
     const html = renderToStaticMarkup(React.createElement(h.GoogleImportSection, {
       account, adminVisible, includeOtherSources: true, redirectPath: '/cuenta', setAccount() {}
     }));
-    assert.match(html, /Importar contactos/); assert.match(html, /Importar ICS/);
+    assert.match(html, /Importar contactos/); assert.match(html, /Importar y sincronizar citas/);
     assert.equal(html.includes('Seleccionar correos'), adminVisible === true);
     assert.equal(html.includes('Citas de Google Calendar'), adminVisible === true);
     assert.doesNotMatch(html, /Incluir al actualizar|Fuentes desde|account-import-data-title/);
-    assert.equal((html.match(/>Importar datos</g) ?? []).length, 1);
+    assert.equal((html.match(/>Importación y sincronización</g) ?? []).length, 1);
   }
 });
 

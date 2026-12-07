@@ -47,7 +47,15 @@ try {
   for(const path of readdirSync(join(root,'seeds')).filter(p=>p.endsWith('.sql')).sort()) sql(file(`seeds/${path}`));
   sql(file('migrations/202611040001_networking_history_policy_v1.sql'));
   sql(file('migrations/202611040002_history_import_context_v1.sql'));
-  if (process.argv.includes('--cancellation')) {
+  if (process.argv.includes('--shared-manager') || process.argv.includes('--shared-foundation') || process.argv.includes('--shared-off-install') || process.argv.includes('--shared-dev-compat') || process.argv.includes('--shared-runtime') || process.argv.includes('--shared-runtime-install')) {
+    const { testFoundation } = await import('./shared_calendar_foundation_cases.mjs');
+    await testFoundation({sql,file,request,equal,denied,docker,name});
+  } else if (process.argv.includes('--prod-release') || process.argv.includes('--prod-population')) {
+    await (await import('./calendar_prod_release.mjs')).rehearse({sql,file,request,equal,denied,docker,name});
+  } else if (process.argv.includes('--csv-origin')) {
+    const { testCsvOrigin } = await import('./contact_csv_origin.mjs');
+    await testCsvOrigin({sql,request});
+  } else if (process.argv.includes('--cancellation')) {
     const { testCalendarCancellation } = await import('./calendar_cancellation_cases.mjs');
     await testCalendarCancellation({ sql, file, request, equal, docker, name, label, run });
   } else {

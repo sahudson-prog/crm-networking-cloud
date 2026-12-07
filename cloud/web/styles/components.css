@@ -38,15 +38,13 @@
 }
 
 .brand-beta-wordmark {
-  position: relative;
-  display: inline-block;
+  display: inline-grid;
+  justify-items: end;
+  row-gap: max(3px, 0.15em);
   white-space: nowrap;
 }
 
 .brand-beta-wordmark .brand-beta-mark {
-  position: absolute;
-  right: 0;
-  bottom: -8px;
   padding: 1px 2px;
   border: 1px solid var(--brand-terracotta);
   border-radius: 2px;
@@ -60,13 +58,11 @@
 }
 
 .auth-brand-wordmark .brand-beta-mark {
-  bottom: -9px;
   padding: 2px 4px;
   font-size: 11px;
 }
 
 .onboarding-brand-lockup .brand-beta-mark {
-  bottom: -8px;
   font-size: 10px;
 }
 
@@ -8964,10 +8960,6 @@ code {
     font-size: 17px;
   }
 
-  .shell-brand-lockup .brand-beta-mark {
-    bottom: -6px;
-  }
-
   .topbar .nav-link-icon,
   .topbar .activity-sync-control .button.square,
   .topbar .nav-tutorial-link {
@@ -9425,6 +9417,10 @@ code {
   box-shadow: none;
 }
 .contact-import-dialog::backdrop { background: color-mix(in srgb, var(--brand-espresso) 32%, transparent); }
+.modal-card.contact-import-dialog:has(> .import-receipt) { height: fit-content; min-height: 0; max-height: calc(100dvh - 24px); }
+.contact-import-dialog > .import-receipt { flex: 0 1 auto; height: auto; overflow-wrap: anywhere; }
+.import-receipt h3, .import-receipt p { margin: 0; }
+.import-receipt h3 + p { margin-top: 8px; }
 .contact-import-dialog > .modal-head { flex: none; align-items: center; min-height: 36px; }
 .contact-import-dialog > .modal-head h2 { font-size: 20px; color: var(--brand-espresso); }
 .contact-import-dialog > [role="tablist"] { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -9440,6 +9436,58 @@ code {
 .contact-import-help li + li { margin-top: 10px; }
 .contact-import-help .meta { color: var(--brand-coffee); }
 .contact-import-help a { color: var(--brand-coffee); text-decoration: underline; }
+.calendar-import-help { min-height: auto; }
+.calendar-import-help .vcard-help-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calendar-import-instructions { display: flex; flex-direction: column; gap: 12px; }
+.calendar-import-instructions > :is(p, details) { margin: 0; }
+.calendar-import-instructions label { display: grid; gap: 4px; }
+.calendar-import-instructions input { width: 100%; min-width: 0; }
+.calendar-manage-link { justify-self: end; }
+.contact-import-dialog.calendar-dialog { height: auto; min-height: 0; }
+.calendar-dialog:has(> .contact-import-content), .contact-import-dialog:has(> .contact-file-mode) { height: fit-content; min-height: 0; max-height: calc(100dvh - 24px); }
+.contact-file-mode, .contact-file-mode > .contact-import-file-panel, .contact-file-mode .contact-import-file,
+.calendar-dialog .contact-import-content, .calendar-dialog .contact-import-file-panel, .calendar-dialog .contact-import-file {
+  display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; height: auto;
+}
+.contact-file-mode .contact-import-help { min-height: 0; }
+.contact-file-mode .contact-import-instructions, .calendar-dialog .contact-import-instructions { flex: 0 1 auto; overscroll-behavior: contain; }
+.contact-file-mode .contact-import-instructions, .calendar-dialog .contact-import-content .contact-import-instructions { overflow-anchor: none; }
+.calendar-dialog .calendar-import-instructions > * { flex-shrink: 0; }
+.calendar-dialog .calendar-provider-tabs .vcard-help-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calendar-provider-body { display: grid; gap: 12px; }
+.calendar-provider-body p, .calendar-list-row p { margin: 0; }
+.calendar-tip { border-inline-start: 2px solid var(--brand-coffee); padding-inline-start: 10px; }
+.calendar-dialog .calendar-file-drop { width: 100%; min-height: 52px; white-space: normal; border: 1px dashed var(--brand-coffee); }
+.calendar-dialog .modal-actions small { margin-inline-end: auto; color: var(--brand-coffee); }
+.calendar-provider-body .field span:empty { display: none; }
+.calendar-list-row { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px; padding-block: 8px; }
+.calendar-list-row summary { cursor: pointer; list-style: none; text-align: right; }
+.calendar-menu { display: grid; gap: 4px; }
+.calendar-dialog fieldset label { display: block; margin-block: 8px; }
+.calendar-dialog fieldset input { width: auto; }
+.modal-card.contact-import-dialog.calendar-dialog:has(.calendar-source-body) {
+  --source-inset: clamp(12px, 12dvh, 6rem);
+  margin: var(--source-inset) auto auto;
+  height: fit-content;
+  min-height: min(17rem, calc(100dvh - var(--source-inset) - 12px));
+  max-height: calc(100dvh - var(--source-inset) - 12px);
+  width: min(100% - 24px, 36rem);
+}
+.calendar-dialog:has(.calendar-source-body) > [role="tablist"] > .button { font-size: 14px; font-weight: 500; line-height: 1.25; padding: 0 10px; }
+.calendar-dialog:has(.calendar-source-body) > .modal-actions { flex: none; margin: auto 0 0; }
+.calendar-source-body .calendar-list-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.calendar-source-body .calendar-list-row > svg { width: 20px; color: var(--brand-coffee); }
+.calendar-source-body .calendar-list-row + .calendar-list-row { border-top: 1px solid var(--crm-border); }
+.calendar-source-body .calendar-list-row :is(.meta,.calendar-source-failure), .calendar-source-empty .meta { margin: 2px 0 0; font-size: 13px; line-height: 1.45; }
+.calendar-source-failure, .calendar-source-menu [role="menuitem"][data-danger] { color: var(--crm-danger); }
+.calendar-source-body .calendar-removal-choice { display: flex; align-items: baseline; gap: 8px; }
+.calendar-source-body .calendar-removal-choice input { width: auto; flex: none; }
+.calendar-source-body .calendar-list-row strong { overflow-wrap: anywhere; }
+.calendar-source-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.calendar-secondary-action { color: var(--brand-coffee); font-size: 13px; font-weight: 400; line-height: 1.5; }
+.account-import-grid > .account-data-block { grid-template-rows: none; grid-auto-rows: max-content; }
+.account-import-grid > .account-data-block > .button > span, .calendar-dialog:has(.calendar-source-body) .modal-actions .button > span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.account-import-grid > .account-data-block > .button { align-self: start; }
 .contact-import-file-actions { flex: none; justify-content: flex-end; margin: 0; padding: 0; background: var(--brand-warm-white); }
 .contact-import-google-panel > .connected-service-action { height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 0; border: 0; }
 .contact-import-google-panel > .connected-service-action > .toolbar { order: 3; flex: none; margin: auto 0 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

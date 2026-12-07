@@ -33,7 +33,7 @@ export function ContactSearchSelect({
 
   const filtered = useMemo(() => {
     const cleanQuery = query.trim().toLowerCase();
-    if (!cleanQuery || selected?.id === value) return contacts.slice(0, MAX_VISIBLE_OPTIONS);
+    if (!cleanQuery || (selected && query === contactOptionLabel(selected))) return contacts.slice(0, MAX_VISIBLE_OPTIONS);
     return contacts
       .filter((contact) => contactSearchText(contact).includes(cleanQuery))
       .slice(0, MAX_VISIBLE_OPTIONS);
@@ -45,10 +45,17 @@ export function ContactSearchSelect({
   }
 
   return (
-    <div className="contact-search-select">
+    <div className="contact-search-select" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+    }} onKeyDown={event => {
+      if (open && event.key === "Escape") {
+        event.preventDefault(); event.stopPropagation();
+        event.currentTarget.querySelector("input")?.focus(); setOpen(false);
+      }
+    }}>
       <input
         disabled={disabled}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        aria-label={placeholder}
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);
@@ -61,7 +68,7 @@ export function ContactSearchSelect({
       {open && !disabled ? (
         <div className="contact-search-options">
           {emptyOption ? (
-            <button className="contact-search-option" onMouseDown={() => selectContact("")} type="button">
+            <button className="contact-search-option" onClick={() => selectContact("")} type="button">
               <strong>{emptyOption.title}</strong>
               <span>{emptyOption.caption}</span>
             </button>
@@ -70,7 +77,7 @@ export function ContactSearchSelect({
             <button
               className={`contact-search-option ${contact.id === value ? "selected" : ""}`}
               key={contact.id}
-              onMouseDown={() => selectContact(contact.id)}
+              onClick={() => selectContact(contact.id)}
               type="button"
             >
               <strong>{contact.display_name || "Contacto sin nombre"}</strong>

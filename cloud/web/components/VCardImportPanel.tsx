@@ -4,16 +4,17 @@ import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "rea
 import { readAllActiveContacts } from "../lib/cloudData";
 import { saveContactFromEditor } from "../lib/contactActions";
 import type { SyncPreviewChange } from "../lib/syncOrchestrator";
+import { contactFileAccept, readContactFile } from "../lib/contactFileImport";
 import {
   buildVCardPreviewChanges,
   importSelectedVCardContacts,
-  MAX_VCARD_FILE_BYTES,
-  parseVCardContacts,
   selectVCardContacts,
   type VCardImportContact
 } from "../lib/vcardImport";
 import { SyncPreviewDialog, type SyncPreviewTabDefinition } from "./SyncPreviewDialog";
 import { Button } from "./ui/Button";
+import { ProgressBar } from "./ui/ProgressBar";
+import type { ImportReceipt } from "./ImportResult";
 import { Icon } from "./ui/Icon";
 
 const VCARD_PREVIEW_TABS: readonly SyncPreviewTabDefinition[] = [
@@ -34,10 +35,13 @@ export function VCardImportPanel({
   actionLabel = "Importar",
   compactAction = false,
   description = "Compatible con exportaciones de Google, Apple Contacts, Outlook y otros servicios.",
-  sourceLabel = "Importar contactos desde archivo vCard",
+  sourceLabel = "Importar contactos desde archivo vCard o CSV",
   sourceHelp,
+  onBusy, onResult,
   presentation = "source"
 }: {
+  onBusy?: (busy: boolean) => void;
+  onResult?: (receipt: ImportReceipt) => void;
   actionLabel?: string;
   compactAction?: boolean;
   description?: string;
@@ -45,6 +49,9 @@ export function VCardImportPanel({
   sourceHelp?: ReactNode;
   presentation?: "source" | "dialog";
 } = {}) {
+  const locked = useRef(false);
+  const [phase, setPhase] = useState("");
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
   const [applying, setApplying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -62,29 +69,22 @@ export function VCardImportPanel({
   async function handleFileSelection(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || locked.current) return;
 
     setFeedbackMessage("");
     setFeedbackTone("info");
-    if (!file.name.toLowerCase().endsWith(".vcf")) {
-      setFeedbackMessage("Selecciona un archivo con extensión .vcf.");
-      setFeedbackTone("error");
-      return;
-    }
-    if (file.size > MAX_VCARD_FILE_BYTES) {
-      setFeedbackMessage("El archivo vCard supera el límite de 2 MB.");
-      setFeedbackTone("error");
-      return;
-    }
-
     await preparePreview(file);
   }
 
   async function preparePreview(file: File) {
     setFeedbackMessage("");
+    locked.current = true;
+    onBusy?.(true);
+    setPhase("Leyendo archivo…");
     setLoading(true);
     try {
-      const parsed = parseVCardContacts(await file.text());
+      const parsed = await readContactFile(file);
+      setPhase("Identificando posibles duplicados…");
       const existingContacts = await readAllActiveContacts();
       const nextChanges = buildVCardPreviewChanges(parsed.contacts, existingContacts);
       setChanges(nextChanges);
@@ -92,9 +92,11 @@ export function VCardImportPanel({
       setInvalidCount(parsed.invalidCount);
       setOpen(true);
     } catch (error) {
-      setFeedbackMessage(error instanceof Error ? error.message : "No pudimos leer el archivo vCard.");
+      setFeedbackMessage(error instanceof Error ? error.message : "No pudimos leer el archivo.");
       setFeedbackTone("error");
     } finally {
+      locked.current = false;
+      onBusy?.(false);
       setLoading(false);
     }
   }
@@ -104,37 +106,49 @@ export function VCardImportPanel({
       [...contactsById.values()],
       selectedChanges.map((change) => change.id)
     );
-    if (!selectedContacts.length) return;
+    if (!selectedContacts.length || locked.current) return;
+    locked.current = true;
+    onBusy?.(true);
+    setProgress({ done: 0, total: selectedContacts.length });
 
     setApplying(true);
     setFeedbackMessage("");
     try {
-      const result = await importSelectedVCardContacts(selectedContacts, saveContactFromEditor);
-      const importedText = `${result.importedCount} ${result.importedCount === 1 ? "contacto importado" : "contactos importados"}`;
-      const failedText = result.failedCount
-        ? `. ${result.failedCount} ${result.failedCount === 1 ? "contacto no pudo importarse" : "contactos no pudieron importarse"}`
-        : "";
-      setFeedbackMessage(`${importedText}${failedText}.`);
+      const result = await importSelectedVCardContacts(selectedContacts, saveContactFromEditor,
+        done => setProgress({ done, total: selectedContacts.length }));
+      const detail = [
+        `Contactos importados: ${result.importedCount}.`,
+        result.failedCount && `Sin confirmación: ${result.failedCount}. Revisa tus contactos antes de volver a importar.`,
+        invalidCount && `Registros inválidos omitidos: ${invalidCount}.`,
+        changes.length > selectedContacts.length && `No seleccionados: ${changes.length - selectedContacts.length}.`
+      ].filter(Boolean).join(" ");
+      const partial = Boolean(result.failedCount || invalidCount);
+      onResult?.({ title: !result.importedCount ? "Importación no confirmada" : partial ? "Importación parcial" : "Importación completada", detail, attention: partial });
+      setFeedbackMessage(detail);
       setFeedbackTone(result.failedCount ? "error" : "info");
       setOpen(false);
       setChanges([]);
       setContactsById(new Map());
     } finally {
+      locked.current = false;
+      onBusy?.(false);
       setApplying(false);
     }
   }
 
+  if (loading) return <ProgressBar compact indeterminate label={phase} />;
   const feedback = feedbackMessage ? (
     <p className={feedbackTone === "error" ? "form-error" : "meta"} role={feedbackTone === "error" ? "alert" : "status"}>
       {feedbackMessage}
     </p>
   ) : null;
 
+  const formats = <p className="meta">Formatos compatibles: vCard (.vcf) y CSV (.csv).</p>;
   return (
     <>
       {presentation === "dialog" ? <div className="contact-import-file">
-        <input accept=".vcf,text/vcard,text/x-vcard" aria-label="Seleccionar archivo vCard" hidden onChange={(event) => void handleFileSelection(event)} ref={inputRef} type="file" />
-        <div className="contact-import-instructions">{sourceHelp}{feedback}</div>
+        <input accept={contactFileAccept} aria-label="Seleccionar archivo vCard o CSV" hidden onChange={(event) => void handleFileSelection(event)} ref={inputRef} type="file" />
+        <div className="contact-import-instructions">{formats}{sourceHelp}{feedback}</div>
         <footer className="modal-actions contact-import-file-actions">
           <Button disabled={loading || applying} onClick={() => inputRef.current?.click()} tone="primary">{loading ? "Leyendo..." : "Subir archivo"}</Button>
         </footer>
@@ -146,19 +160,20 @@ export function VCardImportPanel({
           <div>
             <div className="vcard-source-title"><strong>{sourceLabel}</strong>{sourceHelp ? <> {sourceHelp}</> : null}</div>
             <span>{description}</span>
+            {formats}
           </div>
         </div>
         <div className="account-source-actions">
           <input
-            accept=".vcf,text/vcard,text/x-vcard"
-            aria-label="Seleccionar archivo vCard"
+            accept={contactFileAccept}
+            aria-label="Seleccionar archivo vCard o CSV"
             className="sr-only"
             onChange={(event) => void handleFileSelection(event)}
             ref={inputRef}
             type="file"
           />
           <Button
-            aria-label={loading ? "Leyendo archivo vCard" : actionLabel}
+            aria-label={loading ? "Leyendo archivo" : actionLabel}
             disabled={loading || applying}
             icon="plus"
             onClick={() => inputRef.current?.click()}
@@ -175,14 +190,15 @@ export function VCardImportPanel({
       <SyncPreviewDialog
         applyLabel="Importar selección"
         applying={applying}
-        applyingLabel="Importando..."
+        applyingLabel="Importando…"
+        progress={applying ? { label: "Importando contactos", value: progress.done, max: progress.total, detail: `${progress.done} de ${progress.total}` } : undefined}
         changes={changes}
         description={`Selecciona los contactos que quieres agregar a Coffeecito.${invalidCount ? ` ${invalidCount} ${invalidCount === 1 ? "registro inválido fue omitido" : "registros inválidos fueron omitidos"}.` : ""}`}
         onApply={(selectedChanges) => void applySelection(selectedChanges)}
         onClose={() => setOpen(false)}
         open={open}
         tabs={tabs}
-        title="Importar contactos desde vCard"
+        title="Importar contactos desde archivo"
       />
     </>
   );

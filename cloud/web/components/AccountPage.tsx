@@ -41,6 +41,8 @@ import {
 import { supabase } from "../lib/supabaseClient";
 import { ContactDuplicateReviewPanel } from "./ContactDuplicateReviewPanel";
 import { GoogleInteractionsSyncPanel } from "./GoogleInteractionsSyncPanel";
+import { CalendarImportButton } from "./CalendarImportDialog";
+import { MeetingManagerEntry } from "./MeetingManager";
 import { IcsImportPanel } from "./IcsImportPanel";
 import { useInteractionSyncPreferences } from "./InteractionSyncPreferencesProvider";
 import { StartingPointFields } from "./StartingPointFields";
@@ -411,7 +413,7 @@ function GoogleImportSection({
   return (
     <section className="account-section account-section-primary" aria-labelledby="account-import-title">
       <div className="account-section-title">
-        <h2 id="account-import-title">{accountSettings ? "Importar datos" : "Importación y sincronización"}</h2>
+        <h2 id="account-import-title">Importación y sincronización</h2>
         {!accountSettings ? <span>Fuentes desde las que Coffeecito puede leer datos para tu networking.</span> : null}
       </div>
 
@@ -419,7 +421,7 @@ function GoogleImportSection({
         {!accountSettings ? <h3>Importar datos</h3> : null}
         <div className={`account-data-grid${accountSettings ? " account-import-grid" : ""}`}>
           <AccountDataBlock title="Contactos">
-            <ContactImportButton
+            <ContactImportButton contactsDestination={accountSettings}
               google={{
                 enabled: contactsEligibility === "enabled",
                 authorizationRedirectPath: redirectPath,
@@ -434,7 +436,7 @@ function GoogleImportSection({
           </AccountDataBlock>
 
           <AccountDataBlock title="Citas">
-            {isIcsImportEnabled()
+            {accountSettings ? <CalendarImportButton fileEnabled={isIcsImportEnabled()} secondary={connect => <div className="calendar-source-links"><MeetingManagerEntry onConnect={connect}/></div>} /> : isIcsImportEnabled()
               ? <IcsImportPanel />
               : <SourcePlaceholder icon="file" title="iCalendar (.ics)" />}
           </AccountDataBlock>

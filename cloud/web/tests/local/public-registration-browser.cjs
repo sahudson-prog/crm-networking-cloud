@@ -33,7 +33,7 @@ async function main() {
         const closedMessage = page.getByText('¿Sin invitación? La mejor recomendación es la de alguien que ya la usa: pídésela.', { exact: true });
         assert.equal(await closedMessage.count(), scenario === 'on' ? 0 : 1);
         assert.equal(await page.getByText(/registro libre está disponible|No necesitas una invitación/i).count(), 0);
-        await page.locator('.landing-cta svg').waitFor();
+        await page.locator('a.landing-cta svg').waitFor();
         await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth > 0));
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         await page.screenshot({ path: path.join(output, `landing-${scenario}-${width}.png`), fullPage: true });

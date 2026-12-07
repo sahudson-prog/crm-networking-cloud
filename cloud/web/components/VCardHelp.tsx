@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Download, EllipsisVertical } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Button } from "./ui/Button";
+import { ImportTabs } from "./ImportTabs";
 import { Icon } from "./ui/Icon";
 
 const providers = ["Google", "iCloud", "iPhone", "Samsung"] as const;
@@ -14,7 +15,7 @@ const instructions: Record<Provider, { caption: string; steps: ReactNode[]; url?
     "Abre Contactos de Google.",
     "Selecciona los contactos que quieras exportar. Para incluirlos todos, usa «Acciones de selección → Todos».",
     <>Haz clic en {more("Más acciones")} y luego en <span className="vcard-help-reference"><Download aria-hidden="true" size={16} /> Exportar</span>.</>,
-    "Elige «vCard (.vcf)» y pulsa «Exportar» para descargar el archivo."
+    "Elige “CSV de Google” o “vCard (.vcf)” y pulsa “Exportar” para descargar el archivo."
   ] },
   iCloud: { caption: "Desde un computador o tablet", url: "https://www.icloud.com/contacts/", steps: [
     "Abre Contactos de iCloud.",
@@ -58,12 +59,7 @@ export function VCardHelp({ onboarding = false, inline = false }: { onboarding?:
   }
   const content = provider ? instructions[provider] : null;
   const providerContent = <>
-      <div role="tablist" aria-label="Origen de los contactos" className="vcard-help-tabs">
-        {providers.map((item, index) => <button type="button" role="tab" id={`${id}-${item}`} aria-selected={provider === item} aria-controls={`${id}-panel`} tabIndex={provider === item ? 0 : -1} key={item} className={`button ${provider === item ? "primary" : "secondary"}`} onClick={() => setProvider(item)} onKeyDown={event => {
-          const next = event.key === "Home" ? 0 : event.key === "End" ? 3 : event.key === "ArrowRight" ? (index + 1) % 4 : event.key === "ArrowLeft" ? (index + 3) % 4 : null;
-          if (next !== null) { event.preventDefault(); setProvider(providers[next]); document.getElementById(`${id}-${providers[next]}`)?.focus(); }
-        }}>{item}</button>)}
-      </div>
+      <ImportTabs id={id} label="Origen de los contactos" items={providers} value={provider} onChange={setProvider} commonPanel />
       {content && <section role="tabpanel" tabIndex={0} id={`${id}-panel`} aria-labelledby={`${id}-${provider}`}>
         <p className="meta">{content.caption}</p>
         <ol>{content.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
@@ -76,7 +72,7 @@ export function VCardHelp({ onboarding = false, inline = false }: { onboarding?:
     {providerContent}
   </details>;
   return <>
-    {onboarding ? <p>Puedes importar tus contactos desde un archivo vCard o crearlos uno a uno en Coffeecito. Aquí puedes ver cómo exportar contactos desde {trigger("Google", "Google")}, {trigger("Apple", "iCloud")} o {trigger("Samsung", "Samsung")}.</p> : trigger("(cómo?)", "Google")}
+    {onboarding ? <p>Puedes importar tus contactos desde un archivo vCard o CSV, o crearlos uno a uno en Coffeecito. Aquí puedes ver cómo exportar contactos desde {trigger("Google", "Google")}, {trigger("Apple", "iCloud")} o {trigger("Samsung", "Samsung")}.</p> : trigger("(cómo?)", "Google")}
     {provider && createPortal(<dialog className="modal-card vcard-help-dialog" ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={`${id}-subtitle`} onCancel={event => { event.preventDefault(); close(); }} onKeyDown={event => {
       if (event.key !== "Tab") return;
       const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), a[href], [tabindex="0"]'));
@@ -85,11 +81,11 @@ export function VCardHelp({ onboarding = false, inline = false }: { onboarding?:
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
       <header className="modal-head">
-        <div><h2 id={`${id}-title`}>Cómo descargar tus contactos</h2><p id={`${id}-subtitle`}>Obtén un archivo vCard (.vcf) para importar tus contactos a Coffeecito.</p></div>
+        <div><h2 id={`${id}-title`}>Cómo descargar tus contactos</h2><p id={`${id}-subtitle`}>Obtén un archivo vCard (.vcf) o CSV (.csv) para importar tus contactos a Coffeecito.</p></div>
         <Button aria-label="Cerrar ayuda" icon="close" square onClick={close} />
       </header>
       {providerContent}
-      <p className="meta">Cuando tengas el archivo, vuelve a Coffeecito y selecciona «Importar archivo vCard».</p>
+      <p className="meta">Cuando tengas el archivo, vuelve a Coffeecito y selecciona “Subir archivo”.</p>
       <footer className="modal-actions"><Button onClick={close}>Entendido</Button></footer>
     </dialog>, document.body)}
   </>;

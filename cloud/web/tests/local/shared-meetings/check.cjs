@@ -1,0 +1,70 @@
+const assert = require('node:assert/strict');
+
+module.exports = async ({page,url,shot,errors}) => {
+  await page.setViewportSize({width:1280,height:900});await page.goto(url);
+  const dialog=page.getByRole('dialog',{name:'Gestionar citas'}), rows=dialog.locator('.mm-row');
+  const tab=name=>dialog.locator('.mm-states').getByRole('button',{name:new RegExp(name)});
+  await rows.first().waitFor();assert.equal(await rows.count(),6);
+  await shot('gestor-desktop');
+  await dialog.getByRole('searchbox').fill('elisa');assert.equal(await rows.count(),1);
+  await rows.first().getByText('Serie',{exact:true}).waitFor();
+  await rows.first().getByRole('button',{name:'Crear contacto'}).click();
+  const editor=page.getByRole('dialog',{name:'Crear contacto'});
+  await editor.waitFor();
+  assert.ok(await editor.locator('input').evaluateAll(ns=>ns.some(n=>n.value==='Elisa Peña')));
+  await editor.getByRole('button',{name:'Crear contacto',exact:true}).click();
+  await editor.waitFor({state:'hidden'});assert.equal(await rows.count(),0);
+  await tab('Vinculadas').click();assert.equal(await rows.count(),1);
+  await rows.first().getByRole('button',{name:'Elisa Peña'}).click();await page.getByRole('heading',{name:'Ficha del contacto'}).waitFor();
+  await page.getByRole('button',{name:'Volver al gestor'}).click();
+  await rows.first().locator('summary').click();await rows.first().getByRole('button',{name:'Cambiar contacto'}).click();
+  const field=rows.first().getByRole('textbox',{name:'Vincular contacto'});await field.fill('Estudio Norte');await field.press('Tab');await page.keyboard.press('Enter');
+  await rows.first().getByRole('button',{name:'Paula Rojas'}).waitFor();
+  await rows.first().getByRole('switch').click();assert.equal(await rows.count(),0);await tab('Omitidas').click();assert.equal(await rows.count(),1);
+  await dialog.getByRole('button',{name:'Deshacer'}).click();assert.equal(await rows.count(),0);await tab('Vinculadas').click();assert.equal(await rows.count(),1);
+  await dialog.getByRole('searchbox').fill('');await shot('gestor-vinculadas');
+  await tab('Pendientes').click();await dialog.locator('select').selectOption('1');await rows.first().getByText('Sin invitado identificado').waitFor();
+  await rows.first().getByRole('button',{name:'Crear contacto'}).click();
+  await editor.waitFor();assert.equal(await editor.getByPlaceholder('correo@empresa.cl').inputValue(),'');assert.equal(await editor.getByPlaceholder('Nombre del contacto').inputValue(),'');
+  await editor.getByRole('button',{name:'Cancelar'}).click();
+  await rows.first().getByRole('textbox').fill('ines@red.example');await rows.first().getByRole('button',{name:/Inés Silva/}).click();assert.equal(await rows.count(),0);
+  await dialog.locator('select').selectOption('');const first=await rows.first().getAttribute('aria-label');await dialog.locator('.mm-sort').click();assert.notEqual(first,await rows.first().getAttribute('aria-label'));
+  for (const width of [390,320]) {
+    await page.setViewportSize({width,height:760});await shot('gestor-'+width);
+    assert.equal(await dialog.evaluate(d=>d.scrollWidth>d.clientWidth),false);
+    assert.equal(await dialog.locator('.mm-list').evaluate(d=>d.scrollWidth>d.clientWidth),false);
+  }
+  const search=dialog.getByRole('searchbox'),source=dialog.locator('select');
+  await page.setViewportSize({width:1280,height:720});
+  await page.reload();await rows.first().waitFor();
+  const head=dialog.locator('.modal-head'),controls=dialog.locator('.mm-controls');
+  const top=async el=>(await el.boundingBox()).y;
+  const fixed=[await top(head),await top(controls)];
+  assert.ok(await dialog.locator('.mm-list').evaluate(n=>{n.scrollTop=n.scrollHeight;return n.scrollTop>0}));
+  assert.deepEqual([await top(head),await top(controls)],fixed);
+  await search.fill('Café con Paula');assert.equal(await rows.count(),1);
+  await source.selectOption('3');await rows.first().getByRole('textbox').fill('Paula');await rows.first().getByRole('button',{name:/Paula Rojas/}).click();
+  await tab('Vinculadas').click();await source.selectOption('0');assert.equal(await rows.count(),1);
+  await rows.first().getByRole('button',{name:'Paula Rojas'}).waitFor();await rows.first().getByRole('switch').click();
+  await tab('Omitidas').click();await source.selectOption('3');await rows.first().getByRole('switch').click();
+  await tab('Vinculadas').click();await rows.first().getByRole('button',{name:'Paula Rojas'}).waitFor();
+  await source.selectOption('');await search.fill('Mesa de diseño');await tab('Pendientes').click();assert.equal(await rows.count(),2);
+  await rows.first().getByRole('switch',{name:/Omitir serie/}).click();assert.equal(await rows.count(),1);
+  await tab('Omitidas').click();await rows.first().getByRole('switch').click();await tab('Pendientes').click();assert.equal(await rows.count(),2);
+  await search.fill('ninguna coincidencia');await dialog.getByText(/No hay citas pendientes con estos filtros/).waitFor();
+  await search.fill('distribución');
+  for(const width of [390,320]){
+    await page.setViewportSize({width,height:720});await rows.first().getByText(/coordinacion.operaciones/).waitFor();
+    assert.ok(await dialog.locator('.mm-list').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert.ok(await rows.first().getByRole('switch').isVisible());
+  }
+  await page.goto(url+'/?entry=account');await page.getByRole('link',{name:'Gestionar citas'}).click();
+  while(await rows.count()) await rows.first().getByRole('switch').click();
+  await dialog.getByText('No hay citas pendientes.').waitFor();
+  await dialog.getByRole('button',{name:'Cerrar gestor'}).click();
+  await page.getByText('2 calendarios conectados').waitFor();
+  await page.locator('summary[aria-label="Sincronización"]').click();
+  await page.getByRole('dialog',{name:'Estado de sincronización'}).getByRole('link',{name:'Gestionar citas'}).click();
+  await dialog.getByText('No hay citas pendientes.').waitFor();
+  assert.deepEqual(errors,[]);
+};

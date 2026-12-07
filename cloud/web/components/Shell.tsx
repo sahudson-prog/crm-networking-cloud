@@ -7,6 +7,8 @@ import { InteractionSyncPreferencesProvider } from "./InteractionSyncPreferences
 import { OnboardingProvider } from "./OnboardingProvider";
 import { SystemAccessProvider } from "./SystemAccess";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
+import {CalendarEntryRead} from "./CalendarEntryRead";
+import { MeetingManagerHost } from "./MeetingManager";
 
 const ShellActionsContext = createContext<{ onSignOut?: () => void }>({});
 export function useShellActions() { return useContext(ShellActionsContext); }
@@ -20,5 +22,5 @@ export function Shell({ children, onSignOut }: { children: ReactNode; onSignOut?
 function ShellContent({ children }: { children: ReactNode }) {
   const path = usePathname();
   if (path === null) return <main className="app-shell"><ViewSkeleton kind="list" rows={3} label="Coffeecito" /></main>;
-  return path.startsWith("/onboarding") ? <>{children}</> : <ApplicationShellContent>{children}</ApplicationShellContent>;
+  return path.startsWith("/onboarding") ? <>{children}</> : <ApplicationShellContent>{children}<MeetingManagerHost/><CalendarEntryRead/></ApplicationShellContent>;
 }

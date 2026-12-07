@@ -1,4 +1,7 @@
 "use client";
+import {CalendarSyncSection} from "./CalendarSyncSection";
+import {lifecycleEnabled,lifecycleAvailable} from "../lib/calendarSourceLifecycle";
+import { MeetingManagerEntry } from "./MeetingManager";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { updateCalendarV2 } from "../lib/calendarManualSyncData";
@@ -137,7 +140,15 @@ export function ActivitySyncButton({
   square = false,
   variant
 }: ActivitySyncButtonProps) {
-  const syncPreferences = useInteractionSyncPreferences();
+  const originalPreferences=useInteractionSyncPreferences();
+  const [sourceAccess,setSourceAccess]=useState(false);
+  useEffect(()=>{
+    if(!lifecycleEnabled)return;
+    let active=true;
+    lifecycleAvailable().then(ok=>{if(active)setSourceAccess(ok);},()=>{if(active)setSourceAccess(false);});
+    return ()=>{active=false;};
+  },[]);
+  const syncPreferences=useMemo(()=>sourceAccess?{...originalPreferences,preferences:{...originalPreferences.preferences,calendarEnabled:false}}:originalPreferences,[originalPreferences,sourceAccess]);
   const [state, setState] = useState<ActivitySyncState>(initialState);
   const [calendarAdminEligible, setCalendarAdminEligible] = useState(false);
   useEffect(() => {
@@ -800,6 +811,7 @@ export function ActivitySyncButton({
       await authorizeAndSync();
       return;
     }
+    if(sourceAccess)window.dispatchEvent(new Event("calendar-sync-manual"));
     await reviewSync();
   }
 
@@ -925,7 +937,7 @@ export function ActivitySyncButton({
   }
 
   if (variant === "focus_incremental") {
-    if (!calendarAdminEligible && !GOOGLE_GMAIL_ENABLED) return null;
+    if (!sourceAccess && !calendarAdminEligible && !GOOGLE_GMAIL_ENABLED) return null;
     const accessibleState = globalIconState === "syncing"
       ? "actualizando"
       : globalIconState === "auth_required"
@@ -968,8 +980,9 @@ export function ActivitySyncButton({
               <span className="sr-only" role="status">{accessibleState}</span>
             </div>
             <div className="activity-sync-service-list">
+              {sourceAccess?<CalendarSyncSection onOpen={()=>setPopoverOpen(false)}/>:<MeetingManagerEntry onOpen={()=>setPopoverOpen(false)} />}
               {globalSync.running && globalSync.progress ? <p className="meta" role="status">{globalSync.progress}</p> : null}
-              {globalRows.map((row) => (
+              {globalRows.filter(row=>!sourceAccess || (row.key!=="calendar"&&row.key!=="disabled")).map((row) => (
                 <div className={`activity-sync-service-row ${row.tone}`} key={row.key}>
                   <span className="activity-sync-service-icon" aria-hidden="true">
                     <Icon name={row.icon} />

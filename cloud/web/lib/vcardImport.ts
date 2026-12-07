@@ -9,6 +9,7 @@ export const MAX_VCARD_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_VCARD_CONTACTS = 1000;
 
 export type VCardImportContact = {
+  format?: "vcard" | "csv";
   id: string;
   displayName: string;
   company: string;
@@ -35,7 +36,7 @@ export function parseVCardContacts(source: string): VCardParseResult {
   try {
     cards = VCard.parse(source.replace(/\r\n|\r|\n/g, "\r\n"));
   } catch {
-    throw new Error("No pudimos leer el archivo vCard.");
+    throw new Error("No pudimos leer el archivo.");
   }
 
   if (cards.length > MAX_VCARD_CONTACTS) {
@@ -97,7 +98,7 @@ export function buildVCardPreviewChanges(
       reason: category === "possible_duplicate"
         ? "Coincide por correo o teléfono con un contacto existente."
         : null,
-      sourceLabel: "vCard",
+      sourceLabel: contact.format === "csv" ? "CSV" : "vCard",
       subtitle: [contact.company, contact.role].filter(Boolean).join(" · "),
       title: contact.displayName,
       type: "new"
@@ -107,14 +108,15 @@ export function buildVCardPreviewChanges(
 
 export async function importSelectedVCardContacts(
   contacts: VCardImportContact[],
-  saveContact: (input: ContactEditorInput) => Promise<{ contactId: string }>
+  saveContact: (input: ContactEditorInput) => Promise<{ contactId: string }>,
+  onProcessed?: (processed: number) => void
 ) {
   let importedCount = 0;
   let failedCount = 0;
 
   for (const contact of contacts) {
     try {
-      await saveContact({
+      const saved = await saveContact({
         company: contact.company,
         displayName: contact.displayName,
         emails: contact.emails,
@@ -124,12 +126,14 @@ export async function importSelectedVCardContacts(
         networkingStatus: "Pendiente",
         phones: contact.phones,
         role: contact.role,
-        source: "vcard_import"
+        source: contact.format === "csv" ? "csv_import" : "vcard_import"
       });
-      importedCount += 1;
+      if (saved?.contactId) importedCount += 1;
+      else failedCount += 1;
     } catch {
       failedCount += 1;
     }
+    onProcessed?.(importedCount + failedCount);
   }
 
   return { failedCount, importedCount };

@@ -5,7 +5,7 @@ export const GOOGLE_CALENDAR_OWNED_SCOPE = "https://www.googleapis.com/auth/cale
 export const GOOGLE_CALENDAR_LEGACY_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 
 export function googleProductOperationEnabled(operation: string) {
-  return operation === "calendar" || operation === "contacts";
+  return operation === "contacts" || (operation === "calendar" && process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED !== "1");
 }
 
 export function calendarScopeGranted(scopes: readonly string[]) {

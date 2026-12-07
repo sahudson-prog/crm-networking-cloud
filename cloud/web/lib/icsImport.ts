@@ -100,7 +100,7 @@ type ComponentCandidate = {
   recurrenceSignals: RecurrenceSignals;
 };
 
-export function parseIcsCalendar(source: string): IcsParseResult {
+function readCalendarComponents(source: string) {
   assertSourceLimits(source);
 
   let calendar: IcalComponent;
@@ -115,9 +115,6 @@ export function parseIcsCalendar(source: string): IcsParseResult {
   }
 
   const components = calendar.getAllSubcomponents("vevent");
-  if (!components.length) {
-    throw new IcsImportError("empty_calendar", "No encontramos citas en el archivo iCalendar.");
-  }
   if (components.length > MAX_ICS_EVENT_COMPONENTS) {
     throw new IcsImportError(
       "too_many_components",
@@ -134,6 +131,12 @@ export function parseIcsCalendar(source: string): IcsParseResult {
       .map((candidate) => candidate.uid as string)
   );
 
+  return { calendar, method, candidates, recurringUids };
+}
+
+export function parseIcsCalendar(source: string): IcsParseResult {
+  const { calendar, method, candidates, recurringUids } = readCalendarComponents(source);
+  if (!candidates.length) throw new IcsImportError("empty_calendar", "No encontramos citas en el archivo iCalendar.");
   const events: NormalizedIcsEvent[] = [];
   const excluded: ExcludedIcsEvent[] = [];
 
@@ -171,7 +174,7 @@ export function parseIcsCalendar(source: string): IcsParseResult {
     events,
     excluded,
     counts: {
-      total: components.length,
+      total: candidates.length,
       importable: events.length,
       cancelled: excluded.filter((item) => item.category === "cancelled").length,
       recurrent: excluded.filter((item) => item.category === "recurrent").length,
@@ -518,4 +521,81 @@ class EventNormalizationError extends Error {
     super(reason);
     this.reason = reason;
   }
+}
+
+export type FeedObservation = {
+  uid: string; organizer: string; title: string; start: string | null; wall: string | null; end: string | null; timeReliable: boolean;
+  recurring: boolean; cancelled: boolean; sequence: number | null;
+  descriptionEmails?:string[];
+  guests: { email: string; name: string | null }[];
+};
+
+// CLDR windowsZones, territory 001. Shared feeds only: corroborate the embedded
+// VTIMEZONE; do not supply a missing offset or resolve an ambiguous wall time.
+const sharedFeedZoneAliases=new Map([
+  ["Pacific SA Standard Time","America/Santiago"],
+  ["Pacific Standard Time","America/Los_Angeles"],
+]);
+
+// A feed can be empty or contain a cancellation without DTSTART. Neither is a malformed file.
+export function readSharedCalendarSnapshot(source: string) {
+  // Reject incomplete transfers before interpreting a missing participant or occurrence.
+  if (!/^BEGIN:VCALENDAR\s*$/im.test(source) || !/^END:VCALENDAR\s*$/i.test(source.trim().split(/\r?\n/).at(-1) ?? ""))
+    throw new IcsImportError("invalid_calendar", "Calendario incompleto.");
+  const { calendar, method, candidates, recurringUids } = readCalendarComponents(source);
+  const events = new Map<string, FeedObservation>();
+  let totalGuests = 0, excludedAllDay = 0;
+  for (const c of candidates) {
+    if (isAllDayCandidate(c)) { excludedAllDay++; continue; }
+    if (!c.uid || c.uid.length > 1024) throw new IcsImportError("invalid_calendar","Identidad no utilizable.");
+    const recurring = recurringUids.has(c.uid);
+    const cancelled = method === "CANCEL" || String(c.component.getFirstPropertyValue("status")).toUpperCase() === "CANCELLED";
+    const attendees = c.component.getAllProperties("attendee");
+    if (attendees.length > MAX_ICS_PARTICIPANTS_PER_EVENT || (totalGuests += Math.max(1,attendees.length)) > 10000)
+      throw new IcsImportError("too_many_components","Demasiados participantes.");
+    const guests = dedupeParticipants(attendees.map(p => participantFromProperty(p, attendeeRole(p))).filter((p): p is IcsParticipant => !!p))
+      .map(p => ({email:p.email.toLowerCase(),name:p.commonName}));
+    const org = c.component.getFirstProperty("organizer");
+    const organizer = org ? participantFromProperty(org,"organizer")?.email.toLowerCase() ?? "" : "";
+    const dt = c.component.getFirstProperty("dtstart");
+    const endProperty = c.component.getFirstProperty("dtend");
+    function trusted(property: IcalProperty | null) {
+      if (!property || recurring) return null;
+      try {
+        const t=normalizeTemporalValue(property,calendar);
+        if (t.timeZoneKind === "tzid" && t.timeZoneId) {
+          const value=property.getFirstValue();
+          const iana=sharedFeedZoneAliases.get(t.timeZoneId) ?? t.timeZoneId;
+          if(iana!==t.timeZoneId && (!(value instanceof ICAL.Time) || value.zone.tzid!==t.timeZoneId ||
+            !calendar.getTimeZoneByID(t.timeZoneId)))return {...t,instant:null};
+          const check=value instanceof ICAL.Time ? resolveIanaWallTime(value,iana) : null;
+          if (!check || check.instant!==t.instant || check.ambiguity) return {...t,instant:null};
+        }
+        return t;
+      } catch(e) { if (invalidReason(e)==="unresolved_timezone") return null; throw e; }
+    }
+    const temporal=trusted(dt), endTime=trusted(endProperty);
+    const instant=temporal && !temporal.ambiguity ? temporal.instant : null;
+    const endInstant=endTime && !endTime.ambiguity ? endTime.instant : null;
+    if (!dt && !cancelled && !recurring) throw new IcsImportError("invalid_calendar","Falta la fecha.");
+    const rawSequence = c.component.getFirstPropertyValue("sequence");
+    const sequence = typeof rawSequence === "number" && Number.isSafeInteger(rawSequence) && rawSequence >= 0 ? rawSequence : null;
+    const item: FeedObservation = { uid:c.uid, organizer, title:optionalText(c.component.getFirstPropertyValue("summary")) ?? "",
+      start:instant, end:endInstant, timeReliable:!!instant && (!endProperty || (!!endInstant && Date.parse(endInstant)>=Date.parse(instant))), wall:temporal?.localValue ?? (dt && !recurring ? String(dt.toJSON()[3]) : null),
+      cancelled, recurring, sequence, guests,
+      descriptionEmails: recurring||cancelled ? [] : [...new Set((optionalText(c.component.getFirstPropertyValue("description"))??"").slice(0,32768)
+        .toLowerCase().match(/(?<![a-z0-9_.%+!-])[a-z0-9_.%+!-]{1,64}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+/g)??[])].filter(email=>email.length<=320).slice(0,32) };
+    const prev = events.get(c.uid);
+    if (prev) {
+      if (!prev.recurring || !recurring || (prev.organizer && organizer && prev.organizer!==organizer))
+        throw new IcsImportError("invalid_calendar","Identidad ambigua.");
+      const merged = new Map([...prev.guests,...guests].map(g=>[g.email,g]));
+      prev.guests = [...merged.values()]; prev.organizer ||= organizer;
+      // Individual exception cancellations never cancel the entire series.
+      prev.cancelled = prev.cancelled && cancelled;
+      if (!c.recurrenceSignals.recurrenceId) { prev.title=item.title; prev.sequence=item.sequence; }
+    } else events.set(c.uid,item);
+  }
+  const name = optionalText(calendar.getFirstPropertyValue("name")) || optionalText(calendar.getFirstPropertyValue("x-wr-calname"));
+  return { name, events:[...events.values()], excludedAllDay };
 }

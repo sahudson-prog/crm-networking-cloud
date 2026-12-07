@@ -136,7 +136,7 @@ Desde Cuenta el usuario puede:
 - conectar o desvincular Google;
 - ver permisos disponibles para contactos, correos y calendario;
 - editar nombre y situación profesional; el inicio del proceso se establece en Objetivos, no en Cuenta;
-- abrir el mismo modal de «Importar contactos» que Contactos y tutorial: archivo `.vcf` para todos los perfiles elegibles, Google Contacts solo cuando sus permisos efectivos lo habilitan;
+- abrir el mismo modal de «Importar contactos» que Contactos y tutorial: archivo `.vcf` o `.csv` para todos los perfiles elegibles, Google Contacts solo cuando sus permisos efectivos lo habilitan;
 - seleccionar correos históricos de Gmail cuando esa capacidad está habilitada;
 - gestionar la opción de Citas, cuyo importador `.ics` permanece condicionado por su feature gate;
 - revisar datos antes de guardarlos;
@@ -156,7 +156,7 @@ El login Google sirve para autenticar identidad con scopes mínimos. La conexió
 
 Sistema → Mantención ofrece `Registro libre`, independiente de los dos controles y cupos de invitaciones. Se instala desactivado. Activarlo permite iniciar altas Google/email sin invitación ni allowlist; el alta exige identidad verificada y conserva el recorrido de aceptación legal y onboarding. Una admisión completada recibe plan `free` y rol `user`, y sobrevive al cierre posterior del registro. No reactiva cuentas ni autorizaciones bloqueadas/revocadas.
 
-El landing consulta únicamente la disponibilidad pública: con ON muestra `Crear mi cuenta` y la flecha existente, sin el mensaje lateral de invitaciones; con OFF, error o estado desconocido conserva `Entrar con mi invitación` y el contenido cerrado. Reconsulta al recuperar foco o visibilidad, sin publicar respuestas superadas. Ambos CTA conducen a `/ingresar`, y `Entrar` sigue disponible para usuarios existentes. El texto no autoriza altas. El único switch opera en `open` y `test_only` sin intervención manual de R2-B; `paused` conserva su función de parada global de emergencia. El owner confirmó instalación/verificación SQL PROD PASS, Registro libre OFF en la comprobación final y smoke PROD OFF PASS con acceso existente. Confirmar deployment Current y autorizar cualquier activación ON son gates separados; este contrato no afirma que el registro esté abierto en DEV o PROD.
+El landing consulta únicamente la disponibilidad pública: con ON muestra `Crear mi cuenta` y la flecha existente, sin el mensaje lateral de invitaciones; mientras espera la primera lectura reserva el espacio sin mostrar ninguna de las dos acciones; con OFF o error de lectura conserva `Entrar con mi invitación` y el contenido cerrado. Reconsulta al recuperar foco o visibilidad, sin publicar respuestas superadas. Ambos CTA conducen a `/ingresar`, y `Entrar` sigue disponible para usuarios existentes. El texto no autoriza altas. El único switch opera en `open` y `test_only` sin intervención manual de R2-B; `paused` conserva su función de parada global de emergencia. El owner confirmó instalación/verificación SQL PROD PASS, Registro libre OFF en la comprobación final y smoke PROD OFF PASS con acceso existente. Confirmar deployment Current y autorizar cualquier activación ON son gates separados; este contrato no afirma que el registro esté abierto en DEV o PROD.
 
 La aplicación incluye capacidades administrativas restringidas para operar y mantener la beta.
 

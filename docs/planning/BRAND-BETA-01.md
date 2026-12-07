@@ -8,20 +8,21 @@
 ## Contrato visual aprobado
 
 - Preservar el isotipo oficial y el wordmark `Coffeecito` sin editar el asset base.
-- Situar un distintivo pequeño debajo del extremo derecho del wordmark, bajo "cito", levemente montado sobre su base visual y sin alargar el lockup.
+- Situar el distintivo en una fila propia bajo el extremo derecho del wordmark, sin superposición y sin aumentar el ancho del lockup.
 - Mantenerlo discreto, profesional, accesible y responsive. En la cabecera es más compacto que en landing y onboarding.
 - El distintivo BETA no se aplica al favicon ni al app icon. La corrección proporcional del favicon derivado está aprobada por separado; no cambia el isotipo maestro, la navegación ni los textos del tutorial.
 
 ## Superficies verificadas
 
-El inventario de usos del isotipo en componentes de `cloud/web` contiene cinco lockups:
+El inventario de usos del isotipo en componentes de `cloud/web` contiene seis lockups:
 
 | Superficie | Componente | Variante |
 | --- | --- | --- |
-| Landing de acceso | `AuthGate` | BETA / original |
+| Landing público | `PublicLanding` | BETA / original |
+| Login | `AuthGate` | BETA / original |
 | Introducción del onboarding | `OnboardingRoutePage` | BETA / original |
 | Aceptación legal del onboarding | `LegalAcceptanceGate` | BETA / original |
-| Cabecera autenticada | `Shell` | BETA / original |
+| Cabecera de navegación | `ShellHeader` | BETA / original |
 | Contacto público | `PublicContactPage` | BETA / original |
 
 El favicon/app icon derivado usa únicamente la taza original, sin BETA; los logos de proveedores no son lockups de Coffeecito.
@@ -35,7 +36,7 @@ El favicon/app icon derivado usa únicamente la taza original, sin BETA; los log
 ## Activación y retirada
 
 - `BRAND_BETA_ENABLED` es el único toggle, inicialmente `true`, en `cloud/web/components/ui/BrandBetaWordmark.tsx`. Es una constante local; no depende de Supabase ni de configuración remota.
-- Las cinco superficies reutilizan `BrandBetaWordmark` y `BRAND_ACCESSIBLE_NAME`. Con `false`, el componente devuelve el `<span>` original sin badge, clases ni espacio residual, y el nombre accesible vuelve a `Coffeecito`.
+- Las seis superficies reutilizan `BrandBetaWordmark` y `BRAND_ACCESSIBLE_NAME`. Con `false`, el componente devuelve el `<span>` original sin badge ni espacio residual, y el nombre accesible vuelve a `Coffeecito`.
 - Para desactivar temporalmente, cambiar solo `BRAND_BETA_ENABLED` a `false`, ejecutar pruebas de ambas variantes, typecheck, build y revisión visual desktop/móvil antes de publicar.
 - Pendiente explícito al finalizar la beta: retirar el distintivo. Primero desactivarlo y validar; después eliminar el toggle, el componente y sus estilos BETA en un cambio separado, conservando el isotipo y los lockups originales.
 

@@ -1,3 +1,4 @@
+import { sharedCalendarBuild } from "./sharedCalendarEnvironment";
 import { supabase } from "./supabaseClient";
 import { readSharedView } from "./indicatorReads";
 import { readCompletePages } from "./completeRead";
@@ -345,11 +346,14 @@ export async function readContactById(contactId: string): Promise<ContactRow | n
 
 export async function readContactInteractions(contactId: string, limit = 60): Promise<InteractionRow[]> {
   const client = requireSupabase();
-  const { data, error } = await withoutCancelledCalendar(client
+  let query = withoutCancelledCalendar(client
     .from("interactions")
     .select(`id,interaction_type,direction,occurred_at,subject,user_notes_raw,updated_at,metadata,contact_participants:interaction_participants!inner(contact_id),${CALENDAR_VISIBILITY_JOIN}`))
-    .eq("contact_participants.contact_id", contactId)
-    .order("occurred_at", { ascending: false, nullsFirst: false })
+    .eq("contact_participants.contact_id", contactId);
+  if(process.env.NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE==="1" && sharedCalendarBuild()){
+    query=query.eq("contact_participants.calendar_history_participant_visible_v1",true);
+  }
+  const {data,error}=await query.order("occurred_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: true })
     .limit(limit);
 

@@ -1,5 +1,11 @@
 # Ambientes
 
+## Runtime de calendarios compartidos (candidato PROD)
+
+Solo Vercel Production con origen exacto del proyecto PROD, `NEXT_PUBLIC_SHARED_CALENDAR_PROD=1` y `SHARED_CALENDAR_PROD_MANUAL=1` admite el nuevo transporte. Nunca copiar `SHARED_CALENDAR_DEV_MANUAL` ni `SHARED_CALENDAR_DEV_TESTER` a producción. La cohorte y las capacidades se comprueban en PostgreSQL, no en un flag público. Preview no usa credenciales PROD. `NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE=1` y `NEXT_PUBLIC_CALENDAR_V2_RETIRED=1` requieren un nuevo artefacto web; no equivalen a retirar el escritor en la base.
+
+Node/pg en el runtime, rol `cc_calendar_runtime`, Session Pooler PROD del runbook, puerto 5432, certificado y hostname verificados. Configuración privada: `SHARED_CALENDAR_DB_HOST`, `SHARED_CALENDAR_DB_PORT`, `SHARED_CALENDAR_DB_CA_PEM`, `SHARED_CALENDAR_DB_PASSWORD`, `SHARED_CALENDAR_KEYRING` (versión activa y claves AES de 32 bytes), `SHARED_CALENDAR_HMAC_KEY` independiente y `SHARED_CALENDAR_HMAC_SHA256`. Claves aleatorias exclusivas de PROD, en secretos del entorno Production y con recuperación cifrada independiente comprobada antes del corte. No reemplazar la HMAC para rotar AES; conservar versiones antiguas mientras existan enlaces que las necesiten. No exponer secretos en builds públicos, logs, Git ni archivos de QA. El runtime no usa credenciales administrativas ni service role para este motor.
+
 ## Propósito
 
 Este documento define los ambientes operativos de Coffeecito, sus fronteras y la configuración que pertenece a cada uno.
@@ -86,6 +92,9 @@ Confirmado operativamente:
 - Project name: `crm-networking-dev`.
 - Project ref: `wwlbxrdnrojqkhdxkzdx`.
 - URL: `https://wwlbxrdnrojqkhdxkzdx.supabase.co`.
+- PostgreSQL Session pooler: `aws-0-ca-central-1.pooler.supabase.com:5432`, confirmado en Connect para este ref. El hostname regional no identifica por sí solo al tenant: el usuario de conexión lleva el sufijo del proyecto.
+
+Para operaciones DEV, resolver parámetros no secretos desde la configuración verificada o mediante lecturas autorizadas del proyecto. No pedir al owner transcribirlos ni inferirlos de PROD. Reservar su intervención para autenticación y autorizaciones sensibles; si cambia el endpoint, volver a verificarlo en Connect.
 
 El runtime local debe usar la URL y publishable key de este proyecto. Sus datos, usuarios, Auth, allowlist, roles y cuentas conectadas son independientes de PROD.
 

@@ -67,11 +67,11 @@ test("all live logo lockups share the badge and accessible name", () => {
   }
 });
 
-test("badge is absolute; original and beta wordmarks share responsive dimensions", () => {
+test("badge has a dedicated row without screen-specific offsets", () => {
   const css = source("../styles/components.css");
   const invitations = source("../styles/invitations.css");
-  assert.match(css, /\.brand-beta-wordmark\s*\{[\s\S]*position: relative;[\s\S]*white-space: nowrap;/);
-  assert.match(css, /\.brand-beta-wordmark \.brand-beta-mark\s*\{[\s\S]*position: absolute;[\s\S]*right: 0;[\s\S]*bottom: -8px;/);
+  assert.match(css, /\.brand-beta-wordmark\s*\{[^}]*display: inline-grid;[^}]*row-gap:/);
+  assert.doesNotMatch(css, /\.brand-beta-mark\s*\{[^}]*(position: absolute|bottom:)/);
   assert.match(css, /\.shell-brand-lockup > span/);
   assert.match(css, /\.onboarding-brand-lockup > span/);
   assert.match(css, /\.public-contact-brand > span/);

@@ -1,0 +1,6 @@
+@import "../../../styles/meeting-manager.css";
+.mm-page { padding:24px; color:var(--crm-text); }
+.mm-page > header { display:flex; align-items:center; gap:8px; font-size:20px; padding-bottom:16px; border-bottom:1px solid var(--crm-border); }
+.mm-preview-bar { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--crm-border); }
+.mm-preview-bar summary { cursor:pointer; list-style:none; }
+.mm-preview-bar .activity-sync-popover { z-index:4; }

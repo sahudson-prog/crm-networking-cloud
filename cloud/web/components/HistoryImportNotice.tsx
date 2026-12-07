@@ -27,13 +27,20 @@ export function HistoryImportAvailabilityFeedback({ status, retry }: { status: H
     {status === "error" ? <Button onClick={retry}>Reintentar lectura</Button> : null}
   </div>;
 }
-export function HistoryImportNotice({ months }: { months?: number | null }) {
+type NoticeKind = "default" | "file" | "shared";
+function noticeCopy(kind: NoticeKind, months: number) {
+  const period = `hasta ${months} ${months === 1 ? "mes" : "meses"} hacia atrás`;
+  if (kind === "file") return `Traeremos las citas del archivo: ${period} desde hoy, o desde que empezaste tu networking si fue hace menos de eso.`;
+  if (kind === "shared") return `Al conectar, también incorporaremos tus citas pasadas: ${period}, o desde que empezaste tu networking si fue hace menos de eso.`;
+  return historyImportCopy(months);
+}
+export function HistoryImportNotice({ months, kind = "default" }: { months?: number | null; kind?: NoticeKind }) {
   const [message, setMessage] = useState("Consultando la ventana de importación...");
   useEffect(() => {
     let active = true;
-    readHistoryWindow().then(value => { if (active) setMessage(historyImportCopy(value.max_months)); })
+    readHistoryWindow().then(value => { if (active) setMessage(noticeCopy(kind, value.max_months)); })
       .catch(error => { if (active) setMessage(error.message); });
     return () => { active = false; };
-  }, []);
-  return <p className="meta">{months ? historyImportCopy(months) : message}</p>;
+  }, [kind]);
+  return <p className="meta">{months ? noticeCopy(kind, months) : message}</p>;
 }
