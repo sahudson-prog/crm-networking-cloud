@@ -1,6 +1,8 @@
 # Runbook de releases
 
-## Promoción consolidada CAL-SHARED (procedimiento preparado)
+## Promoción consolidada CAL-SHARED
+
+Instalación y primer corte ya ejecutados en PROD. Los pasos iniciales se conservan como referencia; no repetirlos para admitir otro propietario. Usar la política de ampliación o parada que corresponda.
 
 Usar únicamente `cloud/supabase/operations/prod/cal-shared/Invoke-CalendarProdStep.ps1` desde el SHA revisado, nunca el lanzador DEV. PowerShell 7, Node 22, Docker con la imagen fijada presente, CA PROD del procedimiento de respaldo y terminal privada interactiva. `-Step Preflight -ValidateOnly` es local. Sin `-ValidateOnly`, cada paso es una operación PROD que requiere la autorización correspondiente. El cliente verifica el manifiesto antes de solicitar la contraseña administrativa; no pasar contraseñas en argumentos. `-CalendarOwner` es un UUID autorizado, no un email ni un tester DEV.
 

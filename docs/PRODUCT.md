@@ -99,11 +99,11 @@ Las interacciones representan actividad relevante con contactos: correos, citas,
 
 El usuario puede ver últimas interacciones en Producir y el historial asociado en cada ficha de contacto.
 
-La importación histórica de correos y citas conserva flujos de revisión cuando están habilitados por sus gates; Gmail está deshabilitado en el runtime público y la importación Calendar histórica no se ofrece actualmente en Cuenta. Calendar V2 es una actualización global independiente de esa importación histórica.
+En Cuenta, Citas permite importar archivos ICS con revisión y confirmación o conectar un calendario compartido por enlace, sin OAuth. La conexión requiere acceso al motor; un calendario pausado sigue ocupando el único cupo y los archivos no lo ocupan. El gestor permite revisar las asociaciones con contactos. Gmail conserva su gate independiente.
 
 La política UX-DATE-01 integrada usa el inicio del ciclo en Objetivos. Los ciclos nuevos admiten el horizonte histórico configurado (default 6 meses, administrable entre 1 y 12); un ciclo legacy sin fecha permite completar su inicio real una vez. La importación histórica requiere ciclo activo e inicio conocido. El sync periódico conserva su contrato independiente.
 
-La actualización global se inicia desde el control y popup Sync existente. Calendar V2 se ejecuta únicamente mediante Actualizar global, en un flujo manual admin-only independiente de Gmail, con elegibilidad y consentimiento propios. La ficha ofrece una actualización contextual de datos de Google Contacts, separada del Sync Calendar V2. Abrir una vista o el popup no ejecuta Sync. La verificación focal de Calendar posterior a UI-STRUCT-02 sigue pendiente, sin invalidar el release Calendar ya aprobado.
+Las citas del calendario compartido se pueden actualizar desde Sync. La lectura al ingresar respeta la pausa y la ventana de actualización; no hay scheduler. Calendar V2 ya no sincroniza citas, tampoco para administradores. Login Google y las acciones de Google Contacts no dependen de este motor.
 
 ## Referidos
 
@@ -134,7 +134,7 @@ Desde Cuenta el usuario puede:
 - ver su perfil y plan;
 - revisar servicios conectados;
 - conectar o desvincular Google;
-- ver permisos disponibles para contactos, correos y calendario;
+- ver permisos disponibles para los servicios Google que sigan habilitados;
 - editar nombre y situación profesional; el inicio del proceso se establece en Objetivos, no en Cuenta;
 - abrir el mismo modal de «Importar contactos» que Contactos y tutorial: archivo `.vcf` o `.csv` para todos los perfiles elegibles, Google Contacts solo cuando sus permisos efectivos lo habilitan;
 - seleccionar correos históricos de Gmail cuando esa capacidad está habilitada;

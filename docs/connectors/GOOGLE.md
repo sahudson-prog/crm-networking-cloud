@@ -1,6 +1,8 @@
 # Conector Google
 
-## Calendar V2 independiente: integrado y validado en PROD
+## Calendar V2 independiente: histórico retirado
+
+La sincronización vigente de un calendario Google compartido usa iCalendar por HTTPS, no el consentimiento Calendar V2. El escritor V2 está denegado incluso a clientes antiguos; no reotorgar EXECUTE. La finalización OAuth compartida conserva su frontera server-side para las operaciones no Calendar. El detalle que sigue describe el escritor anterior y sus verificadores históricos, no una ruta habilitada ni instrucciones para reactivarla.
 
 SQL 001-005, sus verificadores y finalize en DEV: PASS confirmado por el owner; no se repitieron controles remotos. El owner certifico qa-admin permitido y qa-user rechazado en finalize (403/calendar_admin_required), sync (403/42501) y Cuenta. Turnstile DEV real restaurado. El runtime posterior a 005 y su smoke funcional estan PASS en DEV segun el owner. Calendar V2 independiente, migrations 001-005 y sus verificaciones fueron integrados, desplegados y validados en PROD segun confirmacion del owner. La causa original del incidente del admin no se da por certificada. OAuth independiente conserva `calendar.events.owned.readonly` para `primary`, validacion server-side de identidad/audience/scopes, capability efectiva y denies. El flujo Calendar exige perfil `system_admin` vigente, `admin.manage_access` e `interactions.sync_calendar`; UI, finalize y RPC de sync comprueban el gate. Google login no depende de Calendar. No incorpora scopes de Contacts/Gmail, refresh tokens ni renovacion silenciosa. Gmail sigue deshabilitado en el runtime publico, incluido Historico/admin; no se revocan permisos remotos.
 
@@ -186,7 +188,7 @@ Fuera del Historical Bootstrap, un correo solo se convierte en interacción si p
 
 ## Calendar legacy: flujos periódicos y de ficha inactivos
 
-Esta sección conserva los parámetros y cursores de los flujos anteriores para referencia histórica. Calendar V2 vigente se ejecuta únicamente desde Actualizar global, con su escritor privado; los flujos periódicos antiguos de ficha y Cuenta no son accesos operativos ni pueden reactivar el escritor Calendar legacy.
+Esta sección conserva los parámetros y cursores de los flujos anteriores para referencia histórica. Calendar V2 también está retirado; antes se ejecutaba desde Actualizar global con su escritor privado; los flujos periódicos antiguos de ficha y Cuenta no son accesos operativos ni pueden reactivar el escritor Calendar legacy.
 
 Calendar usa Google Calendar API.
 El calendario actual es `primary`.
@@ -248,7 +250,9 @@ Fallback implementado:
 - para el sync global, ejecutar recovery acotado a 14 días sobre el Foco actual;
 - para otros scopes existentes, conservar su fallback específico mientras no migren al contrato global.
 
-### Calendar
+### Calendar (cursores y popup OAuth históricos)
+
+Las referencias siguientes al cursor global Calendar y a pedir scopes desde Sync describen la interfaz anterior. El calendario compartido no usa ese cursor ni solicita scopes Google; muestra el último resultado de su fuente.
 El sync periódico global y de ficha legacy no usaba `syncToken`. En ese contrato histórico, la fila global Calendar (`cursor_label=''`) conservaba `cursor_value=null` y registraba `connected_account_id` y `last_synced_at` solo después de una lectura completa y un Apply exitoso; un no-op por ausencia de contactos Foco o emails también cuenta como éxito. La ficha legacy no leía ni escribía cursores Calendar ni modificaba esa fila global.
 El flujo histórico legacy de Cuenta podía usar `syncToken`, guardar `nextSyncToken` y aplicar su fallback; permanece inactivo y no habilita importación Calendar en Cuenta.
 Condición especial observada:

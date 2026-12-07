@@ -8,7 +8,15 @@ Aquí se registra estado dinámico de ejecución. Los contratos estables de prod
 
 Si este documento contradice el repositorio o un owner doc sobre un contrato estable, detenerse y reportar la contradicción antes de implementar. No resolver una contradicción material eligiendo silenciosamente una fuente.
 
-## Checkpoint CAL-SHARED-03
+## CAL-SHARED y CONTACT-CSV-01: cierre PROD (07/12/2026)
+
+PR #65 integrado en `4f78a4d91ee83c2161926b9df0cf5448fb887667`. Deployment Production Ready/Current y smoke del owner confirmados. Backup fresco, restauración aislada y ensayo del paquete acreditados. Instalación OFF y disponibilidad previa al corte confirmadas. El corte transaccional retiró V2 globalmente antes de admitir al canario (`PASS: V2 denied; first cohort admitted`).
+
+Status y Member: motor, gestor y LOGIN activos; un propietario admitido. Coverage: un elegible, también observado en V2; `eligible_remaining=0`, `eligible_v2_remaining=0`. No se requiere otra ola para la población comprobada. Conservar la admisión explícita para futuros elegibles.
+
+Smoke autenticado: acceso y navegación, vCard/CSV, selector ICS/calendario compartido y gestor cargado (0 pendientes, 90 vinculadas, 0 omitidas). Las 70 procedencias históricas conservaron su interacción; ninguna entrada histórica quedó sin representar. No se importaron archivos, conectaron calendarios ni editaron vínculos durante el smoke. QA de escritura y proveedores: se conserva la evidencia DEV/aislada, no se presenta como prueba de escritura en PROD.
+
+### Antecedentes DEV
 
 Instalaciones DEV 202612010001 y 202612010002 cerradas: el owner confirmó PASS de los respectivos preflight, migración y verifier. Resultado histórico al instalar 002: `v2_retired=false`, `manual_engine=false`, `runtime_login=false`. No repetir estos controles.
 
@@ -28,19 +36,11 @@ Instalaciones DEV 202612010001 y 202612010002 cerradas: el owner confirmó PASS 
 
 **QA diferencial de proveedores.** Outlook.com: lectura del feed real de prueba con el motor actual y recepción en memoria PASS (2 citas con hora acreditada tras corroborar el TZID Windows; sin participantes estructurados). En PostgreSQL aislado, el correo de descripción no vincula por sí solo y la elección manual sí proyecta. iCloud: prueba aislada `webcal` → HTTPS, `ATTENDEE`, distinción del organizador y proyección PASS; lectura HTTPS sin OAuth del feed real de prueba con el motor actual PASS (nombre heredado y 1 cita individual con hora acreditada e invitado estructurado; sin organizador en la muestra). No se ha persistido ninguna de estas lecturas reales en Supabase DEV.
 
-## Cierre QA y propuesta de release
+### Evidencia de QA del candidato
 
 **QA funcional del candidato: cerrado en DEV/aislamiento.** Se conserva la lectura real diferencial de iCloud indicada arriba, sin escritura de ese feed en Supabase. El navegador integrado, contra transporte sintético, mostró progreso indeterminado, recibo de una cita/un invitado y la misma cita Apple pendiente al abrir el gestor. Regresión focal a 1280 y 320 px. Se conservan los recorridos vCard/CSV, ICS y URL a 1280/390/320 px (selección, progreso medible cuando existe, éxito, parcial, sin cambios, respuesta perdida y destinos desde Cuenta, Contactos y Tutorial). La procedencia `csv_import` se releyó en PostgreSQL aislado como `action_invocations.input_json.source` de una creación ejecutada, bajo rol autenticado y con el contacto del mismo usuario. No es una columna de `contacts`. Distintivo Beta revisado en landing, login, contacto público, aceptación legal, onboarding y navegación. Sin cambios en Google Contacts API.
 
-**Paquete PROD preparado localmente; ejecución no autorizada.** QA integral aceptado por el owner. Entrega conjunta: CAL-SHARED/cupo único, CSV, ciclo de importación, logo Beta y CTA inicial. Paquete y manifiesto: `cloud/supabase/operations/prod/cal-shared`. El ensayo en PostgreSQL sintético no acredita el estado real de PROD ni sustituye la futura restauración del backup. No repetir el QA DEV.
-
-1. Delimitar el candidato desde main verificado, inventariar código/lockfile, pruebas y owner docs. Excluir archivos generados de Next, bóveda, respaldos, fixtures externos y configuración local. Construir y verificar el artefacto final con las entradas de calendario nuevas cerradas.
-2. **PROD CONTRACT CHANGE RED:** utilizar exclusivamente el paquete PROD derivado y fijado por hashes para la promoción de las nueve migraciones DEV (fundación/rol, gestor, horario, matching, evidencias, histórico, lifecycle y cupo único). Los SQL DEV originales son específicos de DEV/`test_only`; el nuevo paquete PROD exige el contexto estándar y cohorte privada. No cambiar R2-B para satisfacer el preflight. Ensayar sobre restauración aislada el manifiesto con SHA-256, compatibilidad con clientes antiguos, backfills por propietario, bloqueos, cupos en conflicto, agregados de verificación y parada. Un origen ambiguo o múltiples fuentes conectadas implica STOP, nunca limpieza automática.
-3. Tras autorización separada: preflight PROD de lectura, captura y restauración comprobada del backup conforme a RELEASE_RUNBOOK, instalación expansiva con motor/entrada OFF y V2 operativo. Verificar propietarios, permisos y ausencia de efectos sobre historial antes de continuar. Preparar secretos exclusivos PROD, recuperación comprobada y prueba TLS/identidad con privilegio mínimo. No copiar la bóveda ni el tester DEV.
-4. Publicar el frontend compatible bajo aprobación y acreditar Production Ready/Current del SHA, con funcionalidades nuevas aún cerradas. Autorizar por separado el corte: drenar ejecuciones, retirar V2 para todos (incluidos clientes antiguos) y acreditar el rechazo del escritor antes de abrir el motor solo a un canario. No afectar login Google, Gmail ni Google Contacts.
-5. Smoke canario con identidad, contactos y calendarios de prueba autorizados: archivos, conexión, recibos, destinos, segunda lectura sin duplicados y conservación de notas. Proveedores secuenciales o con testers distintos por el cupo único. Ampliar únicamente con PASS y aprobación. Ante fallo cerrar entradas y motor, conservar datos y releer recibos inciertos. No restaurar V2 automáticamente; exigir drenaje, verificación de compatibilidad y autorización de recuperación.
-
-Objetivo de ampliación: cubrir todos los propietarios actualmente elegibles, priorizando a los afectados por la retirada global de V2. Dimensionar en el preflight y verificar por ola con `Coverage` hasta cero pendientes; política de autorización y parada en RELEASE_RUNBOOK.md.
+El paquete publicado y sus verificadores se conservan en `cloud/supabase/operations/prod/cal-shared`. No reejecutar instalación ni corte. Para futuras admisiones o una parada autorizada, seguir `docs/RELEASE_RUNBOOK.md`; detener el nuevo motor no restituye Calendar V2.
 
 ## Resume protocol
 
@@ -61,7 +61,7 @@ Prompt de recuperación copy/paste-safe:
 
 > Retoma Coffeecito desde `docs/ACTIVE_PLAN.md`. Sigue `AGENTS.md`. Verifica `origin/main`, el estado del repositorio canónico local y, si la fase está IN PROGRESS, la branch/worktree actuales. Reporta si `OPS-LOCAL-01` está pendiente o completo y, si `REL-01` está cerrado, confirma que `docs/RELEASE_RUNBOOK.md` existe. Consulta solo los owner docs relevantes indicados para la fase y usa Git/repo para reconstruir trabajo parcial. Antes de implementar, reporta phase, status, verified baseline, current branch/worktree, completed, pending, blockers, manual/remote actions, immediate next action y contradictions. STOP ante cualquier contradicción material.
 
-## Checkpoint actual
+## Checkpoint histórico anterior a PR #65
 
 **Vigente al 23-11-2026.** `origin/main` verificado en
 `d670adeefbb54031baec73764eab96007b417600` (PR #62). Canonical `main`
