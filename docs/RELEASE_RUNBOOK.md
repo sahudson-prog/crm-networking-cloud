@@ -2,20 +2,19 @@
 
 ## Promoción consolidada CAL-SHARED
 
-Instalación y primer corte ya ejecutados en PROD. Los pasos iniciales se conservan como referencia; no repetirlos para admitir otro propietario. Usar la política de ampliación o parada que corresponda.
+El primer corte está cerrado. El [checkpoint de PROD](ACTIVE_PLAN.md#cal-shared-y-contact-csv-01-cierre-prod-07122026) contiene el recibo y enlaza el [procedimiento histórico de instalación y corte](https://github.com/sahudson-prog/crm-networking-cloud/blob/d740cc8ab214a632bda252f18842c91cce875231/docs/RELEASE_RUNBOOK.md#promoción-consolidada-cal-shared). No repetir instalación ni corte para admitir otro propietario.
 
 Usar únicamente `cloud/supabase/operations/prod/cal-shared/Invoke-CalendarProdStep.ps1` desde el SHA revisado, nunca el lanzador DEV. PowerShell 7, Node 22, Docker con la imagen fijada presente, CA PROD del procedimiento de respaldo y terminal privada interactiva. `-Step Preflight -ValidateOnly` es local. Sin `-ValidateOnly`, cada paso es una operación PROD que requiere la autorización correspondiente. El cliente verifica el manifiesto antes de solicitar la contraseña administrativa; no pasar contraseñas en argumentos. `-CalendarOwner` es un UUID autorizado, no un email ni un tester DEV.
 
-1. Congelar alcance y SHA; revisar PR y artefacto sin promover. Autorizar `Preflight`; exigir baseline limpio. Ejecutar el backup y el restore descritos abajo, y ensayar el paquete sobre una restauración aislada de esa captura. No usar el runner fijado a PROD contra una copia.
-2. Autorizar `Install` y `VerifyOff`: instalación única, transaccional, sin fuentes, sin cohorte, NOLOGIN, V2 disponible. Frente a recibo perdido, solo lecturas antes de decidir. No instalar sobre objetos parciales.
-3. Aprovisionar secretos *nuevos de PROD* y acreditar su recuperación. Autorizar `ProvisionLogin`; psql pide la clave administrativa y luego dos veces la del rol dedicado, sin eco. No cambia permisos ni gates. Verificar identidad/TLS desde el runtime real; una lectura autenticada de disponibilidad debe responder correctamente aunque todavía no haya miembros. Un 404, 401 o error de transporte no es evidencia de OFF.
-4. Aprobar merge y acreditar artefacto, SHA, dominio y Vercel Production Ready/Current. Diferenciar build compatible con flags cerrados de build final prearmado con las tres banderas públicas y el secreto de activación; la BD sigue en OFF. Mantener la transición de interfaz V2 en una ventana acordada; no modificar las banderas de Gmail, Contacts, ICS ni Registro libre para satisfacer un smoke.
-5. Autorizar corte global V2 y primer propietario: `Cutover -CalendarOwner <UUID>`. Exigir drenaje, rechazo real del RPC antiguo, cohorte inicial y gates consistentes. Dentro de la misma transacción se concilia ese histórico; por timeout, ambigüedad o rechazo se revierte todo. `Status` y `Member -CalendarOwner <UUID>` distinguen commit de respuesta perdida.
-6. Tras smoke canario y cuenta de control fuera de cohorte, autorizar cada ola: `Expand -CalendarOwner <UUID>` por propietario elegible. No conceder capabilities para forzar un PASS. En incidente autorizar `Stop`, verificar `Status`; V2 sigue retirado, los datos y claves se conservan. No desconectar fuentes, repetir escrituras, reabrir V2 o volcar el backup. Corrección hacia adelante y readmisión del tráfico solo por decisión separada.
+**Operación vigente.** Consultar `Status` y `Member -CalendarOwner <UUID>` ante resultado incierto, antes de decidir si corresponde actuar. No abrir de nuevo V2, restablecer un escritor ni modificar Gmail, Contacts, ICS o Registro libre. Si hay incidente, pedir OK para `Stop`, verificar `Status` y preservar datos, claves e historial. No volcar un backup como rollback ordinario; cualquier corrección y readmisión requieren su propia decisión.
 
-**Ampliación hasta cobertura total.** El preflight devuelve seis conteos de propietarios distintos, sin correos ni IDs. `v2_observed` significa estado V2 registrado o cuenta Google activa con scope Calendar: no acredita uso reciente ni elegibilidad. `eligible` exige correo confirmado, acceso efectivo y capability vigente. Antes de retirar V2, acordar con el owner la ventana máxima sin sincronización y la capacidad de tramitar las olas; si no alcanza para los usuarios afectados, posponer el corte. Revisar `v2_not_eligible` por separado: no conceder accesos para cuadrar cifras.
+En caso de incidente, no desconectar las fuentes de calendario conectadas de los usuarios.
+
+**Ampliación por cohorte.** Revisar `v2_observed` (estado V2 registrado o cuenta activa con ese scope, no prueba uso reciente), `eligible` (email confirmado, acceso y capability vigentes) y `v2_not_eligible` por separado. No conceder permisos para cuadrar cifras. Los conteos del preflight no exponen correos ni IDs.
 
 Canario elegible (preferir usuario V2 autorizado), luego resto de elegibles V2 y finalmente demás elegibles. Autorizar cada ola con lista privada y tamaño ajustado al volumen y al tiempo medido por propietario; ejecutar `Expand` en serie. Tras cada ola exigir `Status` coherente, `Coverage` de solo lectura y ausencia de fallos de importación, duplicados o pérdida de historial. Ante resultado incierto, consultar `Member`; ante timeout o drift, detener la ola, no repetir escrituras ni reabrir V2. Cerrar cuando `eligible_remaining=0` y `eligible_v2_remaining=0` con motor activo y smoke PASS. Si aparecen nuevos elegibles más tarde, incorporarlos por el mismo procedimiento autorizado; la cobertura es una foto, no un alta automática.
+
+Después del smoke canario y antes de ampliar a otra ola, verificar el comportamiento esperado con una cuenta de control fuera de la cohorte.
 
 ## Propósito
 
@@ -50,14 +49,14 @@ El fetch es read-only respecto del remoto. No autoriza `pull`, merge, rebase, pu
 - La branch obtiene upstream de su propia remote branch únicamente al publicarla.
 - Canonical `main` no recibe cambios de la feature directamente.
 - Antes de implementar, leer `AGENTS.md`, `docs/ACTIVE_PLAN.md` y solo los owner docs directamente relevantes.
-- Código, schema, tests y configuración prevalecen ante documentación desactualizada.
+- Aplicar la regla de contradicciones de [AGENTS.md](../AGENTS.md#forma-de-trabajo).
 
 ## Desarrollo local y DEV
 
 - Confirmar explícitamente que todo runtime local usa DEV; no inferir el ambiente por ruta, branch o nombre.
 - `.env.local` no se versiona. PROD secrets no se copian a DEV ni Preview.
-- Validar localmente de forma proporcional al cambio.
-- SQL remoto DEV y toda escritura en servicios externos requieren autorización explícita.
+- Acumular los cambios de la ronda en el worktree local. Rocky y Codex validan en el PC del dueño, en DEV y sin usar previews. Entregar diff, SHA candidato cuando exista, pruebas, pendientes y forma de revertir; el dueño da el visto bueno antes del push. Para cambios solo documentales, la revisión del diff y sus referencias sustituye el smoke funcional si no hay impacto en runtime.
+- Para aplicar SQL o migraciones en cualquier base, seguir la aprobación de [PROD_CONTRACTS.md](PROD_CONTRACTS.md#regla-para-agentes-y-aprobación). Las escrituras en servicios externos requieren autorización explícita.
 
 ## Cambios persistentes
 
@@ -65,7 +64,7 @@ Si un cambio afecta schema, migrations, RLS, Auth, OAuth o contratos persistente
 
 - Una migration aplicada no se reescribe; toda evolución posterior es incremental.
 - DEV y PROD son ambientes separados. Nunca reemplazar PROD por DEV.
-- Definir compatibilidad, backup, rollback y mantenimiento según el riesgo del contrato.
+- Definir compatibilidad, recuperación y mantenimiento según el riesgo. DEV es desechable según [ENVIRONMENTS.md](ENVIRONMENTS.md#dev); la captura y el ensayo de restore que se describen abajo son de PROD.
 
 ## Backup lógico y ensayo de recuperación PROD
 
@@ -75,7 +74,7 @@ Es reutilizable para futuras releases del mismo PROD, previa revisión del contr
 
 ### Requisitos y autorización
 
-1. Autorizar separadamente la lectura remota para el backup y el ensayo local con datos reales. Ninguno autoriza migrations, merge, deployment ni recuperación sobre PROD.
+1. Antes de cada merge de release, hacer un respaldo fresco de PROD desde el PC del dueño en PowerShell, con su OK explícito para esa captura. Si se tocará PROD antes del merge, adelantar el respaldo al primer cambio de PROD. La autorización del ensayo local con datos reales sigue siendo separada. Ni captura ni ensayo autorizan SQL, merge, despliegue o restauración de PROD. Si falla el gate de recuperación aplicable, STOP.
 2. Usar Windows y PowerShell 7.6 validado, o una versión comprobada con `X509CertificateLoader.LoadCertificateFromFile`. El `#requires -Version 7.0` de los scripts no certifica por sí solo esa API. Docker Desktop debe estar accesible con motor Linux local; los binarios PostgreSQL provienen de la imagen, sin necesitar `pg_dump`/`psql` ni Supabase CLI en el host.
 3. Disponer localmente de `public.ecr.aws/supabase/postgres:17.11.0.004`. La captura registra el digest de registro; restore exige coincidencia y usa después el ID local inmutable. No se descarga ninguna imagen automáticamente. Un fallo de permisos o del motor Docker no prueba que falte la imagen: comprobar el acceso, no cambiar versiones para esquivar el gate.
 4. Confirmar el proyecto en [ENVIRONMENTS.md](ENVIRONMENTS.md). Los scripts están fijados a PROD `ppowxoglqspwvsgyxlft`, Session Pooler `aws-0-sa-east-1.pooler.supabase.com:5432`, base `postgres` y usuario `postgres.ppowxoglqspwvsgyxlft`. Ni el host compartido ni `current_database()` identifican solos el tenant. Otro ambiente requiere procedimiento revisado, no introducir una URL alternativa al ejecutar.
@@ -171,29 +170,20 @@ Write-Host "SQL completo copiado desde: $SqlFile. No ejecutado."
 
 ## Commit y publicación de branch
 
-Commit y push requieren autorización explícita.
+Trabajar y validar en local no autoriza publicar. Antes del primer push, comprobar y reportar los disparadores de Vercel, Actions y otras integraciones aplicables para la rama y para `main` (incluidas reglas que exijan un check externo). Verificar también el efecto de abrir el PR. Si un disparador automático prohibido sigue activo o no puede verificarse, STOP en local. No usar un push como prueba ni modificar configuración por cuenta propia. [ENVIRONMENTS.md](ENVIRONMENTS.md#preview-y-staging) registra qué se observó y qué política debe cumplirse.
 
-Al publicar una feature:
-
-- stagear únicamente el alcance aprobado;
-- hacer push a la propia branch;
-- configurar upstream de esa misma branch, nunca de `origin/main`;
-- `STOP` después del push y reportar SHA, archivos y validaciones.
-
-Codex no crea Pull Requests.
+Con visto bueno explícito del dueño sobre el candidato validado en DEV, publicar solo los cambios aprobados y solo en su propia rama, nunca en `main`. El upstream corresponde a la rama publicada. Si el SHA validado cambia, detenerse y volver a revisión. El push y la apertura del PR no autorizan merge.
 
 ## Pull Request y merge
 
-- El usuario crea el Pull Request manualmente desde GitHub Web.
-- Codex entrega repository, base y head verificados, título, descripción y archivos, commits y checks a revisar.
-- Crear el PR y hacer merge son gates distintos.
-- El usuario realiza personalmente el merge desde GitHub Web.
-- Después del merge, verificar el SHA realmente integrado en `main`.
-- Un merge Git no demuestra un deployment exitoso.
+- Tras el visto bueno y el control de disparadores, abrir solo un **PR en borrador**, con base, head, SHA, diff y validaciones verificados. Rocky abre ese borrador solo tras el OK final del dueño en DEV para el SHA exacto y bajo este flujo.
+- Congelar el contenido del PR en el SHA revisado. Si aparece un ajuste, no agregar commits al borrador congelado: volver a DEV, obtener otro visto bueno y acordar qué hacer con el borrador anterior.
+- El dueño realiza personalmente el merge manual con un OK explícito separado; no habilitar auto-merge. Antes, acreditar el respaldo de PROD y sus controles aplicables. Si el merge dispararía un despliegue automático o no se ha verificado el estado, STOP.
+- Después del merge, verificar el SHA realmente integrado en `main`. Un merge Git no demuestra un deployment exitoso.
 
 ## Deployment PROD
 
-Para Vercel Production:
+Para Vercel Production, usar solo un despliegue manual autorizado del SHA exacto aprobado. No activar un despliegue ni promoverlo como efecto del merge. Después:
 
 - verificar el deployment real;
 - confirmar el commit/SHA asociado;
@@ -262,6 +252,7 @@ Detenerse ante:
 - migration aplicada modificada;
 - ambiente DEV/PROD ambiguo;
 - secreto detectado;
-- deployment no confirmado;
+- automatización de preview o despliegue prohibida, activa o sin verificar antes del paso que la dispararía;
+- respaldo requerido fallido o deployment no confirmado;
 - smoke fallido;
 - contradicción material entre el repositorio, `docs/ACTIVE_PLAN.md` y los owner docs.

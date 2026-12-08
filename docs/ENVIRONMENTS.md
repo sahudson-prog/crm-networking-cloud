@@ -25,7 +25,7 @@ Los estados se distinguen así:
 - DEV no se convierte físicamente en PROD.
 - Los datos, usuarios, allowlists, cuentas conectadas, secrets y configuración externa pertenecen al ambiente.
 - Un build Next.js pertenece al ambiente cuyas variables públicas se usaron al construirlo.
-- Preview Deployments no son un ambiente soportado y nunca deben recibir credenciales PROD.
+- No usar Preview Deployments ni permitir que reciban credenciales PROD. No usar servicios externos con costo para desarrollar o validar; no incurrir en gastos sin autorización explícita.
 - Google login y Google Connected Account son intents distintos.
 - Turnstile protege únicamente el fallback passwordless por email.
 - Los cambios persistentes de PROD siguen `PROD_CONTRACTS.md`.
@@ -74,6 +74,8 @@ No existe un `supabase/config.toml` versionado en este repositorio.
 
 ## DEV
 
+El trabajo y la validación se realizan desde el PC del dueño. DEV contiene datos de prueba desechables y se repuebla si es necesario; **no se hacen respaldos de DEV**. Que los datos sean desechables no dispensa la aprobación previa para aplicar SQL ni autoriza borrados. PROD no se usa para desarrollo.
+
 ### Runtime y hosting
 
 Confirmado operativamente:
@@ -115,7 +117,7 @@ Pendiente:
 
 ### Turnstile DEV
 
-Google login DEV no depende de Turnstile. El estado actual de CAPTCHA/Turnstile en Supabase DEV no se verificó en este cierre documental; no se presume habilitado, deshabilitado ni restaurado. El owner debe confirmar si permanece alguna configuración temporal de prueba global al proyecto. Si permanece, restaurar la configuración DEV anterior requiere una operación manual autorizada y disponer de sus valores originales en el almacenamiento seguro del owner; no declarar restauración PASS sin comprobarla. No configurar excepciones de CAPTCHA para las pruebas visuales. Véase `TESTING.md` para los harnesses sintéticos y el smoke autenticado con posible login manual.
+Google login DEV no depende de Turnstile. El estado de CAPTCHA/Turnstile en Supabase DEV no está verificado; no se presume habilitado, deshabilitado ni restaurado. Confirmar cualquier ajuste temporal con el dueño. Restaurarlo requiere autorización, valores originales guardados de forma segura y verificación. No configurar excepciones de CAPTCHA para pruebas visuales. Véase [TESTING.md](TESTING.md) para harnesses sintéticos y smoke con posible login manual.
 
 Sin `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, el fallback por email del runtime queda deshabilitado explícitamente. No debe implementarse un bypass silencioso para simular CAPTCHA.
 
@@ -128,7 +130,7 @@ Confirmado operativamente:
 - Vercel project: `coffeecito-prod`.
 - Repositorio conectado: `sahudson-prog/crm-networking-cloud`.
 - Root Directory: `cloud/web`.
-- Production Branch: `main`; cada commit integrado a `main` dispara un Production Deployment.
+- Production Branch configurada: `main`. El [merge documental #66](https://github.com/sahudson-prog/crm-networking-cloud/pull/66) disparó un deployment Git Ready que sirvió `coffeecito.cl` el 07-12-2026. La política es producción manual; esa observación no acredita que Git esté desactivado.
 - Auto-assign Custom Production Domains: habilitado; los dominios productivos se asignan al deployment productivo.
 - Dominio canónico: `https://coffeecito.cl`.
 - Dominio de Production alternativo: `https://coffeecito-prod.vercel.app`.
@@ -138,7 +140,7 @@ Confirmado operativamente:
 
 Las variables públicas Supabase de Vercel están scoped solamente a Production. Preview Deployments no son un ambiente funcional soportado y no deben recibir variables ni secrets PROD.
 
-El repositorio conectado, la production branch, las reglas de Production/Preview, el auto-assign y los dominios son configuración estable; no requieren revalidación manual en cada release salvo evidencia de cambio. El SHA integrado en `main`, el deployment correspondiente, el SHA realmente desplegado y el smoke PROD son estado dinámico y deben comprobarse en cada release. Un merge Git no demuestra por sí solo un deployment exitoso.
+Revalidar los disparadores antes de publicar o fusionar según [RELEASE_RUNBOOK.md](RELEASE_RUNBOOK.md#commit-y-publicación-de-branch). El SHA integrado, el SHA que sirve el dominio y el smoke PROD son comprobaciones separadas.
 
 ### Supabase PROD
 
@@ -248,9 +250,9 @@ Estas variables pertenecen al harness de bootstrap, no al runtime web ni a Verce
 
 No existe actualmente un ambiente staging.
 
-El Preview Environment sigue las branches Git que no estén asignadas a otro environment; una branch de Pull Request puede generar un Preview Deployment. Un Preview exitoso no demuestra que PROD haya cambiado.
+**Observado (07-12-2026):** el push del [PR #65](https://github.com/sahudson-prog/crm-networking-cloud/pull/65) y el del [PR documental #66](https://github.com/sahudson-prog/crm-networking-cloud/pull/66) produjeron Preview Git. No se encontraron workflows de GitHub Actions en el `main` verificado ni ejecuciones en el historial consultado, aunque Actions estaba habilitado. Las variables de base de Supabase y del motor de calendarios observadas estaban asignadas solo a Production; no se verificó la conexión histórica de un preview en ejecución.
 
-Preview Deployments no son un ambiente funcional soportado. No deben recibir variables públicas, secrets ni credenciales PROD, y no deben usarse como una ruta funcional hacia Supabase, Google o Turnstile hasta que exista una política explícita de aislamiento.
+**Política:** sin previews automáticos ni despliegue automático de producción. Preview no es un ambiente funcional ni un acceso a Supabase, Google o Turnstile. La política no acredita ningún cambio de configuración; si los disparadores siguen activos o no se pueden verificar, aplicar el STOP del [runbook](RELEASE_RUNBOOK.md#commit-y-publicación-de-branch). Cambiar la configuración requiere aprobación separada.
 
 ## Fronteras entre ambientes
 
