@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { ReadOnlyContacts } from "./ReadOnlyContacts";
 import { ReadOnlyDashboard } from "./ReadOnlyDashboard";
 import { OpportunityWorkspace } from "./OpportunityWorkspace";
+import { IndustryReviewEntry } from "./IndustryReviewEntry";
 
 export function HomeView() {
   // Preserve old /?contactId=... bookmarks without keeping the contact list at /.
@@ -18,12 +19,12 @@ export function RegisterProgressView() {
   </div>;
 }
 export function PlanningView() {
-  return <ReadOnlyDashboard view="planning" />;
+  return <IndustryReviewEntry origin="Planificar"><ReadOnlyDashboard view="planning" /></IndustryReviewEntry>;
 }
 export function ContactsView() {
   const contactId = useSearchParams().get("contactId");
-  return <div className="grid structural-view">
+  return <IndustryReviewEntry origin="Contactos" canLaunch={!contactId}><div className="grid structural-view">
     <ReadOnlyContacts view="contacts" />
     {contactId ? null : <ReadOnlyDashboard view="referrals" />}
-  </div>;
+  </div></IndustryReviewEntry>;
 }

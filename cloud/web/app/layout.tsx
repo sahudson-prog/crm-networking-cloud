@@ -4,6 +4,7 @@ import { Lato } from "next/font/google";
 import type { ReactNode } from "react";
 import "swiper/css";
 import "swiper/css/pagination";
+import "swiper/css/effect-cards";
 import "./globals.css";
 
 const lato = Lato({

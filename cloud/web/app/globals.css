@@ -10,6 +10,7 @@
 @import "../styles/operation-status.css";
 @import "../styles/contact-redesign.css";
 @import "../styles/meeting-manager.css";
+@import "../styles/industry-review.css";
 
 * {
   box-sizing: border-box;
