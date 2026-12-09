@@ -8,7 +8,7 @@ const fixtures = {
     {id:"b",display_name:"Beto",company:"",role:"",networking_status:"Pendiente",networking_focus:true,is_active:true,industries_reviewed_at:null,updated_at:"v1"},
     {id:"c",display_name:"Carla",company:"",role:"",networking_status:"Pendiente",networking_focus:true,is_active:true,industries_reviewed_at:null,updated_at:"v1"},
   ],
-  objectives:[{id:"bank",cycle_id:"cycle",objective_name:"Banca",objective_type:"INDUSTRY",is_active:true}],
+  objectives:[{id:"bank",cycle_id:"cycle",objective_name:"Banca",objective_type:"INDUSTRY",is_active:true},{id:"energy",cycle_id:"cycle",objective_name:"Energía",objective_type:"INDUSTRY",is_active:true}],
   contact_objective_assignments:[],
   interactions:[],
 };
@@ -33,7 +33,7 @@ globalThis.industryFake = {
     const row=fixtures.contacts.find(x=>x.id===p.p_contact);
     if(!row || p.p_expected_version!==row.updated_at) return {error:{code:"40001"}};
     if(p.p_action==="assign") fixtures.contact_objective_assignments.push({
-      id:p.p_link,contact_id:row.id,objective_id:p.p_industry,objective:fixtures.objectives[0]});
+      id:p.p_link,contact_id:row.id,objective_id:p.p_industry,objective:fixtures.objectives.find(o=>o.id===p.p_industry)});
     if(p.p_action==="unassign") {
       const index=fixtures.contact_objective_assignments.findIndex(a=>a.id===p.p_link);
       if(index<0) return {error:{code:"40001"}};
@@ -60,7 +60,7 @@ const hooks=registerHooks({resolve(spec,context,next){
 const {createLiveIndustryReviewStore}=await import("../lib/industryReviewLive.ts");
 hooks.deregister();
 
-test("live store keeps No local, stores Yes and undoes only the confirmed link, then excludes a kept contact",async()=>{
+test("live store keeps No local, saves two Yes answers and undoes only their official links",async()=>{
   const store=createLiveIndustryReviewStore();
   assert.deepEqual((await store.read()).contacts.map(c=>c.id),["a","b","c"]);
   const no=await store.save("a",{kind:"answer",industryId:"bank",value:"no"});
@@ -73,11 +73,30 @@ test("live store keeps No local, stores Yes and undoes only the confirmed link, 
   const officialLink=requests[0].p_link;
   assert(officialLink);
   assert.deepEqual((await createLiveIndustryReviewStore().read()).contacts.map(c=>c.id),["b","c"]);
+  const secondYes=await store.save("a",{kind:"answer",industryId:"energy",value:"yes"});
+  assert.equal(secondYes.after.answers.bank,"yes");
+  assert.equal(secondYes.after.answers.energy,"yes");
+  assert.equal(secondYes.after.industries_reviewed_at,null);
+  assert.equal(requests[1].p_action,"assign");
+  const secondLink=requests[1].p_link;
+  assert(secondLink);
+  assert.notEqual(secondLink,officialLink);
+  assert.deepEqual(fixtures.contact_objective_assignments.map(a=>[a.objective_id,a.id]),[
+    ["bank",officialLink],["energy",secondLink],
+  ]);
+  const secondReverted=await store.undo(secondYes);
+  assert.equal(secondReverted.answers.energy,null);
+  assert.equal(secondReverted.answers.bank,"yes");
+  assert.equal(requests[2].p_action,"unassign");
+  assert.equal(requests[2].p_link,secondLink);
+  assert.deepEqual(fixtures.contact_objective_assignments.map(a=>a.id),[officialLink]);
+  assert.deepEqual((await createLiveIndustryReviewStore().read()).contacts.map(c=>c.id),["b","c"]);
   const reverted=await store.undo(yes);
   assert.equal(reverted.answers.bank,null);
-  assert.equal(requests[1].p_action,"unassign");
-  assert.equal(requests[1].p_link,officialLink);
+  assert.equal(requests[3].p_action,"unassign");
+  assert.equal(requests[3].p_link,officialLink);
   await store.save("a",{kind:"answer",industryId:"bank",value:"no"});
+  await store.save("a",{kind:"answer",industryId:"energy",value:"no"});
   const kept=await store.save("a",{kind:"keep"});
   assert.equal(kept.after.industries_reviewed_at,"2026-12-09T03:00:00Z");
   assert.deepEqual((await createLiveIndustryReviewStore().read()).contacts.map(c=>c.id),["b","c"]);
