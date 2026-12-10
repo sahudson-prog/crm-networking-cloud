@@ -184,9 +184,18 @@ test("final presentation preserves uniform ordered milestones, honest figures an
  for(const name of ["empty","fire","rocket","radiation"]){const svg=readFileSync(new URL(`../public/gamification/${name}.svg`,import.meta.url),"utf8");assert.match(svg,/viewBox="0 0 96 96"/);assert.match(svg,/linearGradient/);assert.doesNotMatch(svg,/<script|<image|<foreignObject|<animate|href=|https?:\/\/(?!www.w3.org\/2000\/svg)/);}
  assert.equal(buildGamification(input(),now,zone).metrics[1].title,"Ya contactados");
 });
-test("milestones 0/9/10, arbitrary order, removal and actual CTA routes",()=>{
- for(const n of [0,9,10]){const r=initialRoute({objective:true,moved:true,contacts:n,interactions:n,processes:1});assert.equal(r.every(m=>m.done),n===10);assert.equal(r[2].done,n>=10);assert.equal(r[3].done,n>=10);assert.equal(r[0].href,"/objetivos");}
- assert.equal(initialRoute({objective:false,moved:true,contacts:10,interactions:10,processes:0}).filter(m=>m.done).length,3);
+test("initial route completes contact and interaction milestones independently at five",()=>{
+ const base={objective:true,moved:true,processes:1};
+ for(const [contacts,interactions,contactsDone,interactionsDone] of [
+   [0,0,false,false],[4,4,false,false],[5,4,true,false],[4,5,false,true],[5,5,true,true],[6,6,true,true]
+ ] as const){
+   const route=initialRoute({...base,contacts,interactions});
+   assert.equal(route.every(m=>m.done),contactsDone&&interactionsDone);
+   assert.deepEqual(route.find(m=>m.id==="contacts"),{id:"contacts",title:"Llega a 5 contactos",done:contactsDone,href:"/contactos"});
+   assert.deepEqual(route.find(m=>m.id==="interactions"),{id:"interactions",title:"Registra 5 interacciones",done:interactionsDone,href:"/registrar-avances"});
+   assert.equal(route[0].href,"/objetivos");
+ }
+ assert.equal(initialRoute({objective:false,moved:true,contacts:5,interactions:5,processes:0}).filter(m=>m.done).length,3);
 });
 test("carousel identity survives metric changes and removal, policy cannot resume manual pause",()=>{
  const two=weeklyGoals(known(0),known(0),0,0);assert.equal(selectedGoalId("projected",two),"projected");assert.equal(selectedGoalId("prioritized",two),"realized");
