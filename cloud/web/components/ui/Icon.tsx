@@ -25,6 +25,7 @@ type IconName =
   | "circleDot"
   | "target"
   | "tag"
+  | "assignIndustries"
   | "targetOff"
   | "sortAsc"
   | "sortDesc"
@@ -38,7 +39,7 @@ type IconName =
   | "history"
   | "user";
 
-const paths: Record<IconName, string> = {
+const paths: Record<Exclude<IconName, "assignIndustries">, string> = {
   coffee: "M18 8h1a3 3 0 1 1 0 6h-1M3 8h15v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8ZM6 2v3m4-3v3m4-3v3",
   share: "M12 16V3m-4 4 4-4 4 4M5 12v8h14v-8",
   more: "M5 11v2m7-2v2m7-2v2",
@@ -81,6 +82,13 @@ const paths: Record<IconName, string> = {
 };
 
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
+  if (name === "assignIndustries") return (
+    <svg className={`icon industry-priority-icon ${className}`} viewBox="0 0 60 24" aria-hidden="true">
+      <path d={paths.tag} />
+      <path d={paths.arrowRight} transform="translate(20 3) scale(.75)" />
+      <path d={paths.users} transform="translate(36 0)" />
+    </svg>
+  );
   return (
     <svg className={`icon ${className}`} viewBox="0 0 24 24" aria-hidden="true">
       <path d={paths[name]} />

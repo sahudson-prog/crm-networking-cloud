@@ -9,6 +9,7 @@ import {Icon} from "./ui/Icon";
 import {Panel} from "./ui/Panel";
 import {Button} from "./ui/Button";
 import {useHomeCarousel} from "./useHomeCarousel";
+import {industryReviewHomeHref, openIndustryReviewFromHome} from "../lib/industryReviewNavigation";
 import {selectedGoalId,type Goal,type GamificationModel} from "../lib/gamificationModel";
 
 function WeeklyGoals({goals,carousel,selected,setSelected}:{goals:Goal[];carousel:ReturnType<typeof useHomeCarousel>;selected:Goal["id"];setSelected:(id:Goal["id"])=>void}) {
@@ -72,8 +73,17 @@ function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
 }
 const routeIcons=[BriefcaseBusiness,UserCheck,Users,MessageCircle,BriefcaseBusiness];
 const statIcons=[null,Users,null,BriefcaseBusiness];
-type Props={model:GamificationModel|null;loading?:boolean;routeLoading?:boolean;goalsLoading?:boolean;error?:boolean;onRetry?:()=>void;children?:ReactNode};
-export function GamificationPanel({model,loading=false,routeLoading=false,goalsLoading=false,error=false,onRetry,children}:Props) {
+function PrioritiesPill({count}:{count:number|null}) {
+  if (count === null) return null;
+  if (count === 0) return <p className="gam-priority-pill is-complete"><Icon name="assignIndustries"/>Todo priorizado<Icon name="check"/></p>;
+  const formatted=new Intl.NumberFormat("es-CL").format(count);
+  return <a className="gam-priority-pill" href={industryReviewHomeHref} onClick={openIndustryReviewFromHome}
+    aria-label={formatted + (count===1?" contacto por priorizar. ":" contactos por priorizar. ")+"Abrir Asignar industrias"}>
+    <Icon name="assignIndustries"/>{formatted} por priorizar<b aria-hidden="true">›</b>
+  </a>;
+}
+type Props={model:GamificationModel|null;industryPendingCount?:number|null;loading?:boolean;routeLoading?:boolean;goalsLoading?:boolean;error?:boolean;onRetry?:()=>void;children?:ReactNode};
+export function GamificationPanel({model,industryPendingCount=null,loading=false,routeLoading=false,goalsLoading=false,error=false,onRetry,children}:Props) {
   const id=useId();
   const carousel=useHomeCarousel(Boolean(model)&&!loading);
   const [selected,setSelected]=useState<Goal["id"]>("realized");
@@ -104,7 +114,7 @@ export function GamificationPanel({model,loading=false,routeLoading=false,goalsL
   const doneCount=model.route?.filter(m=>m.done).length??0;
   return <>
     {routeLoading?<div className="gam-route-block" aria-busy="true"><section className="panel gam-route gam-loading-route" aria-label="Cargando avances"><div className="gam-loading-heading gam-placeholder" aria-hidden="true"/><div className="gam-loading-summary gam-placeholder" aria-hidden="true"/></section></div>:<div className="gam-route-block"><Panel title={!model.route?"Tu networking":complete?"Tu networking en cifras":"Ruta de inicio"} icon={complete?<ChartColumnIncreasing aria-hidden="true"/>:<Icon name="target"/>} className={`gam-route${model.route&&!complete?" has-route-count":""}`}>
-      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong><span>{stat.title}</span>{stat.metric.value===null?<small>No disponible</small>:null}</div></div>;})}</div>:<>
+      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong><span>{stat.title}</span>{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:null}</div>;})}</div>:<>
         <span className="gam-route-count">{doneCount} de 5 completados</span>
         <ol className="gam-tiles" aria-label="Ruta de inicio">{model.route.map((m,i)=>{const ItemIcon=routeIcons[i];const content=<>
           {m.done?<CircleCheck className="gam-tile-check" aria-hidden="true"/>:null}<ItemIcon className="gam-tile-icon" aria-hidden="true"/><strong>{m.title}</strong><span className="gam-tile-action">{m.done?<><Check aria-hidden="true"/>Listo</>:"Ir →"}</span>

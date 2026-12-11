@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
 import { Binoculars, Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
 import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView } from "../lib/indicatorReads";
@@ -28,7 +28,7 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 
 const noSelectedDomains = new Set<string>();
 
-export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "planning" | "interactions" | "referrals" } = {}) {
+export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAction?: ReactNode; view?: "all" | "home" | "planning" | "interactions" | "referrals" } = {}) {
   const workspace=useWorkspace();
   const dataRevision=useSyncExternalStore(subscribeNetworkingDataRevision,getNetworkingDataRevision,getServerNetworkingDataRevision);
   const [homeHH,setHomeHH]=useState<"all"|"only"|"exclude">("all");
@@ -180,7 +180,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
-    {view === "all" || view === "planning" ? <Panel status={operationalStatus} title={view === "all" ? "Objetivos" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"} icon={<Binoculars aria-hidden="true" />} className={blockClass} caption="Resumen según filtros actuales">
+    {view === "all" || view === "planning" ? <Panel status={operationalStatus} headerAction={view === "planning" ? planningAction : null} title={view === "all" ? "Objetivos" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"} icon={<Binoculars aria-hidden="true" />} className={blockClass} caption="Resumen según filtros actuales">
       {model?.state === "ready" ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts} supplementalUnavailable={!details || detailError} /> : loading?<ViewSkeleton label="Prioridades"/>:error || modeled.failed ? null : cycleFeedback}
     </Panel> : null}
     {view !== "home" ? detailFeedback : null}

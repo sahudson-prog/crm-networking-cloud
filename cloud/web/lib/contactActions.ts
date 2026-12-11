@@ -12,13 +12,8 @@ import { normalizeEmail } from "./emailValidation";
 export { isValidEmail, normalizeEmail } from "./emailValidation";
 export { isValidPhone } from "./phoneValidation";
 
-export const NETWORKING_STATUSES = [
-  "Pendiente",
-  "Contactado",
-  "Agendado",
-  "Cita concretada",
-  "Agradecimiento enviado"
-] as const;
+import { NETWORKING_STATUSES } from "./networkingStatuses";
+export { NETWORKING_STATUSES };
 
 const OFFICIAL_NETWORKING_STATUSES = new Set<string>(NETWORKING_STATUSES);
 

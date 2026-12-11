@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {nextTrackingPeriodBoundary,type TrackingSnapshot} from "../lib/trackingModel";
 import {attributedCoffeeHistory,buildGamification,type GamificationExtra,type GamificationModel} from "../lib/gamificationModel";
-import {readSharedGamificationExtra,peekGamificationExtra} from "../lib/indicatorReads";
+import {readSharedGamificationExtra,peekGamificationExtra,readSharedIndustryPending} from "../lib/indicatorReads";
 import {GamificationPanel} from "./GamificationPanel";
 
 const missing:GamificationExtra={cycles:null,opportunities:null,opportunityContacts:null,priorities:null,assignments:null,transitions:null,calendarSources:null};
@@ -40,6 +40,16 @@ export function HomeGamification({snapshot,snapshotKey,readKey,loading,error,onR
   // generation and keep the previous complete model until auxiliary reads finish.
   useEffect(()=>{if(computed)setModel(previous=>extra||!previous?computed:previous);},[computed,extra]);
   const displayed=model??computed;
+  const pendingCycle=!loading&&!reading&&computed?.route?.every(m=>m.done)?snapshot?.cycle?.id:null;
+  const [pending,setPending]=useState<{key:string;cycle:string;count:number|null}|null>(null);
+  useEffect(()=>{
+    if(!pendingCycle)return;
+    let live=true;
+    readSharedIndustryPending(pendingCycle).then(count=>{if(live)setPending({key:readKey,cycle:pendingCycle,count});})
+      .catch(()=>{if(live)setPending({key:readKey,cycle:pendingCycle,count:null});});
+    return()=>{live=false;};
+  },[pendingCycle,readKey]);
+  const industryPendingCount=pending?.key===readKey&&pending.cycle===pendingCycle?pending.count:null;
   useEffect(()=>{
     if(loading||reading)return;
     const next=displayed?.temporal.nextChange;
@@ -47,7 +57,7 @@ export function HomeGamification({snapshot,snapshotKey,readKey,loading,error,onR
     const timer=setTimeout(onRetry,Math.min(2147483647,Math.max(100,next-Date.now()+20)));
     return()=>clearTimeout(timer);
   },[displayed,onRetry,loading,reading]);
-  return <GamificationPanel model={displayed} loading={!displayed&&(loading||reading)} routeLoading={reading&&!displayed?.route}
+  return <GamificationPanel model={displayed} industryPendingCount={industryPendingCount} loading={!displayed&&(loading||reading)} routeLoading={reading&&!displayed?.route}
     goalsLoading={reading&&!extra&&displayed?.goals.some(goal=>goal.id==="prioritized"&&goal.metric.value===null)}
     error={error||Boolean(extra&&Object.values(extra).some(v=>v===null))} onRetry={onRetry}>{children}</GamificationPanel>;
 }

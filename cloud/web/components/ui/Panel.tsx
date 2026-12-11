@@ -12,12 +12,13 @@ type PanelProps = {
     label: string;
     icon: IconName;
   };
+  headerAction?: ReactNode;
   children: ReactNode;
   className?: string;
   status?: OperationState;
 };
 
-export function Panel({ title, icon, caption, action, children, className = "", status }: PanelProps) {
+export function Panel({ title, icon, caption, action, headerAction, children, className = "", status }: PanelProps) {
   return (
     <section className={`panel ${className}`}>
       <div className="panel-header">
@@ -25,7 +26,7 @@ export function Panel({ title, icon, caption, action, children, className = "", 
           <h2 className="panel-title">{icon}{title}{status ? <OperationStatus label={title} {...status} /> : null}</h2>
           {caption ? <span className="panel-caption">{caption}</span> : null}
         </div>
-        {action ? <Button icon={action.icon} square aria-label={action.label} /> : null}
+        {headerAction ?? (action ? <Button icon={action.icon} square aria-label={action.label} /> : null)}
       </div>
       {children}
     </section>

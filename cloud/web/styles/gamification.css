@@ -67,6 +67,12 @@ a.gam-tile:hover { border-color: var(--brand-apricot); box-shadow: var(--crm-sha
 .gam-stat strong { font-size: 28px; line-height: 1.1; }
 .gam-stat span:not(.gam-stat-icon) { font-size: 13px; color: var(--crm-muted); }
 .gam-stat small { font-size: 12px; color: var(--crm-muted); }
+.gam-stat:has(> .gam-priority-pill) { display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:7px;align-content:start; }
+.gam-priority-pill { grid-column:1/-1;display:inline-flex;align-items:center;gap:6px;justify-self:start;max-inline-size:100%;min-block-size:32px;margin:0;padding:5px 10px;border-radius:999px;border:1px solid var(--brand-apricot);color:var(--brand-coffee);background:var(--brand-cream);font-size:13px;line-height:1.2;font-weight:650;text-decoration:none; }
+.gam-priority-pill > svg { flex:none;inline-size:1em;block-size:1em; }
+.gam-priority-pill > .industry-priority-icon { inline-size:2.5em; }
+a.gam-priority-pill:hover { border-color:var(--brand-coffee);color:var(--brand-espresso); }
+.gam-priority-pill.is-complete { border-color:var(--crm-positive);color:var(--crm-positive);background:var(--crm-status-agendado-soft); }
 .gam-error { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--crm-danger); }
 .gam-placeholder { background: var(--crm-surface-soft); border-radius: var(--crm-radius-sm); }
 .gam-loading-heading { height: 24px; width: 220px; max-width: 65%; margin-bottom: 16px; }
