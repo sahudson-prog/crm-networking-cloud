@@ -117,7 +117,7 @@ test('initial priority goal waits for auxiliary data; background refresh preserv
   function render(retained){
     let state=0;
     const f=fixture({dependencies:{
-      react:{useState:initial=>[state++===2?retained:typeof initial==='function'?initial():initial,()=>{}],useMemo:fn=>fn(),useEffect(){}},
+      react:{useState:initial=>[state++===2?retained:typeof initial==='function'?initial():initial,()=>{}],useMemo:fn=>fn(),useSyncExternalStore:()=>null,useEffect(){}},
       'react/jsx-runtime':{jsx:(_type,props)=>props},'./GamificationPanel':{},
       '../lib/indicatorReads':{peekGamificationExtra:()=>null},
       '../lib/gamificationModel':{attributedCoffeeHistory:()=>({}),buildGamification:()=>pending}
@@ -135,7 +135,7 @@ test('completed primary goals reveal loaded priorities after the initial auxilia
   let slot=0;
   const extra={priorities:[{id:'priority'}]};
   const f=fixture({dependencies:{
-    react:{useState(initial){const index=slot++;return [slots[index]??(index===2?null:slots[index]),value=>{slots[index]=typeof value==='function'?value(slots[index]):value;}];},useMemo:fn=>fn(),useEffect(){}},
+    react:{useState(initial){const index=slot++;return [slots[index]??(index===2?null:slots[index]),value=>{slots[index]=typeof value==='function'?value(slots[index]):value;}];},useMemo:fn=>fn(),useSyncExternalStore:()=>null,useEffect(){}},
     'react/jsx-runtime':{jsx:(_type,props)=>props},'./GamificationPanel':{},
     '../lib/indicatorReads':{peekGamificationExtra:()=>null},
     '../lib/gamificationModel':{attributedCoffeeHistory:()=>({}),buildGamification:({extra:input})=>({
@@ -157,4 +157,30 @@ test('completed primary goals reveal loaded priorities after the initial auxilia
   assert.equal(ready.goalsLoading,false);
   assert.equal(ready.model.goals[2].metric.value,100);
   assert.equal(ready.error,false);
+});
+
+test('Home retains the last verified pending count only for the same owner and cycle',async()=>{
+  let owner='qa-owner',slot=0,effect=0;
+  const states=[],effects=[],requests=[];
+  const f=fixture({dependencies:{
+    react:{useState(initial){const i=slot++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return [states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next;}];},
+      useMemo:fn=>fn(),useSyncExternalStore:()=>owner,useEffect(fn,deps){const i=effect++;const last=effects[i];
+        if(last&&deps.every((v,j)=>Object.is(v,last.deps[j])))return;last?.cleanup?.();effects[i]={deps,cleanup:fn()};}},
+    'react/jsx-runtime':{jsx:(_type,props)=>props},'./GamificationPanel':{},
+    '../lib/indicatorReads':{peekGamificationExtra:()=>null,getSharedReadOwner:()=>owner,subscribeSharedReadOwner:()=>()=>{},
+      readSharedGamificationExtra:()=>new Promise(()=>{}),readSharedIndustryPending:(cycle,who)=>new Promise((resolve,reject)=>requests.push({cycle,who,resolve,reject}))},
+    '../lib/gamificationModel':{attributedCoffeeHistory:()=>({}),buildGamification:()=>({route:null,goals:[],temporal:{}})}
+  }});
+  const Home=f.load('components/HomeGamification.tsx').HomeGamification;
+  const render=(readKey,snapshotKey,cycle)=>{slot=0;effect=0;return Home({snapshot:{...f.base,cycle:cycle?{id:cycle}:null},snapshotKey,readKey,loading:true,error:false,onRetry(){}}).industryPendingCount;};
+  assert.equal(render('1','1','a'),null);assert.equal(requests.length,1);
+  requests[0].resolve(1234);await Promise.resolve();assert.equal(render('1','1','a'),1234);
+  assert.equal(render('2','1','a'),1234);assert.equal(requests.length,1);
+  assert.equal(render('2','2','a'),1234);requests[1].reject(Error('transient'));await Promise.resolve();
+  assert.equal(render('2','2','a'),1234);
+  assert.equal(render('3','3','b'),null);assert.equal(requests[2].cycle,'b');
+  owner='other-qa';assert.equal(render('3','3','b'),null);assert.equal(requests[3].who,'other-qa');
+  requests[2].resolve(9999);await Promise.resolve();assert.equal(render('3','3','b'),null);
+  requests[3].resolve(0);await Promise.resolve();assert.equal(render('3','3','b'),0);
+  assert.equal(render('4','4',null),null);
 });

@@ -9,7 +9,7 @@ import {trackingFixture,coffee} from "./trackingFixtures.ts";
 function input(s:TrackingSnapshot):GamificationInput {
   return {contacts:s.contacts,interactions:s.interactions,participants:s.participants,sources:s.sources,
     extra:{cycles:[{id:"cycle",objective_type:"JOB_SEARCH",status:"active",timezone_name:"America/Santiago"}],
-      opportunities:s.opportunities,opportunityContacts:s.opportunities.flatMap(o=>o.contact_ids.map(contact_id=>({opportunity_id:o.id,contact_id}))),
+      opportunities:s.opportunities,
       priorities:s.priorities,assignments:s.assignments.map((a,i)=>({...a,id:String(i)})),transitions:s.transitions,calendarSources:s.sources},
     history:attributedCoffeeHistory(s.contacts,{...s,coverageSince:"2026-01-01T00:00:00Z"},s.as_of)};
 }
@@ -72,15 +72,16 @@ test("non-Foco missing dates do not poison focal coverage; undated focal coffee 
   assert.equal(g.metrics[2].metric.value,1);assert.equal(g.temporal.streak.value,0);assert.equal(g.temporal.current.value,0);assert.equal(g.temporal.average,0);
 });
 
-test("processes require actual Foco associations, deduplicate links, and fail closed when links cannot be read",()=>{
+test("Home counts opportunities independently; Seguimiento still requires Foco",()=>{
   const s=trackingFixture();s.contacts[1].networking_focus=false;
   s.opportunities[1].contact_ids=["b"];
-  const i=input(s);i.extra.opportunityContacts!.push({...i.extra.opportunityContacts![0]});
-  assert.equal(model(i,s).metrics[3].metric.value,1);
+  const i=input(s);i.extra.opportunities=[...s.opportunities,s.opportunities[0]];
+  assert.equal(model(i,s).metrics[3].metric.value,2);
   const t=buildTracking(s);if(t.state!=="ready")throw Error();assert.equal(t.counts[2],1);
   s.contacts[0].networking_focus=false;
-  assert.equal(model(input(s),s).metrics[3].metric.value,0);assert.equal(model(input(s),s).route![4].done,false);
-  i.extra.opportunityContacts=null;assert.equal(model(i,s).metrics[3].metric.value,null);assert.equal(model(i,s).route,null);
+  assert.equal(model(input(s),s).metrics[3].metric.value,2);
+  assert.equal(model(input(s),s).route![4].done,true);
+  i.extra.opportunities=null;assert.equal(model(i,s).metrics[3].metric.value,null);assert.equal(model(i,s).route,null);
 });
 
 test("inactive cancellation source never contributes to focal interaction milestone",()=>{
@@ -97,7 +98,7 @@ test("Foco writes invalidate existing readers; planning and Producir use canonic
   const dashboard=readFileSync(new URL("../components/ReadOnlyDashboard.tsx",import.meta.url),"utf8");
   assert.match(dashboard,/view === "referrals" \? details\?\.contacts \?\? \[\] : selectNetworkingContacts/);
   const reader=readFileSync(new URL("../lib/gamificationRead.ts",import.meta.url),"utf8");
-  assert.match(reader,/from\("opportunity_contacts"\)[\s\S]*?\.eq\("user_id",owner\)\.order\("opportunity_id"\)\.order\("contact_id"\)/);
+  assert.doesNotMatch(reader,/opportunity_contacts/);
 });
 
 test("goal confirmation matches title typography and uses a 26px check with wrapping",()=>{

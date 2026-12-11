@@ -6,7 +6,7 @@ import {trackingFixture,coffee} from "./trackingFixtures.ts";
 
 function models(s=trackingFixture()) {
   const input:GamificationInput={contacts:s.contacts,interactions:s.interactions,participants:s.participants,sources:s.sources,
-    extra:{cycles:[],opportunities:[],opportunityContacts:[],priorities:[],assignments:[],transitions:s.transitions,calendarSources:s.sources},history:null};
+    extra:{cycles:[],opportunities:[],priorities:[],assignments:[],transitions:s.transitions,calendarSources:s.sources},history:null};
   const gam=buildGamification(input,Date.parse(s.as_of),s.cycle?.timezone_name??"America/Santiago");
   const track=buildTracking(s);
   return {gam,track,input};

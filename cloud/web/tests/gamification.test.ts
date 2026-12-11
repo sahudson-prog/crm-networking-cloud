@@ -17,7 +17,7 @@ test("the prioritized contact KPI deduplicates links and never guesses when a re
       {id:"inactive",networking_status:"Pendiente",networking_focus:true,is_active:false},
     ],
     interactions:[],participants:[],sources:[],history:null,
-    extra:{cycles:[],opportunities:[],opportunityContacts:[],transitions:[],priorities:[{id:"company"}],assignments:[
+    extra:{cycles:[],opportunities:[],transitions:[],priorities:[{id:"company"}],assignments:[
       {id:"one",contact_id:"a",objective_id:"company"},{id:"duplicate",contact_id:"a",objective_id:"company"},
     ]},
   };
@@ -206,7 +206,7 @@ test("final presentation preserves uniform ordered milestones, honest figures an
  assert.equal(buildGamification(input(),now,zone).metrics[1].title,"Ya contactados");
 });
 test("initial route completes contact and interaction milestones independently at five",()=>{
- const base={objective:true,moved:true,processes:1};
+ const base={objective:true,moved:true,opportunities:1};
  for(const [contacts,interactions,contactsDone,interactionsDone] of [
    [0,0,false,false],[4,4,false,false],[5,4,true,false],[4,5,false,true],[5,5,true,true],[6,6,true,true]
  ] as const){
@@ -216,14 +216,14 @@ test("initial route completes contact and interaction milestones independently a
    assert.deepEqual(route.find(m=>m.id==="interactions"),{id:"interactions",title:"Registra 5 interacciones",done:interactionsDone,href:"/registrar-avances"});
    assert.equal(route[0].href,"/objetivos");
  }
- assert.equal(initialRoute({objective:false,moved:true,contacts:5,interactions:5,processes:0}).filter(m=>m.done).length,3);
+ assert.equal(initialRoute({objective:false,moved:true,contacts:5,interactions:5,opportunities:0}).filter(m=>m.done).length,3);
 });
 test("carousel identity survives metric changes and removal, policy cannot resume manual pause",()=>{
  const two=weeklyGoals(known(0),known(0),0,0);assert.equal(selectedGoalId("projected",two),"projected");assert.equal(selectedGoalId("prioritized",two),"realized");
  for(const key of ["reduced","hidden","hover","paused"] as const)assert.equal(canRotate({reduced:false,hidden:false,hover:false,paused:false,[key]:true}),false);
  assert.equal(canRotate({reduced:false,hidden:false,hover:false,paused:false}),true);
 });
-function input():GamificationInput{return {contacts:[{id:"a",networking_status:"Agradecimiento enviado",networking_focus:true}],interactions:[],participants:[],sources:[],extra:{cycles:[{id:"cy",objective_type:"JOB_SEARCH",status:"active",timezone_name:zone}],opportunities:[],opportunityContacts:[],priorities:[{id:"p"}],assignments:[{id:"a1",contact_id:"a",objective_id:"p"}],transitions:[]},history:null};}
+function input():GamificationInput{return {contacts:[{id:"a",networking_status:"Agradecimiento enviado",networking_focus:true}],interactions:[],participants:[],sources:[],extra:{cycles:[{id:"cy",objective_type:"JOB_SEARCH",status:"active",timezone_name:zone}],opportunities:[],priorities:[{id:"p"}],assignments:[{id:"a1",contact_id:"a",objective_id:"p"}],transitions:[]},history:null};}
 test("current states can infer moved but cannot manufacture dated coffee or interviews",()=>{
  const m=buildGamification(input(),now,zone);assert.equal(m.route?.[1].done,true);assert.equal(m.temporal.current.value,null);assert.equal(m.metrics[2].metric.value,1);assert.equal(m.metrics[4].metric.value,null);
 });
@@ -248,4 +248,21 @@ test("initial loading preserves goals and streak layout; refresh retains the las
  assert.doesNotMatch(pending,/Leyendo tus avances|title="Tu networking"|gam-streak-value|progressbar|gam-level-trigger/);
  assert.doesNotMatch(panel,/if\(!model\|\|loading\)/);
  assert.match(panel,/aria-label="Networking personal" aria-busy=\{loading\}/);
+});
+
+test("only non-voided opportunities complete the first-opportunity milestone; only advanced stages count as processes",()=>{
+ const i=input();
+ for (const stage of ["identified","applied","in_process","offer_received"]) {
+   i.extra.opportunities=[{id:"no-link",stage,situation:"active"}];
+   const m=buildGamification(i,now,zone);
+   assert.equal(m.route?.[4].title,"Crea tu primera oportunidad laboral");
+   assert.equal(m.route?.[4].done,true);
+   assert.equal(m.metrics[3].title,"Procesos laborales");
+   assert.equal(m.metrics[3].metric.value,Number(stage==="in_process"||stage==="offer_received"));
+ }
+ i.extra.opportunities=[{id:"cancelled",stage:"offer_received",situation:"voided"}];
+ assert.equal(buildGamification(i,now,zone).route?.[4].done,false);
+ assert.equal(buildGamification(i,now,zone).metrics[3].metric.value,0);
+ i.extra.opportunities.push({id:"closed",stage:"in_process",situation:"finalized"});
+ assert.equal(buildGamification(i,now,zone).metrics[3].metric.value,1);
 });

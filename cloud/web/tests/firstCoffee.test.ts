@@ -15,7 +15,7 @@ function fixture() {
 }
 function gam(s:ReturnType<typeof trackingFixture>) {
   return buildGamification({contacts:s.contacts,interactions:s.interactions,participants:s.participants,sources:s.sources,
-    extra:{cycles:[],opportunities:[],opportunityContacts:[],priorities:[],assignments:[],transitions:s.transitions,calendarSources:s.sources},
+    extra:{cycles:[],opportunities:[],priorities:[],assignments:[],transitions:s.transitions,calendarSources:s.sources},
     history:attributedCoffeeHistory(s.contacts,s.coffeeHistory,s.as_of)},Date.parse(s.as_of),"America/Santiago");
 }
 test("global appointment precedes cycle and wins in all three consumers",()=>{
