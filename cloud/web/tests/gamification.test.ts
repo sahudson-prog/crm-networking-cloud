@@ -204,6 +204,8 @@ test("final presentation preserves uniform ordered milestones, honest figures an
  for(const text of ["Nivel 1","Nivel 2","Nivel nuclear!","Sin cafés"])assert.ok(panel.includes(text));
  for(const name of ["empty","fire","rocket","radiation"]){const svg=readFileSync(new URL(`../public/gamification/${name}.svg`,import.meta.url),"utf8");assert.match(svg,/viewBox="0 0 96 96"/);assert.match(svg,/linearGradient/);assert.doesNotMatch(svg,/<script|<image|<foreignObject|<animate|href=|https?:\/\/(?!www.w3.org\/2000\/svg)/);}
  assert.equal(buildGamification(input(),now,zone).metrics[1].title,"Ya contactados");
+ assert.equal(buildGamification(input(),now,zone).metrics[2].title,"Cafés concretados");
+ assert.match(panel,/coffees:"Contactos con café concretado o agradecimiento enviado"/);
 });
 test("initial route completes contact and interaction milestones independently at five",()=>{
  const base={objective:true,moved:true,opportunities:1};

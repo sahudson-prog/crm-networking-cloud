@@ -220,7 +220,7 @@ export function buildGamification(input:GamificationInput,now:number,zone:string
   const metrics=[
     {id:"priorities",title:"Contactos priorizados",metric:contacts&&prioritized?known(prioritized.size):unavailable("Prioridades no disponibles")},
     {id:"contacted",title:"Ya contactados",metric:contacted?known(contacted.length):unavailable("Contactos no disponibles")},
-    {id:"coffees",title:"Contactos con café concretado",metric:eligibility?known(eligibility.coffees.size):unavailable("Contactos no disponibles")},
+    {id:"coffees",title:"Cafés concretados",metric:eligibility?known(eligibility.coffees.size):unavailable("Contactos no disponibles")},
     {id:"processes",title:"Procesos laborales",metric:processCount!==null?known(processCount):unavailable("Procesos no disponibles")},
     {id:"interviews",title:"Procesos en entrevista",metric:unavailable("El catálogo actual no identifica entrevistas")}
   ];

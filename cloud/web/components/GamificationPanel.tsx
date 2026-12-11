@@ -72,7 +72,7 @@ function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
     </Popover.Content></Popover.Portal>
   </Popover.Root>;
 }
-const processHelp="Oportunidades en etapas en proceso u oferta recibida";
+const statHelp:Partial<Record<string,string>>={coffees:"Contactos con café concretado o agradecimiento enviado",processes:"Oportunidades en etapas en proceso u oferta recibida"};
 const routeIcons=[BriefcaseBusiness,UserCheck,Users,MessageCircle,BriefcaseBusiness];
 const statIcons=[null,Users,null,BriefcaseBusiness];
 function PrioritiesPill({count}:{count:number|null}) {
@@ -116,7 +116,7 @@ export function GamificationPanel({model,industryPendingCount=null,loading=false
   const doneCount=model.route?.filter(m=>m.done).length??0;
   return <>
     {routeLoading?<div className="gam-route-block" aria-busy="true"><section className="panel gam-route gam-loading-route" aria-label="Cargando avances"><div className="gam-loading-heading gam-placeholder" aria-hidden="true"/><div className="gam-loading-summary gam-placeholder" aria-hidden="true"/></section></div>:<div className="gam-route-block"><Panel title={!model.route?"Tu networking":complete?"Tu networking en cifras":"Ruta de inicio"} icon={complete?<ChartColumnIncreasing aria-hidden="true"/>:<Icon name="target"/>} className={`gam-route${model.route&&!complete?" has-route-count":""}`}>
-      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong>{stat.id==="processes"?<HelpTooltip text={processHelp} floating>{stat.title}</HelpTooltip>:<span>{stat.title}</span>}{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:null}</div>;})}</div>:<>
+      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i],help=statHelp[stat.id];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong>{help?<HelpTooltip text={help} floating>{stat.title}</HelpTooltip>:<span>{stat.title}</span>}{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:null}</div>;})}</div>:<>
         <span className="gam-route-count">{doneCount} de 5 completados</span>
         <ol className="gam-tiles" aria-label="Ruta de inicio">{model.route.map((m,i)=>{const ItemIcon=routeIcons[i];const content=<>
           {m.done?<CircleCheck className="gam-tile-check" aria-hidden="true"/>:null}<ItemIcon className="gam-tile-icon" aria-hidden="true"/><strong>{m.title}</strong><span className="gam-tile-action">{m.done?<><Check aria-hidden="true"/>Listo</>:"Ir →"}</span>
