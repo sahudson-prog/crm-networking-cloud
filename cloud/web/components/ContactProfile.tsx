@@ -19,7 +19,7 @@ import { useWorkspace } from "./WorkspaceState";
 import { CoachModule } from "./CoachPreview";
 import { ContactDataSyncButton, type ContactDataSyncNotice } from "./ContactDataSyncButton";
 import { ContactEditorDialog } from "./ContactEditorDialog";
-import { groupParticipantsByInteraction, groupSourcesByInteraction, InteractionTimelineList } from "./InteractionTimelineList";
+import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ContactPrioritiesEditor } from "./ContactPrioritiesEditor";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
@@ -53,14 +53,6 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
   const objectives = (contact.contact_objective_assignments ?? [])
     .map((assignment) => assignment.objective)
     .filter((objective): objective is NonNullable<typeof objective> => Boolean(objective));
-  const participantsByInteraction = useMemo(
-    () => groupParticipantsByInteraction(interactionParticipants),
-    [interactionParticipants]
-  );
-  const sourcesByInteraction = useMemo(
-    () => groupSourcesByInteraction(externalInteractionSources),
-    [externalInteractionSources]
-  );
   const [expandedInteractions, setExpandedInteractions] = useState<Set<string>>(new Set());
   const [statusValue, setStatusValue] = useState(contact.networking_status || "Pendiente");
   const [statusFeedback, setStatusFeedback] = useState("");
@@ -131,15 +123,6 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
     } finally {
       setSavingFlag(null);
     }
-  }
-
-  function setInteractionOpen(interactionId: string, open: boolean) {
-    setExpandedInteractions((previous) => {
-      const next = new Set(previous);
-      if (open) next.add(interactionId);
-      else next.delete(interactionId);
-      return next;
-    });
   }
 
   function openInteractionEditor(interaction: InteractionRow | null) {
@@ -251,28 +234,8 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
           <ContactReferrals contact={contact} onReload={onReload} referrals={referrals} />
         </aside>
 
-        <section className="panel contact-interactions-panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Historia</h2>
-            <div className="toolbar">
-              <Button
-                aria-label="Expandir todas"
-                icon="expand"
-                onClick={() => setExpandedInteractions(new Set(interactions.map((interaction) => interaction.id)))}
-                square
-              />
-              <Button aria-label="Contraer todas" icon="collapse" onClick={() => setExpandedInteractions(new Set())} square />
-            </div>
-          </div>
-          <InteractionTimelineList
-            expandedIds={expandedInteractions}
-            interactions={interactions}
-            participantsByInteraction={participantsByInteraction}
-            sourcesByInteraction={sourcesByInteraction}
-            onEdit={openInteractionEditor}
-            onOpenChange={setInteractionOpen}
-          />
-        </section>
+        <ContactHistoryPanel interactions={interactions} participants={interactionParticipants} sources={externalInteractionSources}
+          expanded={expandedInteractions} setExpanded={setExpandedInteractions} onEdit={openInteractionEditor} />
       </div>
       <ContactEditorDialog
         contact={contact}

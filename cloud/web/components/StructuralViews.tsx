@@ -5,6 +5,7 @@ import { ReadOnlyContacts } from "./ReadOnlyContacts";
 import { ReadOnlyDashboard } from "./ReadOnlyDashboard";
 import { OpportunityWorkspace } from "./OpportunityWorkspace";
 import { IndustryReviewEntry } from "./IndustryReviewEntry";
+import { RecentContactsCarousel } from "./RecentContactsCarousel";
 
 export function HomeView() {
   // Preserve old /?contactId=... bookmarks without keeping the contact list at /.
@@ -15,7 +16,7 @@ export function RegisterProgressView() {
   return <div className="grid structural-view">
     <ReadOnlyContacts view="states" />
     <OpportunityWorkspace />
-    <ReadOnlyDashboard view="interactions" />
+    <RecentContactsCarousel />
   </div>;
 }
 export function PlanningView() {
