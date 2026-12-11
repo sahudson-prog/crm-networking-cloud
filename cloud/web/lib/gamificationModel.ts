@@ -148,12 +148,14 @@ export function weeklyGoals(realized: Metric, projected: Metric, numerator: numb
   return goals;
 }
 export type Milestone = { id: string; title: string; done: boolean; href: string };
+const INITIAL_ROUTE_TARGETS = { contacts: 5, interactions: 5 } as const;
+
 export function initialRoute(input: { objective: boolean; moved: boolean; contacts: number; interactions: number; processes: number }): Milestone[] {
   return [
     { id: "objective", title: "Crea tu objetivo", done: input.objective, href: "/objetivos" },
     { id: "moved", title: "Mueve tu primer contacto", done: input.moved, href: "/registrar-avances" },
-    { id: "contacts", title: "Llega a 10 contactos", done: input.contacts >= 10, href: "/contactos" },
-    { id: "interactions", title: "Registra 10 interacciones", done: input.interactions >= 10, href: "/registrar-avances" },
+    { id: "contacts", title: `Llega a ${INITIAL_ROUTE_TARGETS.contacts} contactos`, done: input.contacts >= INITIAL_ROUTE_TARGETS.contacts, href: "/contactos" },
+    { id: "interactions", title: `Registra ${INITIAL_ROUTE_TARGETS.interactions} interacciones`, done: input.interactions >= INITIAL_ROUTE_TARGETS.interactions, href: "/registrar-avances" },
     { id: "process", title: "Crea tu primer proceso laboral", done: input.processes > 0, href: "/registrar-avances" }
   ];
 }
