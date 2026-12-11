@@ -5,17 +5,22 @@ import { ReadOnlyContacts } from "./ReadOnlyContacts";
 import { ReadOnlyDashboard } from "./ReadOnlyDashboard";
 import { OpportunityWorkspace } from "./OpportunityWorkspace";
 import { IndustryReviewEntry } from "./IndustryReviewEntry";
+import { RecentContactsCarousel } from "./RecentContactsCarousel";
 
 export function HomeView() {
   // Preserve old /?contactId=... bookmarks without keeping the contact list at /.
   const contactId = useSearchParams().get("contactId");
   return contactId ? <ReadOnlyContacts view="contacts" /> : <IndustryReviewEntry origin="Inicio" showLauncher={false}><ReadOnlyDashboard view="home" /></IndustryReviewEntry>;
 }
+function producingExtras(boardContacts: ReadonlyMap<string, string> | null) {
+  return <>
+    <OpportunityWorkspace />
+    {boardContacts ? <RecentContactsCarousel boardContacts={boardContacts} /> : null}
+  </>;
+}
 export function RegisterProgressView() {
   return <div className="grid structural-view">
-    <ReadOnlyContacts view="states" />
-    <OpportunityWorkspace />
-    <ReadOnlyDashboard view="interactions" />
+    <ReadOnlyContacts view="states" afterStates={producingExtras} />
   </div>;
 }
 export function PlanningView() {

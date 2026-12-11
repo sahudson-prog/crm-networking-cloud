@@ -198,7 +198,7 @@ La tabla de contactos incluye selección por checkbox, orden por columnas visibl
 
 Las acciones masivas de contactos están agrupadas por tipo: Seleccionar, Foco, Headhunter, Estado y Objetivos. Usan botones de icono compactos y selectores.
 
-Las listas de interacciones usan `InteractionTimelineList`, basado en `details/summary`. Se conserva en fichas y en «Últimas interacciones» de Producir, además de otros consumidores.
+Las listas de interacciones usan `InteractionTimelineList`, basado en `details/summary`. Se comparte entre la ficha y la Historia de Contactos recientes en Producir, además de otros consumidores. El carrusel se desliza o arrastra sin flechas ni barra visible, con un degradado al borde si quedan tarjetas; muestra iniciales, fondo de estado y punto con texto sin píldora. Historia enlaza la ficha mediante el nombre y conserva expandir/contraer a la derecha.
 
 Objetivos usa bloques por tipo, filas seleccionables, acciones contextuales visibles al seleccionar y estrellas para prioridad. BF-07 y BF-09 en Planificar permiten ordenación ascendente/descendente por columnas de datos. BF-11 reutiliza convenciones de `ContactTable`: selección múltiple, Empresa, Contactos, Estado más avanzado y Última interacción, calculados sobre los contactos filtrados antes de seleccionar empresas.
 

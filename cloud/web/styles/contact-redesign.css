@@ -1,6 +1,6 @@
 /* Scoped contact surfaces; shared tables and unrelated dialogs stay unchanged. */
 .contact-profile-page .contact-identity-panel,
-.contact-profile-page .contact-interactions-panel { border: 0; box-shadow: none; background: transparent; padding: 0; min-width: 0; }
+.contact-history-panel { border: 0; box-shadow: none; background: transparent; padding: 0; min-width: 0; }
 .contact-profile-page .contact-profile-grid { gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); }
 .contact-profile-page .contact-identity-panel { gap: 14px; }
 .contact-profile-page .contact-identity-head h1 { font-size: 28px; line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
@@ -62,23 +62,23 @@
 .contact-profile-page .contact-method-actions { opacity: 0; }
 .contact-profile-page .contact-method-row:hover .contact-method-actions,
 .contact-profile-page .contact-method-row:focus-within .contact-method-actions { opacity: 1; }
-.contact-profile-page .contact-interactions-panel .toolbar .button { width: 28px; height: 28px; border: 0; background: transparent; }
+.contact-history-panel .toolbar .button { width: 28px; height: 28px; border: 0; background: transparent; }
 .contact-profile-page .panel-header .toolbar { width: auto; flex: none; }
 .contact-profile-page .contact-referrals-panel .empty { font-size: 13px; color: var(--crm-muted); }
 .contact-timeline-expand-label { display: none; }
-.contact-profile-page .contact-timeline-expand-label { display: block; font-size: 12px; font-weight: 600; color: var(--crm-text); }
-.contact-profile-page .contact-timeline-main { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
-.contact-profile-page .contact-timeline-main strong { max-width: none; white-space: normal; overflow-wrap: anywhere; }
-.contact-profile-page .contact-timeline-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; min-width: 0; font-style: normal; color: var(--crm-muted); }
-.contact-profile-page .contact-timeline-item[open] .contact-timeline-preview { display: -webkit-box; }
-.contact-profile-page .contact-timeline-item summary { padding: 12px; grid-template-columns: 52px 30px minmax(0, 1fr) 28px; align-items: start; }
-.contact-profile-page .contact-timeline-main { grid-column: 3; grid-row: 1 / span 2; }
-.contact-profile-page .contact-timeline-item summary > .button { grid-column: 4; grid-row: 1; width: 28px; height: 28px; border: 0; background: transparent; }
-.contact-profile-page .shared-interaction-slot { grid-column: 2; grid-row: 2; }
-.contact-profile-page .external-source-slot, .contact-profile-page .external-source-indicator { grid-column: 4; grid-row: 2; }
-.contact-profile-page .shared-interaction-slot:empty, .contact-profile-page .external-source-slot { display: none; }
-.contact-profile-page .contact-timeline-date { white-space: nowrap; font-size: 11px; }
-.contact-profile-page .contact-timeline-detail { overflow-wrap: anywhere; }
+.contact-history-panel .contact-timeline-expand-label { display: block; font-size: 12px; font-weight: 600; color: var(--crm-text); }
+.contact-history-panel .contact-timeline-main { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+.contact-history-panel .contact-timeline-main strong { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+.contact-history-panel .contact-timeline-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; min-width: 0; font-style: normal; color: var(--crm-muted); }
+.contact-history-panel .contact-timeline-item[open] .contact-timeline-preview { display: -webkit-box; }
+.contact-history-panel .contact-timeline-item summary { padding: 12px; grid-template-columns: 52px 30px minmax(0, 1fr) 28px; align-items: start; }
+.contact-history-panel .contact-timeline-main { grid-column: 3; grid-row: 1 / span 2; }
+.contact-history-panel .contact-timeline-item summary > .button { grid-column: 4; grid-row: 1; width: 28px; height: 28px; border: 0; background: transparent; }
+.contact-history-panel .shared-interaction-slot { grid-column: 2; grid-row: 2; }
+.contact-history-panel .external-source-slot, .contact-history-panel .external-source-indicator { grid-column: 4; grid-row: 2; }
+.contact-history-panel .shared-interaction-slot:empty, .contact-history-panel .external-source-slot { display: none; }
+.contact-history-panel .contact-timeline-date { white-space: nowrap; font-size: 11px; }
+.contact-history-panel .contact-timeline-detail { overflow-wrap: anywhere; }
 
 /* Header, scroll body and footer are flex siblings, never overlays. */
 .contact-editor-native { margin: auto; width: min(640px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); padding: 0; overflow: hidden; color: var(--crm-text); }
@@ -136,11 +136,11 @@
   .contact-secondary-actions { width: 100%; }
   .contact-secondary-actions .button { font-size: 12px; }
   .contact-profile-page .contact-method-actions { opacity: 1; }
-  .contact-profile-page .contact-timeline-item summary { grid-template-columns: 50px 26px minmax(0, 1fr) 24px; gap: 7px; padding: 10px; }
-  .contact-profile-page .contact-timeline-main { grid-column: 3; grid-row: 1 / span 2; }
-  .contact-profile-page .contact-timeline-item summary > .button { grid-column: 4; grid-row: 1; width: 26px; height: 26px; border: 0; background: transparent; }
-  .contact-profile-page .shared-interaction-slot { grid-column: 2; grid-row: 2; }
-  .contact-profile-page .external-source-slot, .contact-profile-page .external-source-indicator { grid-column: 4; grid-row: 2; }
+  .contact-history-panel .contact-timeline-item summary { grid-template-columns: 50px 26px minmax(0, 1fr) 24px; gap: 7px; padding: 10px; }
+  .contact-history-panel .contact-timeline-main { grid-column: 3; grid-row: 1 / span 2; }
+  .contact-history-panel .contact-timeline-item summary > .button { grid-column: 4; grid-row: 1; width: 26px; height: 26px; border: 0; background: transparent; }
+  .contact-history-panel .shared-interaction-slot { grid-column: 2; grid-row: 2; }
+  .contact-history-panel .external-source-slot, .contact-history-panel .external-source-indicator { grid-column: 4; grid-row: 2; }
   .contact-editor-native { width: 100%; max-width: none; margin: auto 0 0; max-height: calc(100dvh - 16px); border-radius: 16px 16px 0 0; border-bottom: 0; }
   .contact-editor-content::before { content: ""; width: 36px; height: 4px; flex: none; border-radius: 2px; background: var(--crm-border-strong); margin: 10px auto 0; }
   .contact-editor-native .modal-head { padding: 16px 18px 12px; }

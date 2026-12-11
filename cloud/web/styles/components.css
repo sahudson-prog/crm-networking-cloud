@@ -9517,3 +9517,29 @@ code {
   .contact-import-dialog > .modal-head h2 { font-size: 18px; }
   .contact-import-file { gap: 12px; }
 }
+
+/* Producir: compact, horizontally scrollable contact rail. */
+.recent-contacts { min-inline-size: 0; max-inline-size: 100%; }
+.recent-contacts-viewport { position: relative; min-width: 0; }
+.recent-contacts-viewport[data-more="true"]::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 30px; background: linear-gradient(to right, transparent, var(--crm-surface)); pointer-events: none; }
+.recent-contacts-rail { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: none; cursor: grab; }
+.recent-contacts-rail::-webkit-scrollbar { display: none; }
+.recent-contacts-rail[data-dragging="true"], .recent-contacts-rail[data-dragging="true"] * { cursor: grabbing; user-select: none; }
+.recent-contact-tile { flex: 0 0 clamp(170px, 47vw, 232px); min-height: 92px; display: grid; grid-template-columns: 36px minmax(0, 1fr); justify-items: start; align-content: center; gap: 5px 8px; text-align: left; color: inherit; font: inherit; cursor: pointer; padding: 10px 12px; border: 1px solid var(--crm-border); border-radius: var(--crm-radius); background: var(--crm-bg); }
+.recent-contact-tile strong { overflow-wrap: anywhere; }
+.recent-contact-tile[aria-pressed="true"] { outline: 2px solid var(--crm-status-contactado); outline-offset: -2px; }
+.recent-contact-tile:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
+.recent-contact-tile.pendiente { background: var(--crm-status-pendiente-soft); }
+.recent-contact-tile.contactado { background: var(--crm-status-contactado-soft); }
+.recent-contact-tile.agendado { background: var(--crm-status-agendado-soft); }
+.recent-contact-tile.cita { background: var(--crm-status-cita-soft); }
+.recent-contact-tile.agradecimiento { background: var(--crm-status-agradecimiento-soft); }
+.recent-contact-history { margin-top: 10px; }
+
+.recent-contact-avatar { grid-row: 1 / 4; align-self: start; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 12px; font-weight: 750; }
+.recent-contact-tile > .meta { grid-column: 2; line-height: 1.25; overflow-wrap: anywhere; }
+.recent-contact-tile > .recent-contact-state { grid-column: 2; grid-row: 3; justify-self: end; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+.recent-contact-history .contact-history-panel .panel-title { min-width: 0; overflow-wrap: anywhere; }
+.recent-contact-history .contact-history-panel > .panel-header { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; }
+.recent-contact-history .contact-history-panel > .panel-header > .toolbar { width: auto; min-width: 0; justify-self: end; flex-wrap: nowrap; }
+.recent-contact-name-link { color: var(--brand-coffee); font-size: 1.2em; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }

@@ -407,21 +407,25 @@ export async function readContactReferrals(contactId: string): Promise<ContactRe
   });
 }
 
-export async function readContactProfile(contactId: string): Promise<ContactProfileData | null> {
-  const contact = await readContactById(contactId);
-  if (!contact) return null;
-
-  const [interactions, referrals, todos] = await Promise.all([
-    readContactInteractions(contactId),
-    readContactReferrals(contactId),
-    readActiveTodos({ contactId, limit: 24 })
-  ]);
-  const interactionIds = interactions.map((interaction) => interaction.id);
+export async function readContactHistory(contactId: string) {
+  const interactions = await readContactInteractions(contactId);
+  const interactionIds = interactions.map(interaction => interaction.id);
   const [interactionParticipants, externalInteractionSources] = await Promise.all([
     readInteractionParticipantsForInteractions(interactionIds),
     readExternalSourcesForInteractions(interactionIds)
   ]);
-  return { contact, interactions, interactionParticipants, externalInteractionSources, referrals, todos };
+  return { interactions, interactionParticipants, externalInteractionSources };
+}
+
+export async function readContactProfile(contactId: string): Promise<ContactProfileData | null> {
+  const contact = await readContactById(contactId);
+  if (!contact) return null;
+  const [history, referrals, todos] = await Promise.all([
+    readContactHistory(contactId),
+    readContactReferrals(contactId),
+    readActiveTodos({ contactId, limit: 24 })
+  ]);
+  return { contact, ...history, referrals, todos };
 }
 
 async function readContactsByIds(contactIds: string[]) {

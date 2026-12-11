@@ -35,7 +35,7 @@ Los roles administrativos, perfiles beta, permisos internos o planes comerciales
 La experiencia privada integrada se organiza en cinco vistas: Inicio (`/`), Producir (`/registrar-avances`), Planificar (`/planificar`), Contactos (`/contactos`) y Objetivos (`/objetivos`). La navegación persistente muestra Inicio, Producir, Planificar y Más; este menú abre Contactos, Objetivos y el tutorial. Cuenta y las superficies administrativas autorizadas se abren desde el header. `/dashboard` permanece como ruta profunda compatible.
 
 - **Inicio:** «Información y novedades» (BF-12), pirámide de avance y evolución de contactos Coffeecitados en bloques independientes. El feed editorial usa contenido público configurado del lado servidor y muestra un estado de respaldo si falta la fuente.
-- **Producir:** estados de networking, tablero de Oportunidades y últimas interacciones.
+- **Producir:** estados de networking, tablero de Oportunidades y carrusel de Contactos recientes.
 - **Planificar:** progreso de Prioridades y último contacto con empresas headhunter, con tablas ordenables.
 - **Contactos:** tabla y tablero de personas, tabla Empresas (BF-11) y Referidos; las empresas se agrupan según los contactos filtrados, con conteo, Estado más avanzado y Última interacción.
 - **Objetivos:** ciclo de búsqueda profesional y gestión de Prioridades.
@@ -97,7 +97,7 @@ Por defecto, el producto prioriza la lectura operativa de objetivos vigentes. La
 
 Las interacciones representan actividad relevante con contactos: correos, citas, reuniones, llamadas, mensajes o registros manuales, según esté disponible en la aplicación.
 
-El usuario puede ver últimas interacciones en Producir y el historial asociado en cada ficha de contacto.
+En Producir, Contactos recientes muestra un contacto por tarjeta, ordenado por su interacción más reciente (de lo más futuro a lo más pasado), solo para los contactos que aparecen en el tablero de estados con sus filtros vigentes. La ventana usa la fecha de Santiago: hasta dos días hábiles hacia adelante y 28 días calendario hacia atrás, sin limitar por inicio de ciclo. Al seleccionar una tarjeta se carga la Historia del contacto, con los mismos controles y edición de minutas que en la ficha. El nombre en el encabezado abre la ficha.
 
 En Cuenta, Citas permite importar archivos ICS con revisión y confirmación o conectar un calendario compartido por enlace, sin OAuth. La conexión requiere acceso al motor; un calendario pausado sigue ocupando el único cupo y los archivos no lo ocupan. El gestor permite revisar las asociaciones con contactos. Gmail conserva su gate independiente.
 

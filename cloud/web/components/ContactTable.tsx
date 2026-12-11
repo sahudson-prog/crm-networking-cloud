@@ -43,6 +43,7 @@ type ContactTableProps = {
   tutorial?: "list" | "board";
   onStatusSaved?: (change: { previous: string; next: string }) => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
+  afterStates?: (contacts: ReadonlyMap<string, string>) => ReactNode;
 };
 
 type SortKey = "name" | "companyRole" | "status" | "daysSince";
@@ -65,7 +66,7 @@ type ContactBoardCard = {
   extraCount: number;
 };
 
-export function ContactTable({ contacts, onReload, view = "all", tutorial, onStatusSaved, onBusyChange, readState = { resolved: true } }: ContactTableProps) {
+export function ContactTable({ contacts, onReload, view = "all", tutorial, onStatusSaved, onBusyChange, afterStates, readState = { resolved: true } }: ContactTableProps) {
   const currentWorkspace=useWorkspace();
   const workspace=tutorial ? null : currentWorkspace;
   const scope=view === "states" ? "states" : "contacts";
@@ -127,6 +128,14 @@ export function ContactTable({ contacts, onReload, view = "all", tutorial, onSta
   const boardCards = useMemo(() => buildContactBoardCards(sortedContacts, headhuntersGrouped), [headhuntersGrouped, sortedContacts]);
   const boardCardsByStatus = useMemo(() => groupBoardCardsByStatus(boardCards), [boardCards]);
   const boardCardsById = useMemo(() => new Map(boardCards.map((card) => [card.id, card])), [boardCards]);
+  // The timeline follows the actual card roster, including search, filters, grouping and optimistic status.
+  const boardContactStatuses = useMemo(() => {
+    const statuses = new Map<string, string>();
+    if (afterStates && view === "states") {
+      for (const card of boardCards) statuses.set(card.primaryContact.id, card.status);
+    }
+    return statuses;
+  }, [afterStates, boardCards, view]);
   const pendingBoardIds = cardMoves.pending;
   const headhunterResolutionByContact = useMemo(
     () => buildHeadhunterResolutionMap(sortedContacts, headhunterMaster),
@@ -552,6 +561,7 @@ export function ContactTable({ contacts, onReload, view = "all", tutorial, onSta
           void onReload?.();
         }}
       />
+      {view === "states" ? afterStates?.(boardContactStatuses) : null}
     </>
   );
 }

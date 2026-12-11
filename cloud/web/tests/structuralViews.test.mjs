@@ -23,9 +23,15 @@ const marker = name => props => React.createElement('div', { 'data-block': `${na
 function views(contactId = '') {
   return load('components/StructuralViews.tsx', {
     'next/navigation': { useSearchParams: () => new URLSearchParams(contactId ? { contactId } : {}) },
-    './ReadOnlyContacts': { ReadOnlyContacts: marker('contacts') },
+    './ReadOnlyContacts': { ReadOnlyContacts: props => React.createElement(React.Fragment, null,
+      marker('contacts')(props), props.afterStates?.(new Map([['fixture-contact', 'Contactado']]))) },
     './ReadOnlyDashboard': { ReadOnlyDashboard: marker('tracking') },
-    './OpportunityWorkspace': { OpportunityWorkspace: marker('opportunities') }
+    './OpportunityWorkspace': { OpportunityWorkspace: marker('opportunities') },
+    './IndustryReviewEntry': { IndustryReviewEntry: ({children}) => typeof children === 'function' ? children(null) : children },
+    './RecentContactsCarousel': { RecentContactsCarousel: ({boardContacts}) => {
+      assert.equal(boardContacts.get('fixture-contact'), 'Contactado');
+      return marker('recent')({});
+    } }
   });
 }
 const blocks = component => [...renderToStaticMarkup(React.createElement(component)).matchAll(/data-block="([^"]+)"/g)].map(m => m[1]);
@@ -33,7 +39,7 @@ const blocks = component => [...renderToStaticMarkup(React.createElement(compone
 test('approved V0.5 compositions mount each block in its destination once', () => {
   const v = views();
   assert.deepEqual(blocks(v.HomeView), ['tracking:home']);
-  assert.deepEqual(blocks(v.RegisterProgressView), ['contacts:states', 'opportunities:', 'tracking:interactions']);
+  assert.deepEqual(blocks(v.RegisterProgressView), ['contacts:states', 'opportunities:', 'recent:']);
   assert.deepEqual(blocks(v.PlanningView), ['tracking:planning']);
   assert.deepEqual(blocks(v.ContactsView), ['contacts:contacts', 'tracking:referrals']);
 });
@@ -58,7 +64,7 @@ test('five routes and dashboard compatibility alias retain the private AuthGate 
       } }
     };
     const Page = load(`app/${route}page.tsx`, dependencies).default;
-    const {ApplicationFrame}=load('components/ApplicationFrame.tsx',{'react':React,'next/navigation':{usePathname:()=>'/'+route.replace(/\/$/,'')},'./AuthGate':dependencies[prefix+'AuthGate'],'./Shell':dependencies[prefix+'Shell'],'./PublicLanding':{PublicLanding:()=>null}});
+    const {ApplicationFrame}=load('components/ApplicationFrame.tsx',{'react':React,'next/navigation':{usePathname:()=>'/'+route.replace(/\/$/,'')},'./AuthGate':dependencies[prefix+'AuthGate'],'./Shell':dependencies[prefix+'Shell'],'./PublicLanding':{PublicLanding:()=>null},'./ui/ViewSkeleton':{ViewSkeleton:()=>null}});
     const render=()=>renderToStaticMarkup(React.createElement(ApplicationFrame,null,React.createElement(Page)));
     assert.ok(render().includes('access-gate'),route);
     allowed = true;
