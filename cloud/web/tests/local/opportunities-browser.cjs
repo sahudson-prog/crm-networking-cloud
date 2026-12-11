@@ -52,7 +52,8 @@ createRoot(document.getElementById('root')).render(<App/>);
       '/app/globals.css':[path.join(root,'app/globals.css'),'text/css'],
       '/styles/tokens.css':[path.join(root,'styles/tokens.css'),'text/css'],
       '/styles/components.css':[path.join(root,'styles/components.css'),'text/css'],
-      '/styles/invitations.css':[path.join(root,'styles/invitations.css'),'text/css']};
+      '/styles/invitations.css':[path.join(root,'styles/invitations.css'),'text/css'],
+      '/styles/view-loading.css':[path.join(root,'styles/view-loading.css'),'text/css']};
     const file=files[request.url];
     if(file){response.setHeader('Content-Type',file[1]);response.end(fs.readFileSync(file[0]));}
     else if(request.url==='/'){response.setHeader('Content-Type','text/html; charset=utf-8');response.end('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app/globals.css"><div id="root"></div><script src="/bundle.js"></script></html>');}
@@ -102,13 +103,19 @@ createRoot(document.getElementById('root')).render(<App/>);
   await page.goto(url);await page.getByRole('button',{name:'Open'}).waitFor();
   const historical={...row,contact_ids:['c1','historical'],interaction_ids:[]};
   await page.evaluate(r=>{window.fixture.holdContacts=true;window.openOpportunity({opportunity:r});},historical);
-  await page.getByText('Cargando contactos…',{exact:true}).waitFor();
+  const contactSkeleton=page.getByRole('status',{name:'Contactos',exact:true});
+  await contactSkeleton.waitFor();
+  assert.equal(await contactSkeleton.getAttribute('aria-busy'),'true');
+  assert.equal(await contactSkeleton.innerText(),'');
+  assert.equal(await contactSkeleton.locator('.view-skeleton-row span').first().evaluate(el=>getComputedStyle(el).height),'32px');
+  assert.equal(await page.getByText(/Cargando contactos/).count(),0);
   assert.equal(await page.getByText('Vínculo conservado',{exact:true}).count(),0);
   assert.ok(await save().isDisabled());
   await page.waitForFunction(()=>window.fixture.pendingContacts.length>0);
   await page.evaluate(()=>window.fixture.pendingContacts.splice(0).forEach(resolve=>resolve()));
   await page.getByRole('button',{name:'Desvincular Alpha',exact:true}).waitFor();
   await page.getByRole('button',{name:'Desvincular contacto conservado',exact:true}).waitFor();
+  assert.equal(await contactSkeleton.count(),0);
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   await page.evaluate(r=>{window.fixture.holdContacts=false;window.fixture.failContacts=true;window.openOpportunity({opportunity:r});},historical);
   await page.getByRole('alert').getByText(/No pudimos cargar Contactos/).waitFor();

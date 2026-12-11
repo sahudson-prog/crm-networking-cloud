@@ -165,11 +165,10 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
           <span>Causa de cierre <small>(opcional)</small></span><textarea maxLength={500} value={draft.resultNote}
             onChange={(event) => setDraft({ ...draft, resultNote: event.target.value })} />
         </label> : null}
-        {loading ? <ViewSkeleton kind="inline" label="Relaciones de la oportunidad" /> : null}
         {failedChoices.length ? <p role="alert" className="opportunity-editor-feedback danger-text">No pudimos cargar {failedChoices.join(" y ")}. Reintenta abrir el editor.</p> : null}
         <div className="opportunity-contact-picker">
           <label className="opportunity-picker-label" htmlFor={contactOptionsId}>Contactos</label>
-          {contactReadStatus === "loading" ? <p role="status" className="opportunity-editor-note">Cargando contactos…</p> : null}
+          {contactReadStatus === "loading" ? <ViewSkeleton kind="chips" rows={1} label="Contactos" /> : null}
           {contactReadStatus === "ready" && draft.contactIds.length > 0 ? <div className="opportunity-selected-contacts">{draft.contactIds.map((id) => {
             const contact = contacts.find((row) => row.id === id);
             return <button type="button" className="objective-chip active" key={id}
