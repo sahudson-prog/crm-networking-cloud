@@ -68,7 +68,7 @@ El usuario puede:
 
 Las acciones masivas permiten cambiar marcas o estados sobre los contactos seleccionados. También permiten asociar objetivos a varios contactos al mismo tiempo.
 
-Eliminar un contacto lo desactiva y lo retira de las superficies operativas; no borra físicamente su ficha, interacciones, referidos ni historial. La acción está disponible desde la ficha y como acción masiva, siempre con confirmación. Una importación posterior puede volver a proponer o incorporar esa persona mediante su preview normal.
+Eliminar un contacto lo desactiva y lo retira de las superficies operativas. También lo desvincula de las oportunidades y de las fichas de Referidos donde figura como persona referida, no donde figura como quien recomendó. No elimina la oportunidad, el referido, las minutas ni el historial. La acción está disponible desde la ficha y como acción masiva, siempre con confirmación. Una importación posterior puede volver a proponer o incorporar esa persona mediante su preview normal.
 
 El tablero de contactos permite trabajar visualmente el avance de networking. Al mover una tarjeta entre estados, el cambio representa una actualización real del estado del contacto. Cuando se agrupan headhunters, la tarjeta representa a la empresa o grupo asociado y el movimiento aplica al conjunto correspondiente.
 

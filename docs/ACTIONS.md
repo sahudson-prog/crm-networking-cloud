@@ -53,7 +53,7 @@ Incluyen crear, editar y desactivar contactos, además de interacciones manuales
 
 Contactos, interacciones y referidos tienen una trazabilidad más completa: suelen crear `action_invocations`, escribir `audit_log` y marcar la invocación como ejecutada o fallida.
 
-`deactivateContacts` implementa la acción confirmada `contact.deactivate` para una ficha o una selección. Cambia únicamente `contacts.is_active` a `false`, cierra como `auto_resolved` los ToDos activos asociados a esas fichas y conserva las relaciones históricas. Usa las mutaciones cliente y el aislamiento RLS existentes; no es una RPC transaccional ni altera identidades externas.
+`deactivateContacts` ejecuta `contact.deactivate` por la RPC `deactivate_contacts_unlink_v1`, desde una ficha o para una selección. La operación es transaccional y acotada a los contactos del usuario: los desactiva, cierra sus ToDos activos como `auto_resolved`, retira los vínculos de Oportunidades y desvincula la ficha de Referidos sin tocar a quien recomendó. Si una minuta pierde su último participante vinculado a la oportunidad, se quita solo esa asociación; la minuta y el historial quedan intactos. No altera identidades externas ni enlaces históricos ya existentes con otros contactos inactivos.
 
 Objetivos y asignaciones existen como acciones reales en `objectiveActions.ts`, pero no tienen todavía la misma cobertura de `action_invocations` y `audit_log`.
 
