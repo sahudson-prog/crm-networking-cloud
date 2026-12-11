@@ -17,10 +17,11 @@ let web, edge, ws;
   // unrelated workspaces and the network store are substituted.
   const substitutes={
     'next/navigation':"import {useSyncExternalStore} from 'react'; const get=()=>location.href; function subscribe(fn){addEventListener('fixture-route',fn);addEventListener('popstate',fn);return ()=>{removeEventListener('fixture-route',fn);removeEventListener('popstate',fn);};} for(const key of ['pushState','replaceState']){const old=history[key].bind(history);history[key]=(...args)=>{old(...args);dispatchEvent(new Event('fixture-route'));};} const useURL=()=>new URL(useSyncExternalStore(subscribe,get,get)); export const useSearchParams=()=>useURL().searchParams; export const usePathname=()=>useURL().pathname; export const useRouter=()=>({push:(path)=>history.pushState(null,'',path)});",
-    'next/dynamic':"import React,{lazy,Suspense} from 'react'; export default function dynamic(load){const C=lazy(async()=>({default:await load()}));return props=><Suspense fallback={null}><C {...props}/></Suspense>;}",
+    'next/dynamic':"import React,{lazy,Suspense} from 'react'; export default function dynamic(load,options){const C=lazy(async()=>{if(new URLSearchParams(location.search).has('header-transition'))await new Promise(r=>setTimeout(r,500));return {default:await load()};});const Loading=options?.loading;return props=><Suspense fallback={Loading?<Loading/>:null}><C {...props}/></Suspense>;}",
     './ReadOnlyContacts':"export const ReadOnlyContacts=()=> <h1>Contactos reales: fixture</h1>;",
     './ReadOnlyDashboard':"import {Panel} from " + JSON.stringify(path.join(root,'components/ui/Panel.tsx')) + "; import {industryReviewHomeHref,openIndustryReviewFromHome} from " + JSON.stringify(path.join(root,"lib/industryReviewNavigation.ts")) + "; export const ReadOnlyDashboard=({view,planningAction})=> view==='home'?<a className='gam-priority-pill' href={industryReviewHomeHref} onClick={openIndustryReviewFromHome}>8 por priorizar</a>:view==='planning'?<Panel title='Progreso de tus prioridades - ¿dónde debo enfocarme?' headerAction={planningAction}><p>Planificar real: fixture</p></Panel>:<h1>Panel ficticio</h1>;",
     './OpportunityWorkspace':"export const OpportunityWorkspace=()=>null;",
+    './RecentContactsCarousel':"export const RecentContactsCarousel=()=>null;",
     '../lib/boardMoves':"export const boardMoves=window.fixtureBoardMoves;",
     '../lib/industryReviewLive':"export const createLiveIndustryReviewStore=()=>window.createIndustryFixtureStore();",
   };
@@ -93,6 +94,17 @@ let web, edge, ws;
     const [px,py]=await x('(()=>{const b=[...document.querySelectorAll("button")].find(b=>!b.disabled&&(b.getAttribute("aria-label")=== '+JSON.stringify(label)+'||b.innerText.trim()==='+JSON.stringify(label)+'));const r=b.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]})()');
     await touch('touchStart',px,py);await touch('touchEnd');
   };
+  const headerRect='(()=>{const r=document.querySelector(".industry-review-header h1").getBoundingClientRect();return [r.x,r.y]})()';
+  for(const [width,height] of [[320,844],[390,844],[390,568],[1440,844]]){
+    await c('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
+    await c('Page.navigate',{url:url+'/planificar?asignarIndustrias=1&header-transition'});
+    await wait('document.querySelector(".industry-review[aria-busy=true] h1")!==null');
+    const loadingTitle=await x(headerRect);
+    await wait(has('Industria 1 de 2'));
+    assert.deepEqual(await x(headerRect),loadingTitle,'Title moved between loading and ready at '+width+'×'+height+'px');
+  }
+  await c('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  console.log('PASS título fijo al cargar, móvil y escritorio.');
   await c("Page.navigate",{url:url+"/?from=home-fixture"});
   await wait(has("8 por priorizar"));
   await x('window.flashPaths=[]; const observer = new MutationObserver(()=>window.flashPaths.push(location.pathname)); observer.observe(document.getElementById("root"),{subtree:true,childList:true}); const link = document.querySelector(".gam-priority-pill"); link.focus(); link.click();');
