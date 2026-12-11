@@ -29,10 +29,12 @@ async function retryOnce<T>(read: () => Promise<T>): Promise<T> {
 export function ReadOnlyContacts({
   beforeList,
   onContactsResolved,
+  afterStates,
   view = "all"
 }: {
   beforeList?: ReactNode;
   onContactsResolved?: (contacts: ContactListRow[]) => void;
+  afterStates?: (contacts: ReadonlyMap<string, string> | null) => ReactNode;
   view?: "all" | "states" | "contacts";
 } = {}) {
   const searchParams = useSearchParams();
@@ -107,13 +109,14 @@ export function ReadOnlyContacts({
     {!contactId && view === "contacts" ? <section className="panel functional-block"><h2 className="panel-title">Empresas<OperationStatus label="Empresas" resolved={false} busy={loading} error={error ? "No pudimos leer las empresas." : ""} onRetry={() => setRetry(n => n + 1)} /></h2>
       <div className="view-loading-region">{loading ? <ViewSkeleton label="Empresas" /> : null}</div>
     </section> : null}
+    {!contactId && view === "states" ? afterStates?.(null) : null}
   </>;
   if (contactId) {
     if (!profile) return <section className="panel">No encontre ese contacto.</section>;
     return <>{feedback}<ContactProfile profile={profile} onReload={loadProfile} /></>;
   }
 
-  const table = <>{feedback}<ContactTable contacts={contacts} onReload={loadContacts} view={view}
+  const table = <>{feedback}<ContactTable contacts={contacts} onReload={loadContacts} view={view} afterStates={afterStates}
     readState={{ resolved: listResolved, busy: loading, error: error ? "No pudimos actualizar los contactos." : "", onRetry: () => setRetry(n => n + 1) }} /></>;
   if (!beforeList) return table;
   return <div className="onboarding-contacts-view">{beforeList}{table}</div>;

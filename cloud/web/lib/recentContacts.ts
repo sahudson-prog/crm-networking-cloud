@@ -21,15 +21,12 @@ function weekday(day: string) {
 
 export function recentWindow(now = new Date()) {
   const today = recentDayKey(now);
-  function bound(dir: number) {
-    let day = today;
-    for (let count = 0; count < 2;) {
-      day = shift(day, dir);
-      if (weekday(day)) count++;
-    }
-    return day;
+  const first = shift(today, -28);
+  let last = today;
+  for (let count = 0; count < 2;) {
+    last = shift(last, 1);
+    if (weekday(last)) count++;
   }
-  const first = bound(-1), last = bound(1);
   // Pad UTC query boundaries; exact Santiago civil dates are checked below.
   return { today, first, last, from: shift(first, -1) + "T00:00:00Z", to: shift(last, 2) + "T00:00:00Z" };
 }
@@ -41,6 +38,13 @@ export type RecentInteraction = {
 };
 export type RecentCard = RecentContact & { at: string; kind: string; direction: string | null };
 
+export function recentCardsOnBoard(cards: readonly RecentCard[], boardContacts: ReadonlyMap<string, string>): RecentCard[] {
+  return cards.flatMap(card => {
+    const status = boardContacts.get(card.id);
+    return status === undefined ? [] : [{ ...card, networking_status: status }];
+  });
+}
+
 export function buildRecentCards(events: RecentInteraction[], bounds: ReturnType<typeof recentWindow>): RecentCard[] {
   const rows = new Map<string, RecentCard>();
   const ordered = [...events].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || a.id.localeCompare(b.id));
@@ -48,7 +52,7 @@ export function buildRecentCards(events: RecentInteraction[], bounds: ReturnType
     const date = new Date(event.occurred_at);
     if (!Number.isFinite(date.valueOf())) continue;
     const day = recentDayKey(date);
-    if (day < bounds.first || day > bounds.last || (!weekday(day) && day !== bounds.today)) continue;
+    if (day < bounds.first || day > bounds.last || (day > bounds.today && !weekday(day))) continue;
     for (const { contact } of event.contact_participants ?? []) {
       if (contact?.is_active && !rows.has(contact.id)) {
         rows.set(contact.id, { ...contact, at: event.occurred_at, kind: event.interaction_type, direction: event.direction });

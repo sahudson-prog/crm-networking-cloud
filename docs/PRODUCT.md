@@ -97,7 +97,7 @@ Por defecto, el producto prioriza la lectura operativa de objetivos vigentes. La
 
 Las interacciones representan actividad relevante con contactos: correos, citas, reuniones, llamadas, mensajes o registros manuales, según esté disponible en la aplicación.
 
-En Producir, Contactos recientes muestra un contacto por tarjeta, ordenado por su interacción más reciente (de lo más futuro a lo más pasado), en una ventana de dos días hábiles a cada lado de hoy según Santiago. Al seleccionar una tarjeta se carga la Historia del contacto, con los mismos controles y edición de minutas que en la ficha. El nombre en el encabezado abre la ficha.
+En Producir, Contactos recientes muestra un contacto por tarjeta, ordenado por su interacción más reciente (de lo más futuro a lo más pasado), solo para los contactos que aparecen en el tablero de estados con sus filtros vigentes. La ventana usa la fecha de Santiago: hasta dos días hábiles hacia adelante y 28 días calendario hacia atrás, sin limitar por inicio de ciclo. Al seleccionar una tarjeta se carga la Historia del contacto, con los mismos controles y edición de minutas que en la ficha. El nombre en el encabezado abre la ficha.
 
 En Cuenta, Citas permite importar archivos ICS con revisión y confirmación o conectar un calendario compartido por enlace, sin OAuth. La conexión requiere acceso al motor; un calendario pausado sigue ocupando el único cupo y los archivos no lo ocupan. El gestor permite revisar las asociaciones con contactos. Gmail conserva su gate independiente.
 

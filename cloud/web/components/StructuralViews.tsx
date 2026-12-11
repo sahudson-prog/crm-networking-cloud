@@ -12,11 +12,15 @@ export function HomeView() {
   const contactId = useSearchParams().get("contactId");
   return contactId ? <ReadOnlyContacts view="contacts" /> : <IndustryReviewEntry origin="Inicio" showLauncher={false}><ReadOnlyDashboard view="home" /></IndustryReviewEntry>;
 }
+function producingExtras(boardContacts: ReadonlyMap<string, string> | null) {
+  return <>
+    <OpportunityWorkspace />
+    {boardContacts ? <RecentContactsCarousel boardContacts={boardContacts} /> : null}
+  </>;
+}
 export function RegisterProgressView() {
   return <div className="grid structural-view">
-    <ReadOnlyContacts view="states" />
-    <OpportunityWorkspace />
-    <RecentContactsCarousel />
+    <ReadOnlyContacts view="states" afterStates={producingExtras} />
   </div>;
 }
 export function PlanningView() {

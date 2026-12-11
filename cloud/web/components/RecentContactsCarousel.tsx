@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { getNetworkingDataRevision, getServerNetworkingDataRevision, subscribeNetworkingDataRevision } from "../lib/networkingDataRevision";
 import { interactionLabel, statusClass } from "../lib/format";
-import { recentDayKey, RECENT_TIME_ZONE, type RecentCard } from "../lib/recentContacts";
+import { recentDayKey, RECENT_TIME_ZONE, recentCardsOnBoard, type RecentCard } from "../lib/recentContacts";
 import { readRecentContactCards, readRecentContactHistory } from "../lib/recentContactRead";
 import type { InteractionRow } from "../lib/readModel";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
@@ -14,7 +14,7 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 
 const dateLabel = new Intl.DateTimeFormat("es-CL", { timeZone: RECENT_TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
 
-export function RecentContactsCarousel() {
+export function RecentContactsCarousel({ boardContacts }: { boardContacts: ReadonlyMap<string, string> }) {
   const id = useId();
   const rail = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; start: number; moving: boolean } | null>(null);
@@ -22,16 +22,21 @@ export function RecentContactsCarousel() {
   const [moreOnRight, setMoreOnRight] = useState(false);
   const revision = useSyncExternalStore(subscribeNetworkingDataRevision, getNetworkingDataRevision, getServerNetworkingDataRevision);
   const [retry, setRetry] = useState(0);
-  const [cards, setCards] = useState<RecentCard[] | null>(null);
+  const [recent, setRecent] = useState<RecentCard[] | null>(null);
+  const cards = useMemo(() => recent ? recentCardsOnBoard(recent, boardContacts) : null, [recent, boardContacts]);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState("");
   useEffect(() => {
     let active = true;
     setError(false);
-    readRecentContactCards().then(rows => { if (active) { setCards(rows); setSelected(previous => rows.some(row => row.id === previous) ? previous : ""); } })
+    readRecentContactCards().then(rows => { if (active) setRecent(rows); })
       .catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [revision, retry]);
+  const selectedVisible = selected && cards?.some(row => row.id === selected) ? selected : "";
+  useEffect(() => {
+    if (selected && selected !== selectedVisible) setSelected("");
+  }, [selected, selectedVisible]);
   useEffect(() => {
     const element = rail.current;
     if (!element) return;
@@ -77,7 +82,7 @@ export function RecentContactsCarousel() {
   const today = recentDayKey(new Date());
   return <section className="panel recent-contacts" aria-labelledby={id}>
     <div className="panel-header">
-      <div><h2 id={id} className="panel-title">Contactos recientes</h2><p className="meta">2 días hábiles hacia adelante y hacia atrás</p></div>
+      <div><h2 id={id} className="panel-title">Contactos recientes</h2><p className="meta">Hasta 2 días hábiles hacia adelante y 28 días hacia atrás</p></div>
     </div>
     {error && <p role="alert">No pudimos cargar los contactos recientes. <Button onClick={() => setRetry(value => value + 1)}>Reintentar</Button></p>}
     {!cards && !error && <ViewSkeleton kind="inline" label="Contactos recientes" />}
@@ -103,7 +108,7 @@ export function RecentContactsCarousel() {
       })}
       </div>
     </div>}
-    {selected && <RecentContactHistory key={selected} id={selected} />}
+    {selectedVisible && <RecentContactHistory key={selectedVisible} id={selectedVisible} />}
   </section>;
 }
 
