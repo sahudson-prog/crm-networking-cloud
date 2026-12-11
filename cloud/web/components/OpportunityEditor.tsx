@@ -46,6 +46,7 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
   const [objectives, setObjectives] = useState<{ id: string; objective_name: string;
     objective_type: "COMPANY" | "INDUSTRY" | "ROLE" | "FUNCTION"; priority_level: "HIGH" | "MEDIUM" | "LOW" }[]>([]);
   const [contactQuery, setContactQuery] = useState("");
+  const [contactRead, setContactRead] = useState<{ request: OpportunityEditorRequest; status: "ready" | "failed" } | null>(null);
   const [interactions, setInteractions] = useState<{ id: string; subject: string | null; interaction_type: string; occurred_at: string | null }[]>([]);
   const [loading, setLoading] = useState(false);
   const [failedChoices, setFailedChoices] = useState<string[]>([]);
@@ -62,15 +63,16 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
     requestVersion.current += 1;
     inFlight.current = false; setSaving(false);
     setDraft(initialDraft(request)); setError(""); setLoading(true); setFailedChoices([]); setContactQuery("");
-    setFatalLoadFailure(false); setContactsChanged(false);
+    setFatalLoadFailure(false); setContactsChanged(false); setContactRead(null);
     dialog.current?.showModal();
     void readOpportunityChoices().then((choices) => {
       if (!live) return;
       setContacts(choices.contacts.status === "fulfilled" ? choices.contacts.value : []);
+      setContactRead({ request, status: choices.contacts.status === "fulfilled" ? "ready" : "failed" });
       setObjectives(choices.objectives.status === "fulfilled" ? choices.objectives.value : []);
       setFailedChoices([...(choices.contacts.status === "rejected" ? ["Contactos"] : []),
         ...(choices.objectives.status === "rejected" ? ["Prioridades"] : [])]);
-    }).catch(() => { if (live) { setFatalLoadFailure(true); setFailedChoices(["Contactos", "Prioridades"]); } })
+    }).catch(() => { if (live) { setFatalLoadFailure(true); setFailedChoices(["Contactos", "Prioridades"]); setContactRead({ request, status: "failed" }); } })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; requestVersion.current += 1; dialog.current?.close(); };
   }, [request]);
@@ -95,7 +97,8 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
     || (draft.interactionIds.length && (interactionLoading || interactionFailed))));
   const cannotSave = saving || unsafeEdit || unsafeCreate || !draft.title.trim()
     || !opportunityClosureValid(draft.stage, draft.situation, draft.result);
-  const contactMatches = contactQuery.trim() ? contacts.filter((contact) =>
+  const contactReadStatus = contactRead && contactRead.request === request ? contactRead.status : "loading";
+  const contactMatches = contactReadStatus === "ready" && contactQuery.trim() ? contacts.filter((contact) =>
     !draft.contactIds.includes(contact.id) && contact.display_name.toLocaleLowerCase("es-CL")
       .includes(contactQuery.trim().toLocaleLowerCase("es-CL"))).slice(0, 20) : [];
 
@@ -166,26 +169,27 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
         {failedChoices.length ? <p role="alert" className="opportunity-editor-feedback danger-text">No pudimos cargar {failedChoices.join(" y ")}. Reintenta abrir el editor.</p> : null}
         <div className="opportunity-contact-picker">
           <label className="opportunity-picker-label" htmlFor={contactOptionsId}>Contactos</label>
-          {draft.contactIds.length ? <div className="opportunity-selected-contacts">{draft.contactIds.map((id) => {
+          {contactReadStatus === "loading" ? <p role="status" className="opportunity-editor-note">Cargando contactos…</p> : null}
+          {contactReadStatus === "ready" && draft.contactIds.length > 0 ? <div className="opportunity-selected-contacts">{draft.contactIds.map((id) => {
             const contact = contacts.find((row) => row.id === id);
             return <button type="button" className="objective-chip active" key={id}
-              disabled={loading || failedChoices.includes("Contactos")}
+              disabled={loading}
               aria-label={`Desvincular ${contact?.display_name ?? "contacto conservado"}`}
               onClick={() => toggle("contactIds", id)}>{contact?.display_name ?? "Vínculo conservado"} <X size={12} aria-hidden="true" /></button>;
           })}</div> : null}
           <div className="contact-search-select">
             <input id={contactOptionsId} type="search" role="combobox" aria-expanded={Boolean(contactQuery.trim() && contactMatches.length)}
               aria-controls={`${contactOptionsId}-options`} autoComplete="off" placeholder="Buscar contactos"
-              disabled={loading || failedChoices.includes("Contactos")}
+              disabled={loading || contactReadStatus !== "ready"}
               value={contactQuery} onChange={(event) => setContactQuery(event.target.value)} />
-            {contactQuery.trim() ? <div id={`${contactOptionsId}-options`} className="contact-search-options" role="listbox">
+            {contactReadStatus === "ready" && contactQuery.trim() ? <div id={`${contactOptionsId}-options`} className="contact-search-options" role="listbox">
               {contactMatches.length ? contactMatches.map((contact) => <button type="button" role="option" aria-selected="false"
                 className="contact-search-option" key={contact.id} onClick={() => { toggle("contactIds", contact.id); setContactQuery(""); }}>
                 {contact.display_name}</button>) : <span className="contact-search-empty">Sin coincidencias</span>}
             </div> : null}
           </div>
         </div>
-        {!draft.contactIds.length ? <p className="opportunity-editor-note">Vincula un contacto para asociar interacciones</p> : null}
+        {contactReadStatus === "ready" && !draft.contactIds.length ? <p className="opportunity-editor-note">Vincula un contacto para asociar interacciones</p> : null}
         {interactionLoading ? <ViewSkeleton kind="inline" label="Interacciones vinculables" /> : null}
         {interactionFailed ? <p role="alert" className="opportunity-editor-feedback danger-text">No pudimos cargar Interacciones. Reintenta abrir el editor.</p> : null}
         <RelationChoices title="Interacciones" rows={interactions.map((interaction) => ({ id: interaction.id,

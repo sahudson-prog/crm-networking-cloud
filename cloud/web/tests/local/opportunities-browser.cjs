@@ -15,8 +15,8 @@ async function main() {
   fs.writeFileSync(path.join(output, 'loader.cjs'), `const ts=require(${JSON.stringify(req.resolve('typescript'))});module.exports=src=>ts.transpileModule(src,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;`);
   fs.writeFileSync(path.join(output, 'actions.ts'), `
 import {OpportunityFailure} from ${imp('lib/opportunityDiagnostics.ts')};
-window.fixture={failReads:false,holdReads:false,holdSave:false,failFirstSave:false,saves:[],reads:[],pendingSaves:[]};
-export const readOpportunityChoices=async()=>({contacts:{status:'fulfilled',value:[{id:'c1',display_name:'Alpha'},{id:'c2',display_name:'Beta'}]},objectives:{status:'fulfilled',value:[{id:'p1',objective_name:'Priority',objective_type:'COMPANY',priority_level:'HIGH'}]}});
+window.fixture={holdContacts:false,failContacts:false,pendingContacts:[],failReads:false,holdReads:false,holdSave:false,failFirstSave:false,saves:[],reads:[],pendingSaves:[]};
+export const readOpportunityChoices=async()=>{const f=window.fixture;if(f.holdContacts)await new Promise(resolve=>f.pendingContacts.push(resolve));return {contacts:f.failContacts?{status:'rejected',reason:new Error('synthetic contacts failure')}:{status:'fulfilled',value:[{id:'c1',display_name:'Alpha'},{id:'c2',display_name:'Beta'}]},objectives:{status:'fulfilled',value:[{id:'p1',objective_name:'Priority',objective_type:'COMPANY',priority_level:'HIGH'}]}};};
 export async function readEligibleOpportunityInteractions(ids){
  const f=window.fixture;
  if(f.holdReads)return new Promise((resolve,reject)=>f.reads.push({ids,resolve,reject}));
@@ -99,6 +99,22 @@ createRoot(document.getElementById('root')).render(<App/>);
   assert.deepEqual(await page.evaluate(()=>window.fixture.saves[0].interactionIds),['i1']);
   assert.deepEqual(await page.evaluate(()=>window.fixture.saves[0].objectiveIds),['p1']);
   console.log('PASS mounted edit retains links across read failure/reopen');
+  await page.goto(url);await page.getByRole('button',{name:'Open'}).waitFor();
+  const historical={...row,contact_ids:['c1','historical'],interaction_ids:[]};
+  await page.evaluate(r=>{window.fixture.holdContacts=true;window.openOpportunity({opportunity:r});},historical);
+  await page.getByText('Cargando contactos…',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Vínculo conservado',{exact:true}).count(),0);
+  assert.ok(await save().isDisabled());
+  await page.waitForFunction(()=>window.fixture.pendingContacts.length>0);
+  await page.evaluate(()=>window.fixture.pendingContacts.splice(0).forEach(resolve=>resolve()));
+  await page.getByRole('button',{name:'Desvincular Alpha',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Desvincular contacto conservado',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+  await page.evaluate(r=>{window.fixture.holdContacts=false;window.fixture.failContacts=true;window.openOpportunity({opportunity:r});},historical);
+  await page.getByRole('alert').getByText(/No pudimos cargar Contactos/).waitFor();
+  assert.equal(await page.getByText('Vínculo conservado',{exact:true}).count(),0);
+  assert.ok(await save().isDisabled());
+  console.log('PASS mounted pending and failed contacts never masquerade as historical links');
   await page.goto(url);await page.getByRole('button',{name:'Open'}).waitFor();
   await page.evaluate(row=>window.openOpportunity({opportunity:row}),row);
   await page.getByRole('checkbox',{name:/Synthetic interaction/}).waitFor();
