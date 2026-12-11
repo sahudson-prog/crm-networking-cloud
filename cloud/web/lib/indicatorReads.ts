@@ -3,6 +3,7 @@ import {ScopedReadCache} from "./scopedReadCache";
 import {readFirstCoffeeHistory} from "./firstCoffeeRead";
 import {readTrackingSnapshot} from "./trackingRead";
 import {readGamificationExtra} from "./gamificationRead";
+import {readIndustryPendingCount} from "./industryPendingRead";
 import {subscribeNetworkingDataRevision} from "./networkingDataRevision";
 import {subscribeGlobalActivitySync,getGlobalActivitySyncSnapshot} from "./activitySyncExecution";
 import type {TrackingSnapshot} from "./trackingModel";
@@ -44,6 +45,11 @@ export async function readSharedTrackingSnapshot(){
   const user=await owner();
   if(user!==currentOwner)throw Error("read_superseded");
   return cache.read("tracking",()=>readTrackingSnapshot(supabase,history(user)),result=>!result.coffeeHistoryError);
+}
+export async function readSharedIndustryPending(cycle:string){
+  const user=await owner();
+  if(user!==currentOwner)throw Error("read_superseded");
+  return cache.read(`industry-pending:${cycle}`,()=>readIndustryPendingCount(supabase!,user,cycle));
 }
 export async function readSharedGamificationExtra(){
   const user=await owner();

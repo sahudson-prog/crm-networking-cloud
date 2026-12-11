@@ -8,6 +8,27 @@ const now=Date.parse("2026-11-18T16:00:00Z"),zone="America/Santiago";
 function history(weeks:number[],since="2026-10-19T03:00:00Z"):CoffeeHistory {
   return {since,through:new Date(now).toISOString(),complete:true,events:weeks.flatMap((count,index)=>Array.from({length:count},(_,i)=>({id:`${index}-${i}`,contactId:`c${i}`,occurredAt:`${shiftWeek("2026-11-16",-index)}T15:00:00Z`,confirmed:true})))};
 }
+test("the prioritized contact KPI deduplicates links and never guesses when a read failed",()=>{
+  const input:GamificationInput={
+    contacts:[
+      {id:"a",networking_status:"Pendiente",networking_focus:true,is_active:true},
+      {id:"b",networking_status:"Agendado",networking_focus:true,is_active:true},
+      {id:"out",networking_status:"Pendiente",networking_focus:false,is_active:true},
+      {id:"inactive",networking_status:"Pendiente",networking_focus:true,is_active:false},
+    ],
+    interactions:[],participants:[],sources:[],history:null,
+    extra:{cycles:[],opportunities:[],opportunityContacts:[],transitions:[],priorities:[{id:"company"}],assignments:[
+      {id:"one",contact_id:"a",objective_id:"company"},{id:"duplicate",contact_id:"a",objective_id:"company"},
+    ]},
+  };
+  const model=buildGamification(input,now,zone);
+  assert.equal(model.metrics[0].metric.value,1);
+  input.extra.assignments!.push({id:"two",contact_id:"b",objective_id:"company"});
+  assert.equal(buildGamification(input,now,zone).metrics[0].metric.value,2);
+  input.extra.assignments=null;
+  assert.equal(buildGamification(input,now,zone).metrics[0].metric.value,null);
+});
+
 test("streak: open week does not break, no grace after empty complete week",()=>{
  for(const [counts,n] of [[[1,1],2],[[0,1],1],[[1,0,1],1],[[0,0,1],0]] as [number[],number][])
    assert.equal(coffeeWeeks(history(counts),now,zone).streak.value,n);
