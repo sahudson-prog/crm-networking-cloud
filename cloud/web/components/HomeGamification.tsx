@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState,useSyncExternalStore,type ReactNode} from "react";
-import {nextTrackingPeriodBoundary,type TrackingSnapshot} from "../lib/trackingModel";
+import {isCoffeeWithoutAppointment,nextTrackingPeriodBoundary,type TrackingSnapshot} from "../lib/trackingModel";
 import {attributedCoffeeHistory,buildGamification,type GamificationExtra,type GamificationModel} from "../lib/gamificationModel";
 import {readSharedGamificationExtra,peekGamificationExtra,readSharedIndustryPending,getSharedReadOwner,subscribeSharedReadOwner} from "../lib/indicatorReads";
 import {GamificationPanel} from "./GamificationPanel";
@@ -40,6 +40,15 @@ export function HomeGamification({snapshot,snapshotKey,readKey,loading,error,onR
   // generation and keep the previous complete model until auxiliary reads finish.
   useEffect(()=>{if(computed)setModel(previous=>extra||!previous?computed:previous);},[computed,extra]);
   const displayed=model??computed;
+  // Display-only list. The weekly goal and its date window do not determine membership here.
+  const projectedWithoutAppointment=useMemo(()=>{
+    const history=snapshot?.coffeeHistory;
+    if(!snapshot||!history||snapshot.coffeeHistoryError)return [];
+    const now=Date.parse(snapshot.as_of);
+    return snapshot.contacts.filter(contact=>contact.networking_status==="Agendado"
+      &&isCoffeeWithoutAppointment(history,contact.id,contact.networking_status,now))
+      .map(contact=>({id:contact.id,name:history.contactNames?.[contact.id]??"Contacto",status:contact.networking_status}));
+  },[snapshot]);
   const owner=useSyncExternalStore(subscribeSharedReadOwner,getSharedReadOwner,()=>null);
   const cycle=snapshot?.cycle?.id??null;
   // Start as soon as the new snapshot confirms a cycle. Visibility still follows
@@ -62,7 +71,7 @@ export function HomeGamification({snapshot,snapshotKey,readKey,loading,error,onR
     const timer=setTimeout(onRetry,Math.min(2147483647,Math.max(100,next-Date.now()+20)));
     return()=>clearTimeout(timer);
   },[displayed,onRetry,loading,reading]);
-  return <GamificationPanel coffeeHistory={snapshot?.coffeeHistory??null} model={displayed} industryPendingCount={industryPendingCount} loading={!displayed&&(loading||reading)} routeLoading={reading&&!displayed?.route}
+  return <GamificationPanel coffeeHistory={snapshot?.coffeeHistory??null} projectedWithoutAppointment={projectedWithoutAppointment} model={displayed} industryPendingCount={industryPendingCount} loading={!displayed&&(loading||reading)} routeLoading={reading&&!displayed?.route}
     goalsLoading={reading&&!extra&&displayed?.goals.some(goal=>goal.id==="prioritized"&&goal.metric.value===null)}
     error={error||Boolean(extra&&Object.values(extra).some(v=>v===null))} onRetry={onRetry}>{children}</GamificationPanel>;
 }

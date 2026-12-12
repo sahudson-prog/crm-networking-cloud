@@ -16,14 +16,14 @@ import {useHomeCarousel} from "./useHomeCarousel";
 import {industryReviewHomeHref, openIndustryReviewFromHome} from "../lib/industryReviewNavigation";
 import {selectedGoalId,type Goal,type GamificationModel} from "../lib/gamificationModel";
 
-function WeeklyGoals({goals,carousel,selected,setSelected}:{goals:Goal[];carousel:ReturnType<typeof useHomeCarousel>;selected:Goal["id"];setSelected:(id:Goal["id"])=>void}) {
+function WeeklyGoals({goals,carousel,selected,setSelected,projectedWithoutAppointment,coffeeHistory,zone}:{goals:Goal[];carousel:ReturnType<typeof useHomeCarousel>;selected:Goal["id"];setSelected:(id:Goal["id"])=>void;projectedWithoutAppointment:CoffeeListContact[];coffeeHistory:FirstCoffeeHistory|null;zone:string}) {
   const id=useId();
   const active=selectedGoalId(selected,goals),identity=goals.map(g=>g.id).join("|");
   useEffect(()=>{setSelected(active as Goal["id"]);},[active]);
   return <section className="panel gam-goals" aria-labelledby={id}
     onPointerEnter={e=>{if(e.pointerType==="mouse")carousel.hover(true);}} onPointerLeave={()=>carousel.hover(false)}
     onFocusCapture={()=>carousel.focus(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))carousel.focus(false);}}
-    onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();carousel.select((goals.findIndex(g=>g.id===active)+(e.key==="ArrowLeft"?-1:1)+goals.length)%goals.length);}}}>
+    onKeyDown={e=>{if(e.currentTarget.contains(e.target as Node)&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();carousel.select((goals.findIndex(g=>g.id===active)+(e.key==="ArrowLeft"?-1:1)+goals.length)%goals.length);}}}>
     <div className="panel-header"><h2 id={id} className="panel-title"><Icon name="target"/>Metas de la semana</h2></div>
     <div role="region" aria-roledescription="carrusel" aria-label="Metas semanales">
       <Swiper key={identity} modules={[A11y,Autoplay]} slidesPerView={1} loop speed={carousel.reduced?0:280} initialSlide={goals.findIndex(g=>g.id===active)}
@@ -37,7 +37,7 @@ function WeeklyGoals({goals,carousel,selected,setSelected}:{goals:Goal[];carouse
             {goal.completed?<span className="gam-complete"><CircleCheck aria-hidden="true"/>¡Meta cumplida!</span>:null}
           </div>
           <p>{goal.id==="projected"?"Para la próxima semana":goal.id==="realized"?"Esta semana":"de tus contactos ya contactados"}</p>
-          <div className="gam-progress-row"><div className="gam-progress" role="progressbar" aria-label={goal.title} aria-valuemin={0} aria-valuemax={goal.target} aria-valuenow={goal.metric.value===null?undefined:Math.min(goal.target,goal.metric.value)} aria-valuetext={goalDisplayText(goal)}><span style={{width:`${goal.progress}%`}}/></div><strong>{goalDisplayText(goal)}</strong></div>
+          <div className="gam-progress-row"><div className="gam-progress" role="progressbar" aria-label={goal.title} aria-valuemin={0} aria-valuemax={goal.target} aria-valuenow={goal.metric.value===null?undefined:Math.min(goal.target,goal.metric.value)} aria-valuetext={goalDisplayText(goal)}><span style={{width:`${goal.progress}%`}}/></div>{goal.id==="projected"?<div className="gam-projected-followup"><div className="gam-projected-pill swiper-no-swiping"><CoffeeWithoutAppointmentPill contacts={projectedWithoutAppointment} zone={zone} history={coffeeHistory} context="projected" onOpen={carousel.manual}/></div><strong>{goalDisplayText(goal)}</strong></div>:<strong>{goalDisplayText(goal)}</strong>}</div>
         </div></SwiperSlide>)}
       </Swiper>
     </div>
@@ -83,7 +83,7 @@ function coffeeListInitials(name:string) {
   return name.trim().split(/\s+/u).slice(0,2).map(word=>Array.from(word)[0]??"").join("").toLocaleUpperCase("es")||"?";
 }
 
-function CoffeeWithoutAppointmentPill({contacts,zone,history}:{contacts:GamificationModel["coffeesWithoutAppointment"];zone:string;history:FirstCoffeeHistory|null}) {
+function CoffeeWithoutAppointmentPill({contacts,zone,history,context="completed",onOpen}:{contacts:GamificationModel["coffeesWithoutAppointment"];zone:string;history:FirstCoffeeHistory|null;context?:"completed"|"projected";onOpen?:()=>void}) {
   const [showAll,setShowAll]=useState(false),[open,setOpen]=useState(false);
   const [selected,setSelected]=useState<CoffeeListContact|null>(null);
   const [creating,setCreating]=useState<boolean>(false);
@@ -98,7 +98,7 @@ function CoffeeWithoutAppointmentPill({contacts,zone,history}:{contacts:Gamifica
   },[open,hasSelection,creating]);
   if(!sorted.length&&!open)return null;
   function close(next:boolean){
-    setOpen(next);
+    if(next)onOpen?.();setOpen(next);
     if(!next){setShowAll(false);setSelected(null);scrollTop.current=0;}
   }
   function back(){setSelected(null);}
@@ -118,7 +118,7 @@ function CoffeeWithoutAppointmentPill({contacts,zone,history}:{contacts:Gamifica
         <CoffeeAppointmentPicker key={selected.id} contact={{id:selected.id,display_name:selected.name}} status={selected.status} history={history}
           zone={zone} onSaved={back} onCreate={()=>setCreating(true)} onOpenManager={()=>close(false)}/>
       </>:<>
-        {sorted.length?<><p>Tienen el café hecho, pero aún no cuentan en la racha ni en el promedio.</p>
+        {sorted.length?<><p>{context==="projected"?"Contactos agendados que todavía no tienen una cita vinculada.":"Tienen el café hecho, pero aún no cuentan en la racha ni en el promedio."}</p>
           <ul className="gam-coffee-contacts" ref={list} onScroll={e=>{scrollTop.current=e.currentTarget.scrollTop;}}>
             {(showAll?sorted:sorted.slice(0,3)).map(item=><li key={item.id}>
               <div className="gam-coffee-person"><span className="gam-coffee-avatar" aria-hidden="true">{coffeeListInitials(item.name)}</span>
@@ -145,8 +145,8 @@ function PrioritiesPill({count}:{count:number|null}) {
     <Icon name="assignIndustries"/><span className="gam-priority-label">{formatted} por priorizar</span><span className="gam-priority-arrow" aria-hidden="true">›</span>
   </a>;
 }
-type Props={coffeeHistory?:FirstCoffeeHistory|null;model:GamificationModel|null;industryPendingCount?:number|null;loading?:boolean;routeLoading?:boolean;goalsLoading?:boolean;error?:boolean;onRetry?:()=>void;children?:ReactNode};
-export function GamificationPanel({coffeeHistory=null,model,industryPendingCount=null,loading=false,routeLoading=false,goalsLoading=false,error=false,onRetry,children}:Props) {
+type Props={coffeeHistory?:FirstCoffeeHistory|null;projectedWithoutAppointment?:CoffeeListContact[];model:GamificationModel|null;industryPendingCount?:number|null;loading?:boolean;routeLoading?:boolean;goalsLoading?:boolean;error?:boolean;onRetry?:()=>void;children?:ReactNode};
+export function GamificationPanel({coffeeHistory=null,projectedWithoutAppointment=[],model,industryPendingCount=null,loading=false,routeLoading=false,goalsLoading=false,error=false,onRetry,children}:Props) {
   const id=useId();
   const carousel=useHomeCarousel(Boolean(model)&&!loading);
   const [selected,setSelected]=useState<Goal["id"]>("realized");
@@ -185,7 +185,7 @@ export function GamificationPanel({coffeeHistory=null,model,industryPendingCount
       </>}
     </Panel></div>}
     <div className="gamification" aria-label="Networking personal" aria-busy={loading}>
-      {goalsLoading?<section className="panel gam-goals" aria-busy="true" aria-label="Metas de la semana"><div className="panel-header"><h2 className="panel-title"><Icon name="target"/>Metas de la semana</h2></div><div className="gam-loading-goal gam-placeholder" aria-hidden="true"/></section>:<WeeklyGoals goals={model.goals} carousel={carousel} selected={selected} setSelected={setSelected}/>}
+      {goalsLoading?<section className="panel gam-goals" aria-busy="true" aria-label="Metas de la semana"><div className="panel-header"><h2 className="panel-title"><Icon name="target"/>Metas de la semana</h2></div><div className="gam-loading-goal gam-placeholder" aria-hidden="true"/></section>:<WeeklyGoals goals={model.goals} carousel={carousel} selected={selected} setSelected={setSelected} projectedWithoutAppointment={projectedWithoutAppointment} coffeeHistory={coffeeHistory} zone={model.zone}/>}
       <section className="gam-streak" aria-labelledby={id}>
         <StreakIcon temporal={t}/><div><h2 id={id}>Racha de networking</h2><p>{t.streak.value===null?"No pudimos actualizar tus cafés":t.initial?"Concreta tu primer café para empezar tu racha":`${t.streak.value} ${t.streak.value===1?"semana seguida":"semanas seguidas"} con al menos 1 café`}</p></div>
         <strong className="gam-streak-value" aria-label="Semanas de racha">{t.streak.value??"—"}</strong>
