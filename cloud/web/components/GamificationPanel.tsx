@@ -85,7 +85,7 @@ function CoffeeWithoutAppointmentPill({contacts,zone,history}:{contacts:Gamifica
   const label=`${new Intl.NumberFormat("es-CL").format(contacts.length)} ${contacts.length===1?"café sin cita":"cafés sin cita"}`;
   const sorted=contacts.slice().sort((a,b)=>a.name.localeCompare(b.name,"es"));
   return <><Popover.Root open={open} onOpenChange={next=>{setOpen(next);if(!next)setShowAll(false);}}>
-    <Popover.Trigger asChild><button type="button" className="gam-priority-pill gam-no-appointment-pill"><CoffeeQuestionIcon/><span className="gam-priority-label">{label}</span><span className="gam-priority-arrow" aria-hidden="true">›</span></button></Popover.Trigger>
+    <Popover.Trigger asChild><button type="button" className="gam-priority-pill gam-no-appointment-pill"><CoffeeQuestionIcon size={14}/><span className="gam-priority-label">{label}</span><span className="gam-priority-arrow" aria-hidden="true">›</span></button></Popover.Trigger>
     <Popover.Portal><Popover.Content aria-label={label} className="gam-average-popover gam-coffee-list" sideOffset={8} collisionPadding={12}>
       <strong>{label}</strong>
       <p>Contactos con el café hecho, pero sin una cita que lo respalde. No cuentan en la racha ni en el promedio.</p>
