@@ -687,7 +687,7 @@ function ContactStatusBoard({
   pendingContactIds: Set<string>;
   savingContactIds: Set<string>;
 }) {
-  const coffeeHistory=useCoffeeHistory(!tutorial && Boolean(cardsByStatus.get("Cita concretada")?.length || cardsByStatus.get("Agradecimiento enviado")?.length));
+  const coffeeHistory=useCoffeeHistory(!tutorial && Boolean(cardsByStatus.get("Agendado")?.length || cardsByStatus.get("Cita concretada")?.length || cardsByStatus.get("Agradecimiento enviado")?.length));
   return (
     <StatusBoard label="Tablero de estados networking" statuses={NETWORKING_STATUSES}
       cardsByStatus={cardsByStatus} draggingId={draggingContactId} dropTarget={dropTarget}

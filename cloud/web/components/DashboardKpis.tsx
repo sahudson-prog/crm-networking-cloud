@@ -24,7 +24,7 @@ export function DashboardKpis({ trends }: { trends: KpiTrend[] }) {
   );
 }
 
-type StackedPeriod = { realized: number; estimated: number; future: number; detail: string; axisLabel: string; visible: boolean };
+type StackedPeriod = { realized: number; future: number; detail: string; axisLabel: string; visible: boolean };
 
 export function KpiLineChart({ trend, stacked, stackedMode }: { trend: Pick<KpiTrend, "title" | "points">; stacked?: StackedPeriod[]; stackedMode?: "weekly" | "monthly" }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -39,7 +39,7 @@ export function KpiLineChart({ trend, stacked, stackedMode }: { trend: Pick<KpiT
     return () => observer.disconnect();
   }, [Boolean(stacked)]);
   if (stacked && stacked.length !== trend.points.length) throw new Error("Inconsistent KPI periods");
-  if (stacked?.some((point, index) => point.realized + point.estimated + point.future !== trend.points[index].total))
+  if (stacked?.some((point, index) => point.realized + point.future !== trend.points[index].total))
     throw new Error("Inconsistent KPI totals");
   const width = stacked ? availableWidth : 320;
   const height = stacked ? (width < 360 ? 180 : width < 480 ? 200 : 220) : 118;
@@ -67,7 +67,6 @@ export function KpiLineChart({ trend, stacked, stackedMode }: { trend: Pick<KpiT
           return <g className="kpi-time-slot" data-index={index} data-visible={values.visible} key={`${index}-stack`}>
             {values.visible ? <>
               <rect className="kpi-realized-bar" x={xFor(index) - barWidth / 2} y={yFor(values.realized)} width={barWidth} height={usableHeight * values.realized / max} rx="1" />
-              <rect className="kpi-estimated-bar" x={xFor(index) - barWidth / 2} y={yFor(values.realized + values.estimated)} width={barWidth} height={usableHeight * values.estimated / max} rx="1" />
               <rect className="kpi-future-bar" x={xFor(index) - barWidth / 2} y={yFor(point.total)} width={barWidth} height={usableHeight * values.future / max} rx="1" />
             </> : null}
           </g>;
@@ -126,7 +125,7 @@ export function KpiLineChart({ trend, stacked, stackedMode }: { trend: Pick<KpiT
       {chart}
       {stacked.map((point, index) => point.visible ? <HelpTooltip floating key={index} className="kpi-chart-hit"
         style={{ left: `${100 * xFor(index) / width}%`, width: `${100 / stacked.length}%` }}
-        text={`${point.detail}: ${point.realized} con cita pasada, ${point.estimated} con fecha estimada, ${point.future} proyectados. Total ${point.realized + point.estimated + point.future}.`}
+        text={`${point.detail}: ${point.realized} con cita pasada, ${point.future} proyectados. Total ${point.realized + point.future}.`}
         label={point.detail}><span className="sr-only">{point.detail}</span></HelpTooltip> : null)}
   </div>;
 }

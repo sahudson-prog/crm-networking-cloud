@@ -47,7 +47,7 @@ test("current eligible state uses oldest valid past calendar, never a call or a 
   s.interactions = s.interactions.filter(i => i.occurred_at && Date.parse(i.occurred_at) >= Date.parse(s.as_of));
   const fallback = ready(s);
   assert.equal(fallback.counts[1], 1);
-  assert.equal(fallback.blue.get("person:a"), Date.parse(s.transitions[0].changed_at));
+  assert.equal(fallback.blue.size,0);
   assert.equal(fallback.green.size, 0);
 });
 
@@ -68,39 +68,37 @@ test("five-layer pyramid retains received offers between processes and accepted 
   assert.equal(ready(s).counts[3], 0);
 });
 
-test("past meeting and status fallback partition accredited blue without changing totals", () => {
+test("only a past meeting enters the graph while the status totals stay intact", () => {
   const s = trackingFixture();
   coffee(s, "past", "2026-10-01T12:00:00Z");
   s.contacts[1].networking_status = "Agradecimiento enviado";
   s.transitions.push({ id: "b-entry", contact_id: "b", previous_status: "Pendiente",
     next_status: "Cita concretada", changed_at: "2026-10-02T12:00:00Z" });
   const m = ready(s);
-  assert.equal(m.blueActual.size, 1);
-  assert.equal(m.blueEstimated.size, 1);
-  assert.equal(m.blueActual.size + m.blueEstimated.size, m.blue.size);
-  const periods = trackingPeriods(m, "monthly").periods.filter((p): p is NonNullable<typeof p> => p !== null);
-  assert.equal(periods.reduce((n, p) => n + p.blueActual + p.blueEstimated, 0),
-    periods.reduce((n, p) => n + p.blue, 0));
-  assert.equal(periods.find(p => p.key === "2026-10-01")?.blue, 2);
+  assert.equal(m.counts[1],2);
+  assert.equal(m.blue.size,1);
+  assert.equal(m.unattributedCoffeeCount,1);
+  const periods=trackingPeriods(m,"monthly").periods;
+  assert.equal(periods.find(p=>p?.key==="2026-10-01")?.blue,1);
 });
 
-test("first historical Cita transition survives thanks, leaving and re-entering", () => {
+test("no transition supplies a date, including after re-entry", () => {
   const s = trackingFixture(); s.transitions = [];
   entry(s, "1", "Pendiente", "Cita concretada", "2026-09-01T12:00:00Z");
   entry(s, "2", "Cita concretada", "Agradecimiento enviado", "2026-09-03T12:00:00Z");
-  assert.equal(ready(s).blue.get("person:a"), Date.parse("2026-09-01T12:00:00Z"));
+  assert.equal(ready(s).blue.size,0);
   entry(s, "3", "Agradecimiento enviado", "Contactado", "2026-09-05T12:00:00Z");
   assert.equal(ready(s).counts[1], 0);
   entry(s, "4", "Contactado", "Agradecimiento enviado", "2026-10-05T12:00:00Z");
-  assert.equal(ready(s).blue.get("person:a"), Date.parse("2026-09-01T12:00:00Z"));
+  assert.equal(ready(s).blue.size,0);
 });
 
-test("transition order follows instants, not textual timezone offsets", () => {
+test("changes with timezone offsets cannot supply a coffee date", () => {
   const s = trackingFixture(); s.transitions = [];
   entry(s, "1", "Pendiente", "Cita concretada", "2026-10-01T10:00:00-03:00");
   entry(s, "2", "Cita concretada", "Contactado", "2026-10-01T12:00:00Z");
   entry(s, "3", "Cita concretada", "Agradecimiento enviado", "2026-10-02T10:00:00Z");
-  assert.equal(ready(s).blue.get("person:a"), Date.parse("2026-10-01T10:00:00-03:00"));
+  assert.equal(ready(s).blue.size,0);
 });
 
 test("eligible without usable timestamp remains in pyramid and is reported without invented blue date", () => {
@@ -179,7 +177,7 @@ test("HH and priority filters retain one unit per group and never convert pendin
   const m = buildTracking(s, { ...defaultTrackingFilters, headhunters: "only", groupHeadhunters: true, priorityIds: ["p", "q"] });
   assert.equal(m.state, "ready");
   if (m.state !== "ready") throw Error("fixture");
-  assert.equal(m.counts[1], 1); assert.equal(m.blue.size, 1);
+  assert.equal(m.counts[1], 1); assert.equal(m.blue.size, 0);
   assert.equal(total(m, "weekly", "green"), 1);
   assert.deepEqual(m.priorities.map(p => p.coffeeCount), [1, 1]);
 });

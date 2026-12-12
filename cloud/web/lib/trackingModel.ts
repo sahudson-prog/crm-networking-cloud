@@ -72,7 +72,9 @@ export function validateTrackingSnapshot(value: unknown): TrackingSnapshot {
 export const defaultTrackingFilters: TrackingFilters = { priorityIds: [], headhunters: "all", groupHeadhunters: false };
 export type PeriodMode = "weekly" | "monthly";
 export const contactedStates = new Set(["Contactado", "Agendado", "Cita concretada", "Agradecimiento enviado"]);
-const coffeeStates = new Set(["Cita concretada", "Agradecimiento enviado"]);
+export const coffeeStates = new Set(["Cita concretada", "Agradecimiento enviado"]);
+
+export const coffeeDateStates = new Set(["Agendado", ...coffeeStates]);
 
 /** Scope is supplied by the caller; state eligibility is identical everywhere. */
 export function networkingContactIds(contacts: ReadonlyArray<{id:string;networking_status:string}>) {
@@ -144,9 +146,35 @@ export function nearestProjectedContacts(events:ReadonlyArray<{key:string;at:num
 export type FirstCoffeeHistory = Pick<TrackingSnapshot, "interactions" | "participants" | "sources"> & {
   transitions: Array<TrackingSnapshot["transitions"][number] & {event_kind?: string; changed_fields?: string[]}>;
   coverageSince?: string;
-  contactCreation?: Record<string, string>; contactNames?: Record<string,string>;
+  contactNames?: Record<string,string>;
   participants: Array<TrackingSnapshot["participants"][number] & {is_coffee_date?: boolean}>;
 };
+
+const coffeeIndex=new WeakMap<FirstCoffeeHistory,{links:Map<string, Map<string, boolean>>;dates:Map<string,string>}>();
+export function contactCoffeeChoices(history:FirstCoffeeHistory,contactId:string,status:string,now=Date.now()) {
+  let index=coffeeIndex.get(history);
+  if(!index){
+    const links=new Map<string,Map<string,boolean>>();
+    for(const p of history.participants){
+      const own=links.get(p.contact_id)??new Map<string,boolean>();
+      own.set(p.interaction_id, Boolean(p.is_coffee_date)||Boolean(own.get(p.interaction_id)));
+      links.set(p.contact_id,own);
+    }
+    const deleted=new Set(history.sources.filter(s=>s.sync_status==="deleted_at_source").map(s=>s.interaction_id));
+    const dates=new Map(history.interactions.filter(i=>!deleted.has(i.id)&&coffeeEligibility(i,[])==="valid").map(i=>[i.id,i.occurred_at??""]));
+    coffeeIndex.set(history,index={links,dates});
+  }
+  const choices=[...(index.links.get(contactId)??[])].flatMap(([id,chosen])=>{
+    const date=index.dates.get(id);
+    const at=Date.parse(date??"");
+    return date&&Number.isFinite(at)&&(status==="Agendado"||at<now)?[{id,date,chosen,at}]:[];
+  });
+  return choices.sort((a,b)=>Number(b.chosen)-Number(a.chosen)
+    || (status==="Agendado"?Number(b.at>=now)-Number(a.at>=now):0) || a.at-b.at || a.id.localeCompare(b.id));
+}
+export function isCoffeeWithoutAppointment(history:FirstCoffeeHistory|null,id:string,status:string,now=Date.now()) {
+  return Boolean(history && coffeeDateStates.has(status) && contactCoffeeChoices(history,id,status,now).length===0);
+}
 
 /** One attributed first coffee per currently eligible contact, before view filters. */
 export function selectFirstCoffee(
@@ -174,28 +202,8 @@ export function selectFirstCoffee(
     }
   }
   for(const [id,meeting] of chosen) {meetingIds.set(id,meeting.id);pastCalendar.set(id,instant(meeting.date));}
-  const firstTransition = new Map<string,number>();
-  const now = instantMicros(nowValue);
-  for (const t of history.transitions) {
-    const at = instantMicros(t.changed_at);
-    if (!t.contact_id || !eligible.has(t.contact_id) || t.next_status !== "Cita concretada"
-      || t.previous_status === "Cita concretada" || t.event_kind === "initialized"
-      || (t.changed_fields && !t.changed_fields.includes("networking_status"))
-      || at === null || now === null || at > now) continue;
-    earliest(firstTransition,t.contact_id,instant(t.changed_at));
-  }
-  const dates = new Map<string,number>(), byMeeting = new Map<string,number>(), byTransition = new Map<string,number>();
-  const missing = new Set<string>(), byCreation = new Map<string,number>();
-  for (const id of eligible) {
-    const meeting = pastCalendar.get(id), transition = firstTransition.get(id);
-    const raw = history.contactCreation?.[id], creationAt = instantMicros(raw);
-    const creation = creationAt !== null && now !== null && creationAt <= now ? instant(raw) : undefined;
-    const at = meeting ?? transition ?? creation;
-    if (at === undefined) { missing.add(id); continue; }
-    dates.set(id,at);
-    (meeting !== undefined ? byMeeting : transition !== undefined ? byTransition : byCreation).set(id,at);
-  }
-  return {eligible,dates,byMeeting,byTransition,byCreation,missing,meetingIds};
+  const missing = new Set([...eligible].filter(id=>!pastCalendar.has(id)));
+  return {eligible,dates:pastCalendar,missing,meetingIds};
 }
 
 export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilters = defaultTrackingFilters) {
@@ -241,16 +249,7 @@ export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilte
   };
   const groupEligible = (priority?: string) => new Set([...eligible]
     .filter(id => !priority || assigned.get(id)?.has(priority)).map(id => groupKey.get(id)!));
-  const accredited = new Map<string, number>();
-  const datedByMeeting = new Map<string, number>();
-  const datedByStatus = new Map<string, number>();
-  for (const id of eligible) {
-    const meeting = attribution.byMeeting.get(id);
-    const at = attribution.dates.get(id);
-    if (at !== undefined) accredited.set(id, at);
-    if (meeting !== undefined) datedByMeeting.set(id, meeting);
-    else if (at !== undefined) datedByStatus.set(id, at);
-  }
+  const accredited = new Map([...attribution.dates].filter(([id])=>eligible.has(id)));
   const futureEvents = futureCalendar.map(({ contactId, at }) => ({ key: groupKey.get(contactId)!, at }));
   const futureFirst = new Map<string, number>();
   for (const { key, at } of futureEvents) earliest(futureFirst, key, at);
@@ -258,18 +257,12 @@ export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilte
     && (!selected.size || o.objective_ids.some(id => selected.has(id)))
     && o.contact_ids.some(id => ids.has(id)));
   const blue = group(accredited), green = futureFirst;
-  const actualByGroup = group(datedByMeeting), estimatedByGroup = group(datedByStatus);
-  const blueActual = new Map<string, number>(), blueEstimated = new Map<string, number>();
-  for (const [key, date] of blue) {
-    if (actualByGroup.get(key) === date) blueActual.set(key, date);
-    else if (estimatedByGroup.get(key) === date) blueEstimated.set(key, date);
-  }
   const counts = [group(contacted).size, groupEligible().size,
     opportunities.filter(o => o.stage === "in_process" || o.stage === "offer_received").length,
     opportunities.filter(o => o.stage === "offer_received").length,
     opportunities.filter(o => o.situation === "finalized" && o.result === "offer_accepted").length];
   return {
-    state: "ready" as const, start, startMicros, now, zone, counts, blue, blueActual, blueEstimated, green, futureEvents,
+    state: "ready" as const, start, startMicros, now, zone, counts, blue, green, futureEvents,
     unattributedCoffeeCount: counts[1] - blue.size,
     ratios: counts.slice(1).map((count, i) => counts[i] ? 100 * count / counts[i] : null),
     priorities: snapshot.priorities.filter(p => !selected.size || selected.has(p.id)).map(p => ({
@@ -318,18 +311,11 @@ export function trackingPeriods(model: ReadyTracking, mode: PeriodMode, at = mod
   const partialStart = localDateTimeValue(new Date(model.start), model.zone) !== `${first}T00:00:00`
     || model.startMicros % 1_000_000n !== 0n;
   const current = periodKey(at, model.zone, mode);
-  const blue = new Map<string, number>(), blueActual = new Map<string, number>(), blueEstimated = new Map<string, number>(), green = new Map<string, number>();
+  const blue = new Map<string, number>(), green = new Map<string, number>();
   for (const date of model.blue.values()) {
     if (date < model.start) continue;
     const key = periodKey(date, model.zone, mode);
     blue.set(key, (blue.get(key) ?? 0) + 1);
-  }
-  for (const [evidence, bucket] of [[model.blueActual, blueActual], [model.blueEstimated, blueEstimated]] as const) {
-    for (const date of evidence.values()) {
-      if (date < model.start) continue;
-      const key = periodKey(date, model.zone, mode);
-      bucket.set(key, (bucket.get(key) ?? 0) + 1);
-    }
   }
   const horizon = futureHorizonEnd(at, model.zone, mode);
   const nearest = nearestProjectedContacts(model.futureEvents,at,horizon);
@@ -339,8 +325,7 @@ export function trackingPeriods(model: ReadyTracking, mode: PeriodMode, at = mod
   }
   const periods = Array.from({ length: 12 }, (_, index) => {
     const key = shift(current, index - 9, mode);
-    return key < first ? null : { key, blue: blue.get(key) ?? 0, blueActual: blueActual.get(key) ?? 0,
-      blueEstimated: blueEstimated.get(key) ?? 0, green: green.get(key) ?? 0, partial: key === first && partialStart };
+    return key < first ? null : { key, blue: blue.get(key) ?? 0, green: green.get(key) ?? 0, partial: key === first && partialStart };
   });
   return { periods, current };
 }

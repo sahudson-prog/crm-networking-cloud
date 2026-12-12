@@ -6,7 +6,7 @@ import {rollingBoundaries,shiftLocalDays} from "../lib/gamificationTime.ts";
 import {nextTrackingPeriodBoundary,periodKey} from "../lib/trackingModel.ts";
 const now=Date.parse("2026-11-18T16:00:00Z"),zone="America/Santiago";
 function history(weeks:number[],since="2026-10-19T03:00:00Z"):CoffeeHistory {
-  return {since,through:new Date(now).toISOString(),complete:true,events:weeks.flatMap((count,index)=>Array.from({length:count},(_,i)=>({id:`${index}-${i}`,contactId:`c${i}`,occurredAt:`${shiftWeek("2026-11-16",-index)}T15:00:00Z`,confirmed:true})))};
+  return {since,through:new Date(now).toISOString(),complete:true,events:weeks.flatMap((count,index)=>Array.from({length:count},(_,i)=>({id:`${index}-${i}`,contactId:`c${i}`,occurredAt:`${shiftWeek("2026-11-16",-index)}T15:00:00Z`})))};
 }
 test("the prioritized contact KPI deduplicates links and never guesses when a read failed",()=>{
   const input:GamificationInput={
@@ -63,7 +63,7 @@ test("partial average normalizes available days with a one-day floor and preserv
 test("same contact once per week, repeat meetings in separate weeks require distinct real dates",()=>{
  const h=history([1,1]);h.events.push({...h.events[0]},{...h.events[0],id:"second-meeting"});
  const result=coffeeWeeks(h,now,zone);assert.equal(result.current.value,1);assert.equal(result.streak.value,2);
- h.events.push({id:"status-only",contactId:"unproven",occurredAt:new Date(now).toISOString(),confirmed:false});
+ h.withoutAppointmentIds=["unproven"];
  assert.equal(coffeeWeeks(h,now,zone).current.value,1);
 });
 test("unknown or stale coverage cannot become an exact streak",()=>{
@@ -105,7 +105,7 @@ test("confirmed empty starts at zero; dates absent or conflicting are unavailabl
 });
 test("future coffee is excluded and reported without discarding backed metrics; equivalent instants deduplicate",()=>{
  const h=history([1,2]);h.events.push({...h.events[0],occurredAt:"2026-11-16T12:00:00-03:00"});
- h.events.push({id:"future",contactId:"future-contact",occurredAt:"2026-12-01T00:00:00Z",confirmed:true});
+ h.events.push({id:"future",contactId:"future-contact",occurredAt:"2026-12-01T00:00:00Z"});
  const result=coffeeWeeks(h,now,zone);assert.equal(result.current.value,1);assert.equal(result.streak.value,2);assert.deepEqual(result.issues,["coffee_in_future"]);
 });
 test("level thresholds use unrounded average",()=>{
@@ -115,7 +115,7 @@ test("level thresholds use unrounded average",()=>{
 
 test("rolling boundaries are semi-open, T0 excluded and unique contact in each bin",()=>{
  const bounds=rollingBoundaries(now,zone),h=history([]);
- h.events=bounds.map((at,i)=>({id:String(i),contactId:"same",occurredAt:new Date(at).toISOString(),confirmed:true}));
+ h.events=bounds.map((at,i)=>({id:String(i),contactId:"same",occurredAt:new Date(at).toISOString()}));
  h.events.push({...h.events[2],id:"another-real-meeting"});
  assert.equal(rollingCoffeeAverage(h,now,zone).average,1);
  const before=coffeeWeeks(h,now,zone).streak.value;
@@ -133,7 +133,7 @@ test("DST preserves wall time, earlier fold and forward gap; not 168-hour arithm
 });
 
 test("date-only evidence may count only if its entire civil day belongs to one bin",()=>{
- const h=history([]);h.events=[{id:"civil",contactId:"c",confirmed:true,occurredAt:"2026-11-10"}];
+ const h=history([]);h.events=[{id:"civil",contactId:"c",occurredAt:"2026-11-10"}];
  assert.equal(rollingCoffeeAverage(h,now,zone).average,.25);
  h.events[0].occurredAt="2026-11-11";assert.equal(rollingCoffeeAverage(h,now,zone).average,null);
  h.events[0].occurredAt="";assert.equal(rollingCoffeeAverage(h,now,zone).average,null);
@@ -142,7 +142,7 @@ test("date-only evidence may count only if its entire civil day belongs to one b
 test("full coverage zero differs from incomplete history; next crossing is scheduled",()=>{
  assert.equal(rollingCoffeeAverage(history([]),now,zone).average,0);
  assert.equal(rollingCoffeeAverage({...history([]),since:new Date(rollingBoundaries(now,zone)[0]+1).toISOString()},now,zone).average,0);
- const h=history([]);h.events=[{id:"boundary",contactId:"c",confirmed:true,occurredAt:new Date(shiftLocalDays(now,-7,zone)+5000).toISOString()}];
+ const h=history([]);h.events=[{id:"boundary",contactId:"c",occurredAt:new Date(shiftLocalDays(now,-7,zone)+5000).toISOString()}];
  assert.equal(rollingCoffeeAverage(h,now,zone).nextChange,now+5001);
  const next=now+5002;h.through=new Date(next).toISOString();
  assert.equal(rollingCoffeeAverage(h,next,zone).average,.25);

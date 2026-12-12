@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {selectFirstCoffee,buildTracking,type FirstCoffeeHistory} from "../lib/trackingModel.ts";
+import {contactCoffeeChoices,isCoffeeWithoutAppointment,selectFirstCoffee,buildTracking,type FirstCoffeeHistory} from "../lib/trackingModel.ts";
 import {attributedCoffeeHistory,buildGamification,coffeeWeeks} from "../lib/gamificationModel.ts";
 import {readFirstCoffeeHistory} from "../lib/firstCoffeeRead.ts";
 import {notifyNetworkingDataChanged,subscribeNetworkingDataRevision,getNetworkingDataRevision} from "../lib/networkingDataRevision.ts";
@@ -31,7 +31,7 @@ test("partial first-coffee attribution calculates from dated coffees and keeps t
   s.contacts[1].networking_focus=true;
   coffee(s,"dated","2026-11-17T15:00:00Z");
   const history=attributedCoffeeHistory(s.contacts,s.coffeeHistory,s.as_of)!;
-  assert.equal(history.complete,false);assert.equal(history.unattributedCount,1);
+  assert.equal(history.complete,true);assert.equal(history.unattributedCount,1);
   assert.equal(history.events.length,1);
   const g=gam(s),track=buildTracking(s);
   assert.equal(g.temporal.current.value,1);
@@ -48,27 +48,27 @@ test("later recorded appointment relocates first coffee, no additional weekly me
   assert.equal(gam(s).temporal.average,.25);assert.equal(gam(s).metrics[2].metric.value,1);
   s.contacts[0].networking_status="Agradecimiento enviado";assert.equal(gam(s).temporal.streak.value,1);
 });
-test("cancellations fall through next valid appointment then first Cita transition",()=>{
+test("cancellations fall through next valid appointment then no date",()=>{
   const {s}=fixture();coffee(s,"first","2026-11-10T12:00:00Z");coffee(s,"second","2026-11-17T12:00:00Z");
   s.sources[0].sync_status="deleted_at_source";s.sources[0].is_active=false;
   assert.equal(gam(s).temporal.current.value,1);
   s.interactions[1].metadata.ics_import!.status="CANCELLED";
   const a=selectFirstCoffee(s.contacts,s.coffeeHistory!,s.as_of);
-  assert.equal(a.byTransition.get("a"),Date.parse(s.transitions[0].changed_at));assert.equal(a.eligible.size,1);
+  assert.equal(a.dates.has("a"),false);assert.equal(a.eligible.size,1);
   s.sources[0].sync_status="imported";assert.equal(gam(s).temporal.current.value,0);
 });
 test("initialized eligible state and direct thanks are not a transition to Cita",()=>{
   const {s,history}=fixture();history.transitions=[{...s.transitions[0],event_kind:"initialized",previous_status:null}];
   assert.equal(selectFirstCoffee(s.contacts,history,s.as_of).missing.size,1);
   history.transitions=[{...s.transitions[0],next_status:"Agradecimiento enviado"}];
-  assert.equal(attributedCoffeeHistory(s.contacts,history,s.as_of)!.complete,false);
+  assert.equal(attributedCoffeeHistory(s.contacts,history,s.as_of)!.complete,true);
   assert.equal(gam(s).metrics[2].metric.value,1);assert.equal(gam(s).temporal.current.value,0);
 });
 test("focus-only change in Cita does not overwrite the actual first transition",()=>{
   const {s,history}=fixture();history.transitions=[{...s.transitions[0],changed_fields:["networking_focus"]}];
   assert.equal(selectFirstCoffee(s.contacts,history,s.as_of).missing.size,1);
   history.transitions.push({...s.transitions[0],changed_fields:["networking_status"],event_kind:"changed"});
-  assert.equal(selectFirstCoffee(s.contacts,history,s.as_of).byTransition.size,1);
+  assert.equal(selectFirstCoffee(s.contacts,history,s.as_of).missing.size,1);
 });
 test("past/future and duplicate links; appointment alone never accredits a contact",()=>{
   const {s}=fixture();coffee(s,"future","2026-12-01T00:00:00Z");coffee(s,"pending","2026-11-17T00:00:00Z","b");
@@ -120,15 +120,38 @@ test("local mutation invalidates subscribed readers, cleanup removes listeners",
   assert.match(dashboard,/useSyncExternalStore\(subscribeNetworkingDataRevision/);assert.match(dashboard,/\[revision, dataRevision, calendarSyncedAt/);
 });
 
-test("creation supplies estimated date but never the achieved weekly goal",()=>{
-  const {s,history}=fixture();
-  history.transitions=[];
-  history.contactCreation={a:"2026-11-17T09:00:00Z"};
-  const attribution=selectFirstCoffee(s.contacts,history,s.as_of);
-  assert.equal(attribution.byCreation.get("a"),Date.parse("2026-11-17T09:00:00Z"));
-  assert.equal(gam(s).temporal.current.value,0);
-  assert.equal(gam(s).metrics[2].metric.value,1);
-  assert.deepEqual(gam(s).estimatedCoffees?.map(row=>row.id),["a"]);
+test("direct creation in either completed state has no date and counts only by state",()=>{
+  for (const status of ["Cita concretada","Agradecimiento enviado"]) {
+    const {s,history}=fixture();
+    s.contacts[0].networking_status=status;
+    history.transitions=[{...s.transitions[0],event_kind:"initialized",previous_status:null,next_status:status}];
+    const attribution=selectFirstCoffee(s.contacts,history,s.as_of);
+    assert.equal(attribution.dates.get("a")??null,null);
+    assert.equal(isCoffeeWithoutAppointment(history,"a",status),true);
+    assert.equal(isCoffeeWithoutAppointment(null,"a",status),false);
+    const g=gam(s); const tracking=buildTracking(s);
+    if(tracking.state!=="ready")throw Error();
+    assert.equal(tracking.blue.size,0);assert.equal(tracking.green.size,0);
+    assert.equal(g.temporal.streak.value,0);
+    assert.equal(g.temporal.average,0);
+    assert.equal(g.goals.find(x=>x.id==="realized")?.metric.value,0);
+    assert.equal(g.metrics[2].metric.value,1);
+    assert.deepEqual(g.coffeesWithoutAppointment?.map(row=>row.id),["a"]);
+  }
+});
+test("Agendado shows a linked future date but adds no realized coffee",()=>{
+  const {s,history}=fixture();const now=Date.parse(s.as_of);
+  s.contacts[0].networking_status="Agendado";
+  assert.equal(isCoffeeWithoutAppointment(history,"a","Agendado",now),true);
+  assert.equal(isCoffeeWithoutAppointment(history,"a","Contactado",now),false);
+  coffee(s,"future","2026-11-19T12:00:00Z");
+  assert.equal(contactCoffeeChoices({...history},"a","Agendado",now)[0]?.id,"future");
+  assert.equal(isCoffeeWithoutAppointment({...history},"a","Agendado",now),false);
+  assert.equal(gam(s).goals[0].metric.value,0);
+  const tracking=buildTracking(s);if(tracking.state!=="ready")throw Error();
+  assert.equal(tracking.blue.size,0);assert.equal(tracking.green.size,1);
+  s.interactions[0].metadata.ics_import!.status="CANCELLED";
+  assert.equal(isCoffeeWithoutAppointment({...history},"a","Agendado",now),true);
 });
 test("a shared appointment counts independently, and a deleted choice falls back",()=>{
   const {s,history}=fixture();

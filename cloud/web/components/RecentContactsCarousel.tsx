@@ -5,9 +5,10 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { getNetworkingDataRevision, getServerNetworkingDataRevision, subscribeNetworkingDataRevision } from "../lib/networkingDataRevision";
 import { interactionLabel, statusClass } from "../lib/format";
 import { recentDayKey, RECENT_TIME_ZONE, recentCardsOnBoard, type RecentCard } from "../lib/recentContacts";
+import { coffeeDateStates, isCoffeeWithoutAppointment } from "../lib/trackingModel";
 import { readRecentContactCards, readRecentContactHistory } from "../lib/recentContactRead";
 import type { InteractionRow } from "../lib/readModel";
-import { EstimatedCoffeeMark, isEstimatedCoffee, useCoffeeHistory } from "./ContactCoffeeDate";
+import { CoffeeWithoutAppointmentMark, useCoffeeHistory } from "./ContactCoffeeDate";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { Button } from "./ui/Button";
@@ -25,7 +26,7 @@ export function RecentContactsCarousel({ boardContacts }: { boardContacts: Reado
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<RecentCard[] | null>(null);
   const cards = useMemo(() => recent ? recentCardsOnBoard(recent, boardContacts) : null, [recent, boardContacts]);
-  const coffeeHistory=useCoffeeHistory(Boolean(cards?.some(card=>card.networking_status==="Cita concretada"||card.networking_status==="Agradecimiento enviado")));
+  const coffeeHistory=useCoffeeHistory(Boolean(cards?.some(card=>coffeeDateStates.has(card.networking_status||""))));
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState("");
   useEffect(() => {
@@ -105,7 +106,7 @@ export function RecentContactsCarousel({ boardContacts }: { boardContacts: Reado
           <span className="recent-contact-avatar" aria-hidden="true">{contactInitials(card.display_name)}</span>
           <span className="recent-contact-title"><strong>{name}</strong></span>
           <span className="meta">{recentDayKey(date) === today ? "Hoy" : dateLabel.format(date)} · {interactionLabel(card.kind, card.direction)}</span>
-          <span className="recent-contact-state"><span className={`status ${statusClass(status)}`}>{status}</span>{isEstimatedCoffee(coffeeHistory,card.id,status)?<EstimatedCoffeeMark size={15}/>:null}</span>
+          <span className="recent-contact-state"><span className={`status ${statusClass(status)}`}>{status}</span>{isCoffeeWithoutAppointment(coffeeHistory,card.id,status)?<CoffeeWithoutAppointmentMark size={15}/>:null}</span>
         </button>;
       })}
       </div>

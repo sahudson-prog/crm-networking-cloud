@@ -101,16 +101,16 @@ a.gam-tile:hover { border-color: var(--brand-apricot); box-shadow: var(--crm-sha
 .coffee-date-mark { margin-inline-start:6px; color:var(--crm-positive); }
 .coffee-question-icon { display:inline-flex; align-items:center; gap:1px; flex:none; }
 .coffee-question-icon > span { font-size:.78em; font-weight:700; line-height:1; }
-.coffee-estimated-mark, .coffee-date-trigger.is-estimated { color:#a64b17; }
+.coffee-without-appointment-mark, .coffee-date-trigger.is-without-appointment { color:#a64b17; }
 .coffee-date-trigger.is-confirmed { color:var(--crm-positive); }
 .coffee-date-profile { display:inline-flex; align-items:center; gap:4px; flex:none; white-space:nowrap; border:0; background:transparent; border-radius:5px; padding:3px 4px; font:inherit; cursor:pointer; }
 .coffee-date-profile:hover, .coffee-date-profile[data-state="open"] { background:color-mix(in srgb,currentColor 9%,transparent); }
 .coffee-date-profile:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.coffee-date-profile time { font-size:.82rem; }
+.coffee-date-profile :is(time,span) { font-size:.82rem; }
 .recent-contact-title { inline-size:100%; min-inline-size:0; }
 .recent-contact-state { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; max-inline-size:100%; }
-.recent-contact-state .coffee-estimated-mark { display:inline-flex; flex:none; }
-.gam-estimated-pill { cursor:pointer; }
+.recent-contact-state .coffee-without-appointment-mark { display:inline-flex; flex:none; }
+.gam-no-appointment-pill { cursor:pointer; }
 .gam-coffee-list { inline-size:min(400px,calc(100vw - 24px)); max-inline-size:none; }
 .gam-coffee-list > p { margin:4px 0 10px; color:var(--crm-muted); }
 .gam-coffee-list li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding-block:8px; border-block-start:1px solid var(--crm-border); }

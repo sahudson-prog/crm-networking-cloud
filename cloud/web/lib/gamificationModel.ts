@@ -7,11 +7,11 @@ export const CONTACTED_STATES = contactedStates;
 export type Metric = { value: number | null; reason?: string };
 export const known = (value: number): Metric => ({ value });
 export const unavailable = (reason: string): Metric => ({ value: null, reason });
-export type CoffeeEvidence = { id: string; contactId: string; occurredAt: string; confirmed: boolean };
+export type CoffeeEvidence = { id: string; contactId: string; occurredAt: string };
 export type CoffeeHistory = {
   // This is an evidence boundary, not the first event date or a chart window.
   since: string; through: string; complete: boolean; events: CoffeeEvidence[];
-  unattributedCount?: number; contactNames?: Record<string,string>;
+  unattributedCount?: number; contactNames?: Record<string,string>; withoutAppointmentIds?: string[];
 };
 
 /** Complete attribution of retained contacts, not a log of repeated meetings. */
@@ -20,9 +20,9 @@ export function attributedCoffeeHistory(contacts:ReadonlyArray<NetworkingContact
   const attribution=selectFirstCoffee(selectNetworkingContacts(contacts),source,now);
   // Account creation is the coverage anchor; imported older evidence extends it.
   let since=Date.parse(source.coverageSince!);
-  for(const at of attribution.byMeeting.values())since=Math.min(since,at);
-  return {since:new Date(since).toISOString(),through:now,complete:attribution.missing.size===0,unattributedCount:attribution.missing.size,contactNames:source.contactNames,
-    events:[...attribution.dates].map(([contactId,at])=>({id:`first:${contactId}`,contactId,occurredAt:new Date(at).toISOString(),confirmed:attribution.byMeeting.has(contactId)}))};
+  for(const at of attribution.dates.values())since=Math.min(since,at);
+  return {since:new Date(since).toISOString(),through:now,complete:true,unattributedCount:attribution.missing.size,contactNames:source.contactNames,withoutAppointmentIds:[...attribution.missing],
+    events:[...attribution.dates].map(([contactId,at])=>({id:`first:${contactId}`,contactId,occurredAt:new Date(at).toISOString()}))};
 }
 export function shiftWeek(key: string, weeks: number) {
   const day = new Date(`${key}T12:00:00Z`);
@@ -53,7 +53,6 @@ export function rollingCoffeeAverage(history: CoffeeHistory | null, now: number,
   let nextChange = Infinity;
   const crossings = new Map<number, number>();
   for (const event of history.events) {
-    if (!event.confirmed) continue;
     const at = evidenceInstant(event.occurredAt, zone);
     if (!Number.isFinite(at)) return unavailable;
     if (at < since) return unavailable;
@@ -112,7 +111,6 @@ function civilCoffeeWeeks(history: CoffeeHistory | null, now: number, zone: stri
   const first = periodKey(start, zone, "weekly"), grouped = new Map<string, Set<string>>(), seen = new Map<string, number>();
   const issues: string[] = [];
   for (const event of history.events) {
-    if (!event.confirmed) continue;
     const at = evidenceInstant(event.occurredAt, zone);
     if (!Number.isFinite(at)) { issues.push("coffee_date_missing"); continue; }
     if (at > now) { issues.push("coffee_in_future"); continue; }
@@ -225,6 +223,6 @@ export function buildGamification(input:GamificationInput,now:number,zone:string
     {id:"interviews",title:"Procesos en entrevista",metric:unavailable("El catálogo actual no identifica entrevistas")}
   ];
   const statusById=new Map(contacts?.map(contact=>[contact.id,contact.networking_status]));
-  return {temporal,estimatedCoffees:history && !input.historyReadFailed ? history.events.filter(e=>!e.confirmed).map(e=>({id:e.contactId,name:history.contactNames?.[e.contactId]??"Contacto",date:e.occurredAt,status:statusById.get(e.contactId)??""})) : null,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
+  return {temporal,coffeesWithoutAppointment:history && !input.historyReadFailed ? (history.withoutAppointmentIds??[]).filter(id=>eligibility?.coffees.has(id)).map(id=>({id,name:history.contactNames?.[id]??"Contacto",status:statusById.get(id)??""})) : null,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
 }
 export type GamificationModel=ReturnType<typeof buildGamification>;

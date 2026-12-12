@@ -35,9 +35,10 @@ test("three meetings and duplicate participants/sources count once; first date w
   s.participants.push(s.participants[0]); s.sources.push(s.sources[0]);
   assert.equal(ready(s).counts[1], 1); assert.equal(ready(s).blue.get("person:a"), Date.parse("2026-10-01T12:00:00Z"));
 });
-test("transition alone accredits coffee; event and late import relocate without duplicates", () => {
+test("transition alone has no date; linked appointments supply dates without duplicates", () => {
   const s = trackingFixture(); s.transitions[0].next_status = "Cita concretada";
   assert.equal(ready(s).counts[1], 1);
+  assert.equal(ready(s).blue.size,0);
   coffee(s, "late", "2026-08-01T12:00:00Z");
   assert.equal(ready(s).blue.get("person:a"), Date.parse("2026-08-01T12:00:00Z"));
   coffee(s, "earlier", "2026-07-01T12:00:00Z");
@@ -76,7 +77,7 @@ test("local past/future calendar without external status or provenance counts; n
   coffee(s, "nodate", "", "c"); assert.equal(ready(s).counts[1], 1);
 });
 
-test("local cancellation after counting updates the shared first date; a transition remains evidence", () => {
+test("local cancellation after counting updates the shared first date; without falling back to a transition", () => {
   const s = trackingFixture(); s.transitions = [];
   coffee(s, "first", "2026-08-01T12:00:00Z");
   coffee(s, "remaining", "2026-09-01T12:00:00Z");
@@ -89,9 +90,9 @@ test("local cancellation after counting updates the shared first date; a transit
   assert.equal(ready(s).blue.size, 0);
   s.transitions.push({ id: "entry", contact_id: "a", previous_status: "Pendiente", next_status: "Cita concretada", changed_at: "2026-09-15T12:00:00Z" });
   const m = ready(s);
-  assert.equal(m.blue.get("person:a"), Date.parse(s.transitions[0].changed_at));
+  assert.equal(m.blue.size,0);
   assert.deepEqual(m.priorities.map(p => p.coffeeCount), [1, 1]);
-  assert.equal(trackingPeriods(m, "monthly").periods.reduce((n, p) => n + (p?.blue ?? 0), 0), m.counts[1]);
+  assert.equal(trackingPeriods(m, "monthly").periods.reduce((n, p) => n + (p?.blue ?? 0), 0), 0);
 });
 
 test("first coffee can precede cycle; microsecond past/future classification stays exact", () => {
