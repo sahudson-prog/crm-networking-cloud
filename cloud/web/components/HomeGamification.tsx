@@ -1,11 +1,11 @@
 "use client";
-import {useEffect,useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useState,useSyncExternalStore,type ReactNode} from "react";
 import {nextTrackingPeriodBoundary,type TrackingSnapshot} from "../lib/trackingModel";
 import {attributedCoffeeHistory,buildGamification,type GamificationExtra,type GamificationModel} from "../lib/gamificationModel";
-import {readSharedGamificationExtra,peekGamificationExtra,readSharedIndustryPending} from "../lib/indicatorReads";
+import {readSharedGamificationExtra,peekGamificationExtra,readSharedIndustryPending,getSharedReadOwner,subscribeSharedReadOwner} from "../lib/indicatorReads";
 import {GamificationPanel} from "./GamificationPanel";
 
-const missing:GamificationExtra={cycles:null,opportunities:null,opportunityContacts:null,priorities:null,assignments:null,transitions:null,calendarSources:null};
+const missing:GamificationExtra={cycles:null,opportunities:null,priorities:null,assignments:null,transitions:null,calendarSources:null};
 export function useHomeRefresh(enabled:boolean,zone:string|null|undefined,refresh:()=>void) {
   useEffect(()=>{
     if(!enabled)return;
@@ -40,16 +40,21 @@ export function HomeGamification({snapshot,snapshotKey,readKey,loading,error,onR
   // generation and keep the previous complete model until auxiliary reads finish.
   useEffect(()=>{if(computed)setModel(previous=>extra||!previous?computed:previous);},[computed,extra]);
   const displayed=model??computed;
-  const pendingCycle=!loading&&!reading&&computed?.route?.every(m=>m.done)?snapshot?.cycle?.id:null;
-  const [pending,setPending]=useState<{key:string;cycle:string;count:number|null}|null>(null);
+  const owner=useSyncExternalStore(subscribeSharedReadOwner,getSharedReadOwner,()=>null);
+  const cycle=snapshot?.cycle?.id??null;
+  // Start as soon as the new snapshot confirms a cycle. Visibility still follows
+  // the route in GamificationPanel; a background refresh must not hide a good count.
+  const pendingCycle=snapshotKey===readKey?cycle:null;
+  const [pending,setPending]=useState<{owner:string;cycle:string;count:number|null}|null>(null);
   useEffect(()=>{
-    if(!pendingCycle)return;
+    if(!owner||!pendingCycle)return;
     let live=true;
-    readSharedIndustryPending(pendingCycle).then(count=>{if(live)setPending({key:readKey,cycle:pendingCycle,count});})
-      .catch(()=>{if(live)setPending({key:readKey,cycle:pendingCycle,count:null});});
+    readSharedIndustryPending(pendingCycle,owner).then(count=>{
+      if(live&&getSharedReadOwner()===owner)setPending({owner,cycle:pendingCycle,count});
+    }).catch(()=>{/* A transient failure is not a confirmed change in the count. */});
     return()=>{live=false;};
-  },[pendingCycle,readKey]);
-  const industryPendingCount=pending?.key===readKey&&pending.cycle===pendingCycle?pending.count:null;
+  },[owner,pendingCycle,readKey]);
+  const industryPendingCount=owner&&pending?.owner===owner&&pending.cycle===cycle?pending.count:null;
   useEffect(()=>{
     if(loading||reading)return;
     const next=displayed?.temporal.nextChange;

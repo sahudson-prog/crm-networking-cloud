@@ -12,7 +12,7 @@ function fixture(){
   let version=0,failTable='',rpcLost=false;
   const modules=new Map(),writes=[];
   const client={auth:{getUser:async()=>({data:{user:{id:'owner'}},error:null})},
-    rpc:async(name)=>{writes.push(name);version++;if(rpcLost)throw Error('response lost');return {data:id,error:null};},
+    rpc:async(name,args)=>{writes.push(name);version++;if(rpcLost)throw Error('response lost');return {data:name === "deactivate_contacts_unlink_v1" ? {contactIds:args.p_contact_ids,count:args.p_contact_ids.length,closedTodoCount:0} : id,error:null};},
     from(table){let operation='select',single=false,payload;
       const query={select(){return query;},eq(){return query;},in(){return query;},is(){return query;},order(){return query;},
         insert(value){operation='insert';payload=value;return query;},update(value){operation='update';payload=value;return query;},
@@ -52,7 +52,7 @@ const referral={referredByContactId:id,referredName:'Synthetic',referredCompany:
 for(const [name,write] of [
   ['create without priorities (vCard)',f=>f.load('lib/contactActions.ts').saveContactFromEditor(contact)],
   ['edit without priorities',f=>f.load('lib/contactActions.ts').saveContactFromEditor({...contact,contactId:id})],
-  ['deactivate',f=>f.load('lib/contactActions.ts').deactivateContacts([id])],
+  ['deactivate',f=>f.load('lib/contactActions.ts').deactivateContacts([id],"contacts_bulk")],
   ['status',f=>f.load('lib/contactActions.ts').updateContactNetworkingStatus(id,'Contactado')],
   ['Foco',f=>f.load('lib/contactActions.ts').updateContactFlags(id,{networkingFocus:true})],
   ['create referral',f=>f.load('lib/referralActions.ts').saveReferralFromEditor(referral)],
@@ -131,4 +131,11 @@ test('queued writers refuse changed owner or networking context before any mutat
     await assert.rejects(f.load('lib/opportunityActions.ts').saveOpportunity({...opportunity,id},expected));
   }
   assert.equal(f.writes.length,0);
+});
+
+test('uncertain deactivation invalidates reads without a legacy fallback or another write',async()=>{
+  const f=fixture();await f.read();f.loseRpc();
+  await assert.rejects(f.load('lib/contactActions.ts').deactivateContacts([id,id],'contact_profile'),/response lost/);
+  assert.deepEqual(f.writes,['deactivate_contacts_unlink_v1']);
+  assert.equal(await f.read(),1);
 });

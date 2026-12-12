@@ -150,13 +150,13 @@ export function weeklyGoals(realized: Metric, projected: Metric, numerator: numb
 export type Milestone = { id: string; title: string; done: boolean; href: string };
 const INITIAL_ROUTE_TARGETS = { contacts: 5, interactions: 5 } as const;
 
-export function initialRoute(input: { objective: boolean; moved: boolean; contacts: number; interactions: number; processes: number }): Milestone[] {
+export function initialRoute(input: { objective: boolean; moved: boolean; contacts: number; interactions: number; opportunities: number }): Milestone[] {
   return [
     { id: "objective", title: "Crea tu objetivo", done: input.objective, href: "/objetivos" },
     { id: "moved", title: "Mueve tu primer contacto", done: input.moved, href: "/registrar-avances" },
     { id: "contacts", title: `Llega a ${INITIAL_ROUTE_TARGETS.contacts} contactos`, done: input.contacts >= INITIAL_ROUTE_TARGETS.contacts, href: "/contactos" },
     { id: "interactions", title: `Registra ${INITIAL_ROUTE_TARGETS.interactions} interacciones`, done: input.interactions >= INITIAL_ROUTE_TARGETS.interactions, href: "/registrar-avances" },
-    { id: "process", title: "Crea tu primer proceso laboral", done: input.processes > 0, href: "/registrar-avances" }
+    { id: "process", title: "Crea tu primera oportunidad laboral", done: input.opportunities > 0, href: "/registrar-avances" }
   ];
 }
 export function projectedCoffees(input: {contacts: (NetworkingContact & {networking_status:string})[]; events: {id:string; occurred_at:string|null; contactIds:string[]; valid:boolean}[]}, now:number, zone:string):Metric {
@@ -180,7 +180,6 @@ export type GamificationExtra = {
   calendarSources?: TrackingSnapshot["sources"] | null;
   cycles: {id:string;objective_type:string;status:string;timezone_name:string|null}[] | null;
   opportunities: {id:string;stage:string;situation:string}[] | null;
-  opportunityContacts: {opportunity_id:string;contact_id:string}[] | null;
   priorities: {id:string}[] | null;
   assignments: {id:string;contact_id:string;objective_id:string}[] | null;
   transitions: {id:string;contact_id:string|null;next_status:string|null}[] | null;
@@ -204,8 +203,8 @@ export function buildGamification(input:GamificationInput,now:number,zone:string
   const contacted=eligibility?[...eligibility.contacted]:null;
   const priorityIds=extra.priorities?new Set(extra.priorities.map(p=>p.id)):null;
   const prioritized=priorityIds&&extra.assignments?new Set(extra.assignments.filter(a=>ids.has(a.contact_id)&&priorityIds.has(a.objective_id)).map(a=>a.contact_id)):null;
-  const processIds=extra.opportunityContacts?new Set(extra.opportunityContacts.filter(link=>ids.has(link.contact_id)).map(link=>link.opportunity_id)):null;
-  const processRows=contacts&&processIds&&extra.opportunities?[...new Map(extra.opportunities.filter(o=>processIds.has(o.id)&&["active","finalized"].includes(o.situation)&&["in_process","offer_received"].includes(o.stage)).map(o=>[o.id,o])).values()]:null;
+  const opportunities=extra.opportunities?new Map(extra.opportunities.filter(o=>o.situation==="active"||o.situation==="finalized").map(o=>[o.id,o])):null;
+  const processCount=opportunities?[...opportunities.values()].filter(o=>o.stage==="in_process"||o.stage==="offer_received").length:null;
   const pristine=contacts?.length===0&&interactions?.length===0&&extra.cycles?.length===0&&extra.transitions?.length===0&&extra.opportunities?.length===0;
   const history=input.history?{...input.history,events:input.history.events.filter(e=>ids.has(e.contactId))}:null;
   const temporal={...coffeeWeeks(input.historyReadFailed?null:history,now,zone,pristine&&!input.historyReadFailed),readFailed:Boolean(input.historyReadFailed)};
@@ -217,12 +216,12 @@ export function buildGamification(input:GamificationInput,now:number,zone:string
   const linked=linkedNetworkingIds(input.participants,ids);
   const countInteractions=contacts&&interactions&&extra.calendarSources!==null?new Set(interactions.filter(i=>linked.has(i.id)&&!i.is_deleted&&!i.metadata.deleted&&!i.metadata.dismissed&&(i.interaction_type!=="calendar"||coffeeEligibility(i,calendarSourceMap.get(i.id)??[])==="valid")).map(i=>i.id)).size:null;
   const moved=extra.transitions?.some(t=>Boolean(t.contact_id&&ids.has(t.contact_id)&&CONTACTED_STATES.has(t.next_status??"")))||Boolean(contacted?.length);
-  const route=contacts&&countInteractions!==null&&extra.cycles&&processRows&&extra.transitions?initialRoute({objective:extra.cycles.some(c=>c.objective_type==="JOB_SEARCH"),moved,contacts:new Set(contacts.map(c=>c.id)).size,interactions:countInteractions,processes:processRows.length}):null;
+  const route=contacts&&countInteractions!==null&&extra.cycles&&opportunities&&extra.transitions?initialRoute({objective:extra.cycles.some(c=>c.objective_type==="JOB_SEARCH"),moved,contacts:new Set(contacts.map(c=>c.id)).size,interactions:countInteractions,opportunities:opportunities.size}):null;
   const metrics=[
     {id:"priorities",title:"Contactos priorizados",metric:contacts&&prioritized?known(prioritized.size):unavailable("Prioridades no disponibles")},
     {id:"contacted",title:"Ya contactados",metric:contacted?known(contacted.length):unavailable("Contactos no disponibles")},
-    {id:"coffees",title:"Contactos con café concretado",metric:eligibility?known(eligibility.coffees.size):unavailable("Contactos no disponibles")},
-    {id:"processes",title:"Procesos",metric:processRows?known(processRows.length):unavailable("Procesos no disponibles")},
+    {id:"coffees",title:"Cafés concretados",metric:eligibility?known(eligibility.coffees.size):unavailable("Contactos no disponibles")},
+    {id:"processes",title:"Procesos laborales",metric:processCount!==null?known(processCount):unavailable("Procesos no disponibles")},
     {id:"interviews",title:"Procesos en entrevista",metric:unavailable("El catálogo actual no identifica entrevistas")}
   ];
   return {temporal,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
