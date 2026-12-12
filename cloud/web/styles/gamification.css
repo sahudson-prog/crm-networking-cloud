@@ -67,14 +67,14 @@ a.gam-tile:hover { border-color: var(--brand-apricot); box-shadow: var(--crm-sha
 .gam-stat strong { font-size: 28px; line-height: 1.1; }
 .gam-stat span:not(.gam-stat-icon) { font-size: 13px; color: var(--crm-muted); }
 .gam-stat small { font-size: 12px; color: var(--crm-muted); }
-.gam-stat:first-child { display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:7px;align-content:start; }
+.gam-stat:first-child, .gam-stat-coffees { display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:7px;align-content:start; }
 .gam-priority-pill { grid-column:1/-1;display:inline-flex;align-items:center;gap:4px;justify-self:center;max-inline-size:100%;min-block-size:27px;margin:0;padding:3px 6px;border-radius:999px;border:1px solid var(--brand-apricot);color:var(--brand-coffee);background:var(--brand-cream);font-size:11px;line-height:1.2;font-weight:400;text-decoration:none; }
 .gam-stat .gam-priority-pill > span { font:inherit;color:inherit; }
 .gam-priority-label { min-width:0;overflow-wrap:anywhere; }
 .gam-priority-arrow { flex:none; }
 .gam-priority-pill > svg { flex:none;inline-size:1em;block-size:1em; }
 .gam-priority-pill > .industry-priority-icon { inline-size:2.5em; }
-a.gam-priority-pill:hover { border-color:var(--brand-coffee);color:var(--brand-espresso); }
+.gam-priority-pill:is(a,button):hover { border-color:var(--brand-coffee);color:var(--brand-espresso); }
 .gam-priority-pill.is-complete { border-color:var(--crm-positive);color:var(--crm-positive);background:var(--crm-status-agendado-soft); }
 .gam-error { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--crm-danger); }
 .gam-placeholder { background: var(--crm-surface-soft); border-radius: var(--crm-radius-sm); }
@@ -101,12 +101,15 @@ a.gam-priority-pill:hover { border-color:var(--brand-coffee);color:var(--brand-e
 .coffee-date-mark { margin-inline-start:6px; color:var(--crm-positive); }
 .coffee-question-icon { display:inline-flex; align-items:center; gap:1px; flex:none; }
 .coffee-question-icon > span { font-size:.78em; font-weight:700; line-height:1; }
-.coffee-estimated-mark, .coffee-date-trigger.is-estimated, .gam-estimated-pill { color:#a64b17; }
+.coffee-estimated-mark, .coffee-date-trigger.is-estimated { color:#a64b17; }
 .coffee-date-trigger.is-confirmed { color:var(--crm-positive); }
-.coffee-date-profile { white-space:nowrap; max-inline-size:100%; }
+.coffee-date-profile { display:inline-flex; align-items:center; gap:4px; flex:none; white-space:nowrap; border:0; background:transparent; border-radius:5px; padding:3px 4px; font:inherit; cursor:pointer; }
+.coffee-date-profile:hover, .coffee-date-profile[data-state="open"] { background:color-mix(in srgb,currentColor 9%,transparent); }
+.coffee-date-profile:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .coffee-date-profile time { font-size:.82rem; }
-.recent-contact-title { display:flex; align-items:start; gap:6px; inline-size:100%; min-inline-size:0; }
-.recent-contact-title > .coffee-estimated-mark { margin-inline-start:auto; flex:none; }
+.recent-contact-title { inline-size:100%; min-inline-size:0; }
+.recent-contact-state { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; max-inline-size:100%; }
+.recent-contact-state .coffee-estimated-mark { display:inline-flex; flex:none; }
 .gam-estimated-pill { cursor:pointer; }
 .gam-coffee-list { inline-size:min(400px,calc(100vw - 24px)); max-inline-size:none; }
 .gam-coffee-list > p { margin:4px 0 10px; color:var(--crm-muted); }

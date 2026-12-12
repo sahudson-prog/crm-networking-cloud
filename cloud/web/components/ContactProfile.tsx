@@ -196,7 +196,6 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
               <span className="sr-only">Estado networking</span>
               <select
                 aria-label="Estado networking"
-                style={{ width: `calc(${statusValue.length + 2}ch + 44px)` }}
                 className={`contact-status-select ${statusClass(statusValue)}`}
                 disabled={isSavingStatus}
                 onChange={(event) => saveNetworkingStatus(event.target.value)}
@@ -209,10 +208,9 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
                 ))}
               </select>
               <ContactCoffeeDate contact={contact} status={statusValue} history={coffeeHistory} onSaved={onReload}/>
-              {statusFeedback ? <span className="contact-status-feedback">{statusFeedback}</span> : null}
             </div>
-            {flagFeedback ? <span className="contact-status-feedback contact-flag-feedback">{flagFeedback}</span> : null}
           </div>
+          {statusFeedback || flagFeedback ? <span className="contact-status-feedback" role="status">{statusFeedback || flagFeedback}</span> : null}
           <div className="contact-objectives-block">
             <span className="contact-mini-label">Prioridades</span>
             <ContactPrioritiesEditor contactId={contact.id} objectives={objectives} onSaved={onReload} />

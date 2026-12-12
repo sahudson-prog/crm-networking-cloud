@@ -63,8 +63,8 @@ export function isEstimatedCoffee(history:FirstCoffeeHistory|null,id:string,stat
 export function CoffeeQuestionIcon({size=16}:{size?:number}) {
   return <span className="coffee-question-icon" aria-hidden="true"><Coffee size={size}/><span>?</span></span>;
 }
-export function EstimatedCoffeeMark() {
-  return <span className="coffee-estimated-mark" role="img" aria-label="Fecha del café estimada" title="Fecha del café estimada"><CoffeeQuestionIcon/></span>;
+export function EstimatedCoffeeMark({size=16}:{size?:number}) {
+  return <span className="coffee-estimated-mark" role="img" aria-label="Fecha del café estimada" title="Fecha del café estimada"><CoffeeQuestionIcon size={size}/></span>;
 }
 type CoffeeContact=Pick<ContactRow,"id"|"display_name">;
 export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,variant="profile",zone="America/Santiago"}:{
@@ -76,7 +76,7 @@ export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,varia
   const choices=contactCoffeeChoices(history,contact.id),chosen=choices[0];
   const chosenAt=chosen?Date.parse(chosen.date):estimatedDate(history,contact.id);
   if(variant!=="choose"&&(chosenAt===undefined || (variant==="board"&&chosen)))return null;
-  const dateFormat=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeZone:zone});
+  const dateFormat=new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"short",year:"numeric",timeZone:zone});
   const format=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeStyle:"short",timeZone:zone});
   const shownDate=chosenAt===undefined?"":dateFormat.format(chosenAt);
   const label=variant==="choose"?`Elegir cita para ${contact.display_name}`:
@@ -92,8 +92,8 @@ export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,varia
     finally{setSaving(false);}
   }
   return <><Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger asChild><button type="button" className={`button secondary coffee-date-trigger coffee-date-${variant} ${chosen?"is-confirmed":"is-estimated"}`} title={label} aria-label={label}
-      draggable={false} onClick={e=>e.stopPropagation()}>{variant==="board"?<CoffeeQuestionIcon/>:variant==="choose"?"Elegir cita":<><Coffee size={16} aria-hidden="true"/><time dateTime={chosenAt===undefined?undefined:new Date(chosenAt).toISOString()}>{shownDate}</time></>}</button></Popover.Trigger>
+    <Popover.Trigger asChild><button type="button" className={`${variant==="profile"?"":"button secondary "}coffee-date-trigger coffee-date-${variant} ${chosen?"is-confirmed":"is-estimated"}`} title={label} aria-label={label}
+      draggable={false} onClick={e=>e.stopPropagation()}>{variant==="board"?<CoffeeQuestionIcon/>:variant==="choose"?"Elegir cita":<><Coffee size={16} aria-hidden="true"/><time dateTime={chosenAt===undefined?undefined:new Date(chosenAt).toISOString()}>{shownDate}</time>{!chosen&&<span aria-hidden="true">?</span>}</>}</button></Popover.Trigger>
     <Popover.Portal><Popover.Content className="contact-medium-popover coffee-date-options" aria-label="Elegir fecha del café" sideOffset={6} collisionPadding={12}>
       <strong>Fecha del café</strong>
       {choices.length?<ul>{choices.map(choice=><li key={choice.id}>

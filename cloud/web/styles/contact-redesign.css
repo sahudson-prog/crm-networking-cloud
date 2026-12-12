@@ -14,8 +14,10 @@
 .contact-type-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border: 1px solid var(--crm-border-strong); border-radius: 50%; background: var(--crm-surface); }
 .contact-type-toggle.headhunter .contact-type-icon { border-color: #d99a4b; background: #fff8ea; }
 .contact-type-icon .icon { width: 15px; height: 15px; }
-.contact-profile-page .contact-state-strip { border: 0; padding: 0; align-items: center; gap: 8px; }
-.contact-profile-page .contact-status-control { order: -1; }
+.contact-profile-page .contact-state-strip { border: 0; padding: 0; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.contact-profile-page .contact-status-control { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; gap: 6px; }
+.contact-profile-page .contact-state-strip .flag-toggle-button { flex: none; white-space: nowrap; }
+.contact-profile-page .contact-status-control .contact-status-select { flex: 0 1 auto; text-overflow: ellipsis; }
 .contact-profile-page .contact-status-select { min-width: 0; width: auto; max-width: 100%; height: 28px; border-radius: 14px; font-size: 12px; padding-right: 22px; }
 .contact-profile-page .flag-toggle-button { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; border: 1px solid var(--crm-border); border-radius: 14px; padding: 5px 9px; }
 .contact-profile-page .flag-toggle-button .contact-mini-label { text-transform: none; font-weight: 400; font-size: 12px; }

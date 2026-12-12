@@ -103,9 +103,9 @@ export function RecentContactsCarousel({ boardContacts }: { boardContacts: Reado
         return <button type="button" key={card.id} className={`recent-contact-tile ${statusClass(status)}`}
           aria-pressed={selected === card.id} onClick={() => setSelected(previous => previous === card.id ? "" : card.id)}>
           <span className="recent-contact-avatar" aria-hidden="true">{contactInitials(card.display_name)}</span>
-          <span className="recent-contact-title"><strong>{name}</strong>{isEstimatedCoffee(coffeeHistory,card.id,status)?<EstimatedCoffeeMark/>:null}</span>
+          <span className="recent-contact-title"><strong>{name}</strong></span>
           <span className="meta">{recentDayKey(date) === today ? "Hoy" : dateLabel.format(date)} · {interactionLabel(card.kind, card.direction)}</span>
-          <span className={`status recent-contact-state ${statusClass(status)}`}>{status}</span>
+          <span className="recent-contact-state"><span className={`status ${statusClass(status)}`}>{status}</span>{isEstimatedCoffee(coffeeHistory,card.id,status)?<EstimatedCoffeeMark size={15}/>:null}</span>
         </button>;
       })}
       </div>
