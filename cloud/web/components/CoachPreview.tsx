@@ -539,9 +539,9 @@ function CoachGroupSection({
   const noun = count === 1 ? "contacto" : "contactos";
 
   return (
-    <div className="coach-group-section">
-      <div className={`coach-group-title-row ${expanded ? "expanded" : ""}`}>
-        <button className="coach-group-title" type="button" onClick={onGroupToggle}>
+    <div className="coach-message-row coach-group-section">
+      <CoachBubble as="article" className="coach-message coach-group-bubble">
+        <button className="coach-group-title" type="button" aria-expanded={expanded} onClick={onGroupToggle}>
           <span className="coach-message-text">
             {group.todoType==="CONTACT_COFFEE_DATE" ? <>Actualizar la fecha del café en <strong className="coach-contact-name">{count} {noun}</strong></> : group.currentStatus || group.suggestedStatus ? (
               <>
@@ -558,29 +558,30 @@ function CoachGroupSection({
               </>
             )}
           </span>
+          <span className="coach-group-marker" aria-hidden="true">{expanded ? "−" : "+"}</span>
         </button>
-        {!expanded ? (
-          <input
-            aria-label={`Seleccionar ${count} sugerencias agrupadas`}
-            checked={checked}
-            className="coach-message-check"
-            onChange={onToggle}
-            type="checkbox"
-          />
+        {expanded ? (
+          <div className="coach-group-messages">
+            {group.todos.map((todo) => (
+              <CoachMessage
+                checked={selectedIds.has(todo.id)}
+                key={todo.id}
+                onToggle={() => onTodoToggle(todo.id)}
+                todo={todo}
+                interactionsByEvidenceId={interactionsByEvidenceId}
+              />
+            ))}
+          </div>
         ) : null}
-      </div>
-      {expanded ? (
-        <div className="coach-group-messages">
-          {group.todos.map((todo) => (
-            <CoachMessage
-              checked={selectedIds.has(todo.id)}
-              key={todo.id}
-              onToggle={() => onTodoToggle(todo.id)}
-              todo={todo}
-              interactionsByEvidenceId={interactionsByEvidenceId}
-            />
-          ))}
-        </div>
+      </CoachBubble>
+      {!expanded ? (
+        <input
+          aria-label={`Seleccionar ${count} sugerencias agrupadas`}
+          checked={checked}
+          className="coach-message-check"
+          onChange={onToggle}
+          type="checkbox"
+        />
       ) : null}
     </div>
   );

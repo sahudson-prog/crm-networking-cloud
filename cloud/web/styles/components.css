@@ -7903,48 +7903,50 @@ textarea::placeholder {
   gap: 8px;
 }
 
-.coach-group-section {
-  display: grid;
-  gap: 6px;
-}
-
-.coach-group-title-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18px;
-  gap: 9px;
-  align-items: center;
-  padding: 2px 0 2px 0;
-}
-
-.coach-group-title-row.expanded {
-  grid-template-columns: minmax(0, 1fr);
+.coach-group-bubble {
+  min-width: 0;
 }
 
 .coach-group-title {
-  display: inline-flex;
-  width: fit-content;
-  max-width: 100%;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
   border: 0;
+  border-radius: inherit;
   background: transparent;
   color: var(--crm-text);
   cursor: pointer;
   font: inherit;
-  padding: 0;
   text-align: left;
 }
 
-.coach-group-title:hover {
-  text-decoration: underline;
-}
-
-.coach-group-title-row .coach-message-check {
-  margin-top: 0;
+.coach-group-marker {
+  color: var(--crm-muted);
+  font-weight: 700;
 }
 
 .coach-group-messages {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 6px;
+  padding: 0 10px 9px 17px;
 }
+
+@media (max-width: 780px) {
+  .coach-group-messages {
+    gap: 14px;
+    padding-block-start: 13px;
+    padding-inline-start: 10px;
+  }
+}
+
 
 .coach-message-actions {
   display: flex;
