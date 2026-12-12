@@ -80,14 +80,14 @@ function CoachSuggestionsContent({
   const [configOpen, setConfigOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [showIndividualSuggestions, setShowIndividualSuggestions] = useState(true);
+  const [showIndividualSuggestions, setShowIndividualSuggestions] = useState(false);
   const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(new Set());
   const selectedTodos = useMemo(
     () => visibleTodos.filter((todo) => selectedIds.has(todo.id)),
     [selectedIds, visibleTodos]
   );
   const groupedTodos = useMemo(() => groupCoachTodos(visibleTodos), [visibleTodos]);
-  const shouldGroupSuggestions = !contactId && !showIndividualSuggestions && groupedTodos.length > 0;
+  const shouldGroupSuggestions = !showIndividualSuggestions && groupedTodos.length > 0;
 
   useEffect(() => {
     setSelectedIds((previous) => {
@@ -393,7 +393,7 @@ type CoachTodoGroup = {
   suggestedCompany: string;
 };
 
-function groupCoachTodos(todos: TodoRow[]): CoachTodoGroup[] {
+export function groupCoachTodos(todos: TodoRow[]): CoachTodoGroup[] {
   const groups = new Map<string, CoachTodoGroup>();
   for (const todo of todos) {
     const current = parseCoachState(todo.current_state);
@@ -477,7 +477,7 @@ function CoachMessage({
       <CoachBubble as="details" className="coach-message">
         <summary>
           <span className="coach-message-text">
-            {hasStatusChange ? (
+            {todo.todo_type==="CONTACT_COFFEE_DATE" ? <>Usar una cita existente para la fecha del café de <strong className="coach-contact-name">{summaryName}</strong>.</> : hasStatusChange ? (
               <>
                 {summary.prefix} <strong className="coach-contact-name">{summaryName}</strong> de{" "}
                 <CoachState value={currentStatus || "sin estado"} /> a{" "}
@@ -535,7 +535,7 @@ function CoachGroupSection({
   selectedIds: Set<string>;
   onToggle: () => void;
 }) {
-  const count = group.todos.length;
+  const count = group.todoType==="CONTACT_COFFEE_DATE"?new Set(group.todos.map(t=>t.object_id)).size:group.todos.length;
   const noun = count === 1 ? "contacto" : "contactos";
 
   return (
@@ -543,7 +543,7 @@ function CoachGroupSection({
       <div className={`coach-group-title-row ${expanded ? "expanded" : ""}`}>
         <button className="coach-group-title" type="button" onClick={onGroupToggle}>
           <span className="coach-message-text">
-            {group.currentStatus || group.suggestedStatus ? (
+            {group.todoType==="CONTACT_COFFEE_DATE" ? <>Actualizar la fecha del café en <strong className="coach-contact-name">{count} {noun}</strong></> : group.currentStatus || group.suggestedStatus ? (
               <>
                 Cambia el estado de <strong className="coach-contact-name">{count} {noun}</strong> a{" "}
                 <CoachState value={group.suggestedStatus || "sin estado"} />.

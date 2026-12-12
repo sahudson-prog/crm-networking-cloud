@@ -11,7 +11,7 @@ import { Button } from "./ui/Button";
 
 type InteractionEditorDialogProps = {
   contact: ContactRow;
-  interaction?: InteractionRow | null;
+  interaction?: InteractionRow | null; coffeePreset?: boolean;
   open: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -32,7 +32,7 @@ const DIRECTIONS: Array<{ value: NonNullable<InteractionRow["direction"]>; label
   { value: "unknown", label: "Sin definir" }
 ];
 
-export function InteractionEditorDialog({ contact, interaction, open, onClose, onSaved }: InteractionEditorDialogProps) {
+export function InteractionEditorDialog({ contact, interaction, coffeePreset=false, open, onClose, onSaved }: InteractionEditorDialogProps) {
   const [interactionType, setInteractionType] = useState<InteractionRow["interaction_type"]>("message");
   const [direction, setDirection] = useState<NonNullable<InteractionRow["direction"]>>("unknown");
   const [occurredAt, setOccurredAt] = useState("");
@@ -67,19 +67,19 @@ export function InteractionEditorDialog({ contact, interaction, open, onClose, o
 
   useEffect(() => {
     if (!open) return;
-    setInteractionType(interaction?.interaction_type || "message");
+    setInteractionType(interaction?.interaction_type || (coffeePreset?"calendar":"message"));
     setDirection((interaction?.direction as NonNullable<InteractionRow["direction"]>) || "unknown");
     const localTimestamp = formatDateTimeLocal(interaction?.occurred_at) || formatDateTimeLocal(new Date().toISOString());
     setOccurredAt(localTimestamp);
     setDateText(displayCivilDate(localTimestamp.slice(0, 10)));
     setDateTouched(false);
-    setSubject(interaction?.subject || "");
+    setSubject(interaction?.subject || (coffeePreset?"Café con "+contact.display_name:""));
     setNotes(interaction?.user_notes_raw || "");
     setPreventReimport(Boolean(interaction?.metadata?.prevent_reimport));
     setConfirmingDelete(false);
     setDeleting(false);
     setMessage("");
-  }, [interaction, open]);
+  }, [interaction, open, coffeePreset, contact.display_name]);
 
   const title = interaction ? "Editar interacción" : "Registrar interacción";
   const validDate = parseCivilDate(dateText);

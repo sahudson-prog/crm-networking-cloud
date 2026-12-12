@@ -59,3 +59,9 @@ node tests/local/gamification-preview.cjs
 ```
 
 El preview informa una URL loopback con puerto libre. Usa componentes reales y fixtures sinteticos, sin archivos de entorno, sesiones ni Supabase; CSP bloquea conexiones. Ofrece contrato actual insuficiente, reglas semanales con evidencia sintetica, cifras, vacio, carga y error. El boton de correccion sintetica permite retirar/restituir la tercera meta. El build offline puede reutilizar la fuente local ya disponible sin modificar configuracion versionada. Revisar escritorio y 320/390 px, pausas, navegacion, progreso accesible y ausencia de overflow. No presentar el preview como smoke autenticado.
+
+### Selección explícita de la fecha de café
+
+Una cita pasada, vinculada y válida se usa por contacto: gana la elegida; si no hay elección válida se usa la primera válida. Sin cita se conserva estimada la primera transición real a Cita concretada, o se lee la creación del contacto. El acumulado cuenta por estado. Solo citas válidas entran a la racha, promedio de 28 días y meta de concretados. En el gráfico se mantienen celeste para estimadas y verde para futuras. Una lectura fallida no prueba que falte una cita.
+
+La elección se guarda en el participante, no en la cita compartida. No se rellenan datos históricos ni cambian estados. Coach propone solo citas existentes vinculadas después de la transición; la fecha en que ocurrió la cita no determina cuándo se vinculó.

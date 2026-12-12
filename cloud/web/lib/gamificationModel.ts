@@ -11,7 +11,7 @@ export type CoffeeEvidence = { id: string; contactId: string; occurredAt: string
 export type CoffeeHistory = {
   // This is an evidence boundary, not the first event date or a chart window.
   since: string; through: string; complete: boolean; events: CoffeeEvidence[];
-  unattributedCount?: number;
+  unattributedCount?: number; contactNames?: Record<string,string>;
 };
 
 /** Complete attribution of retained contacts, not a log of repeated meetings. */
@@ -20,9 +20,9 @@ export function attributedCoffeeHistory(contacts:ReadonlyArray<NetworkingContact
   const attribution=selectFirstCoffee(selectNetworkingContacts(contacts),source,now);
   // Account creation is the coverage anchor; imported older evidence extends it.
   let since=Date.parse(source.coverageSince!);
-  for(const at of attribution.dates.values())since=Math.min(since,at);
-  return {since:new Date(since).toISOString(),through:now,complete:attribution.missing.size===0,unattributedCount:attribution.missing.size,
-    events:[...attribution.dates].map(([contactId,at])=>({id:`first:${contactId}`,contactId,occurredAt:new Date(at).toISOString(),confirmed:true}))};
+  for(const at of attribution.byMeeting.values())since=Math.min(since,at);
+  return {since:new Date(since).toISOString(),through:now,complete:attribution.missing.size===0,unattributedCount:attribution.missing.size,contactNames:source.contactNames,
+    events:[...attribution.dates].map(([contactId,at])=>({id:`first:${contactId}`,contactId,occurredAt:new Date(at).toISOString(),confirmed:attribution.byMeeting.has(contactId)}))};
 }
 export function shiftWeek(key: string, weeks: number) {
   const day = new Date(`${key}T12:00:00Z`);
@@ -224,6 +224,6 @@ export function buildGamification(input:GamificationInput,now:number,zone:string
     {id:"processes",title:"Procesos laborales",metric:processCount!==null?known(processCount):unavailable("Procesos no disponibles")},
     {id:"interviews",title:"Procesos en entrevista",metric:unavailable("El catálogo actual no identifica entrevistas")}
   ];
-  return {temporal,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
+  return {temporal,estimatedCoffees:history && !input.historyReadFailed ? history.events.filter(e=>!e.confirmed).map(e=>({id:e.contactId,name:history.contactNames?.[e.contactId]??"Contacto",date:e.occurredAt})) : null,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
 }
 export type GamificationModel=ReturnType<typeof buildGamification>;

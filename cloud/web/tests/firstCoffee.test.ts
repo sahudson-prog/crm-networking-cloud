@@ -42,7 +42,7 @@ test("partial first-coffee attribution calculates from dated coffees and keeps t
 });
 test("later recorded appointment relocates first coffee, no additional weekly meeting",()=>{
   const {s}=fixture();s.transitions[0].changed_at="2026-11-17T12:00:00Z";
-  assert.equal(gam(s).temporal.current.value,1);
+  assert.equal(gam(s).temporal.current.value,0);
   coffee(s,"late-import","2026-11-10T12:00:00Z");coffee(s,"another","2026-11-17T12:00:00Z");
   assert.equal(gam(s).temporal.current.value,0);assert.equal(gam(s).temporal.streak.value,1);
   assert.equal(gam(s).temporal.average,.25);assert.equal(gam(s).metrics[2].metric.value,1);
@@ -101,7 +101,7 @@ test("attributed timestamps retain local Monday and DST boundaries",()=>{
 
 test("historical reader is complete, owner-scoped, no cycle restriction or content fields",async()=>{
   const calls:Array<{table:string;columns:string;filters:Array<[string,unknown]>}>=[];
-  const rows:Record<string,any[]>={interactions:Array.from({length:205},(_,i)=>({id:`i${i}`,interaction_type:"calendar",occurred_at:"2020-01-01T00:00:00Z",metadata:{}})),interaction_participants:[],external_interaction_sources:[],contact_networking_transitions:[]};
+  const rows:Record<string,any[]>={interactions:Array.from({length:205},(_,i)=>({id:`i${i}`,interaction_type:"calendar",occurred_at:"2020-01-01T00:00:00Z",metadata:{}})),interaction_participants:[],external_interaction_sources:[],contact_networking_transitions:[],contacts:[]};
   const client={auth:{getUser:async()=>({data:{user:{id:"owner"}},error:null})},from(table:string){
     const call={table,columns:"",filters:[] as Array<[string,unknown]>};calls.push(call);
     const q={select(columns:string){call.columns=columns;return q;},eq(key:string,value:unknown){call.filters.push([key,value]);return q;},order(){return q;},range(from:number,to:number){return {returns:()=>Promise.resolve({data:rows[table].slice(from,Math.min(to+1,from+100)),count:rows[table].length,error:null})};},single(){return Promise.resolve({data:{created_at:"2020-01-01T00:00:00Z"},error:null});}};return q;
@@ -118,4 +118,28 @@ test("local mutation invalidates subscribed readers, cleanup removes listeners",
   }
   const dashboard=readFileSync(new URL("../components/ReadOnlyDashboard.tsx",import.meta.url),"utf8");
   assert.match(dashboard,/useSyncExternalStore\(subscribeNetworkingDataRevision/);assert.match(dashboard,/\[revision, dataRevision, calendarSyncedAt/);
+});
+
+test("creation supplies estimated date but never the achieved weekly goal",()=>{
+  const {s,history}=fixture();
+  history.transitions=[];
+  history.contactCreation={a:"2026-11-17T09:00:00Z"};
+  const attribution=selectFirstCoffee(s.contacts,history,s.as_of);
+  assert.equal(attribution.byCreation.get("a"),Date.parse("2026-11-17T09:00:00Z"));
+  assert.equal(gam(s).temporal.current.value,0);
+  assert.equal(gam(s).metrics[2].metric.value,1);
+  assert.deepEqual(gam(s).estimatedCoffees?.map(row=>row.id),["a"]);
+});
+test("a shared appointment counts independently, and a deleted choice falls back",()=>{
+  const {s,history}=fixture();
+  s.contacts[1].networking_status="Cita concretada";
+  s.contacts[1].networking_focus=true;
+  coffee(s,"earlier","2026-11-10T12:00:00Z");
+  coffee(s,"chosen","2026-11-17T12:00:00Z");
+  history.participants[1].is_coffee_date=true;
+  history.participants.push({contact_id:"b",interaction_id:"chosen",is_coffee_date:true});
+  assert.equal(selectFirstCoffee(s.contacts,history,s.as_of).meetingIds.get("a"),"chosen");
+  assert.equal(gam(s).temporal.current.value,2);
+  s.sources[1].sync_status="deleted_at_source";
+  assert.equal(selectFirstCoffee(s.contacts,history,s.as_of).meetingIds.get("a"),"earlier");
 });

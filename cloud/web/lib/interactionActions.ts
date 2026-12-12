@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { reviewCoffeeDateAfterLink } from "./coffeeCoach.ts";
 import { notifyNetworkingDataChanged } from "./networkingDataRevision";
 import { withDismissedInteractionMetadata } from "./interactionState";
 import { triggerCoachRuleReviewForContacts } from "./coachRuleTriggers";
@@ -124,6 +125,7 @@ export async function saveInteractionFromEditor(input: InteractionEditorInput) {
       .eq("user_id", userId);
     if (invocationDoneError) throw invocationDoneError;
 
+    if(normalized.interactionType==="calendar"&&!normalized.interactionId)void reviewCoffeeDateAfterLink(normalized.contactId,interactionId);
     await triggerCoachRuleReviewForContacts([normalized.contactId], actionName);
     return { interactionId };
   } catch (error) {

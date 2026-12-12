@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewCoffeeDateAfterLink } from "../lib/coffeeCoach";
 import { sharedCalendarBuild } from "../lib/sharedCalendarEnvironment";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {CalendarSecondaryAction,CalendarSourcesEntry} from "./CalendarSources";
@@ -25,7 +26,7 @@ const states=["Pendientes","Vinculadas","Omitidas"] as const;
 const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const format=(d:Date,o:Intl.DateTimeFormatOptions)=>d.toLocaleString("es-CL",o);
 const enabled=process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED==="1" && sharedCalendarBuild();
-export function MeetingManagerEntry({onOpen,onConnect,resultAction=false}:{onOpen?:()=>void;onConnect?:()=>void;resultAction?:boolean}){
+export function MeetingManagerEntry({onOpen,onConnect,resultAction=false,actionLabel="Gestionar citas"}:{onOpen?:()=>void;onConnect?:()=>void;resultAction?:boolean;actionLabel?:string}){
  const [pending,setPending]=useState<number|null>(null);
  useEffect(()=>{if(!enabled)return;let generation=0;
    const refresh=()=>{const current=++generation;manualRequest({operation:"manager_status"}).then(r=>{
@@ -34,7 +35,7 @@ export function MeetingManagerEntry({onOpen,onConnect,resultAction=false}:{onOpe
    refresh();const unsubscribe=subscribeNetworkingDataRevision(refresh);
    return ()=>{generation++;unsubscribe();};},[]);
  if(pending===null)return null;
- if(resultAction)return <Button tone="primary" onClick={()=>{onOpen?.();window.dispatchEvent(new Event("open-meeting-manager"));}}>Gestionar citas</Button>;
+ if(resultAction)return <Button tone="primary" onClick={()=>{onOpen?.();window.dispatchEvent(new Event("open-meeting-manager"));}}>{actionLabel}</Button>;
  return <><CalendarSecondaryAction onClick={()=>{onOpen?.();window.dispatchEvent(new Event("open-meeting-manager"));}}>Gestionar citas{(lifecycleEnabled || (!onOpen && pending>0)) ? " ("+pending+")" : ""}</CalendarSecondaryAction>{lifecycleEnabled&&!onOpen && <CalendarSourcesEntry onConnect={onConnect}/>}</>;
 }
 export function MeetingManagerHost(){
@@ -86,7 +87,7 @@ function Manager({onClose}:{onClose:()=>void}){
      if(!alive.current)return;
      setEditing(0);
      if(result.revision!==l.revision+1){setError("La cita cambió. Revisa su estado antes de volver a guardar.");}
-     else {notifyNetworkingDataChanged();if(intent==="toggle")setUndo({old:l,revision:result.revision});}
+     else {notifyNetworkingDataChanged();if(intent==="link"&&c)void reviewCoffeeDateAfterLink(c);if(intent==="toggle")setUndo({old:l,revision:result.revision});}
      await load();
    }catch{if(alive.current){setPendingToggle(null);setError("No pudimos confirmar el cambio. Revisa el estado actualizado antes de reintentar.");await load();}}
    finally{saving.current=false;if(alive.current){setBusy(false);setPendingToggle(null);}}

@@ -20,6 +20,7 @@ export type TodoConfigRow = {
 type DefaultTodoConfig = Omit<TodoConfigRow, "id" | "user_mode" | "enabled">;
 
 const AUTO_APPLY_ALLOWED_TYPES = new Set([
+  "CONTACT_COFFEE_DATE",
   "RULE_STATUS_TO_CONTACTED",
   "RULE_STATUS_TO_SCHEDULED",
   "RULE_STATUS_TO_MEETING_DONE",
@@ -28,6 +29,7 @@ const AUTO_APPLY_ALLOWED_TYPES = new Set([
 ]);
 
 const TODO_LABELS: Record<string, string> = {
+  CONTACT_COFFEE_DATE: "Actualizar fecha del café",
   RULE_STATUS_TO_CONTACTED: 'Cambiar estado a "Contactado"',
   RULE_STATUS_TO_SCHEDULED: 'Cambiar estado a "Agendado"',
   RULE_STATUS_TO_MEETING_DONE: 'Cambiar estado a "Cita concretada"',
@@ -44,6 +46,7 @@ const TODO_EXAMPLES: Record<string, string> = {
 };
 
 const TODO_CONDITIONS: Record<string, string> = {
+  CONTACT_COFFEE_DATE: "Cuando se registra o vincula una cita válida después de concretar el café. Nunca crea una cita.",
   RULE_STATUS_TO_CONTACTED: "Cuando existe correo o mensaje saliente hacia un contacto pendiente.",
   RULE_STATUS_TO_SCHEDULED: "Cuando existe una cita futura con el contacto.",
   RULE_STATUS_TO_MEETING_DONE: "Cuando una cita ya paso o ya tiene minuta.",
@@ -53,6 +56,7 @@ const TODO_CONDITIONS: Record<string, string> = {
 };
 
 const TODO_ORDER = [
+  "CONTACT_COFFEE_DATE",
   "RULE_STATUS_TO_CONTACTED",
   "RULE_STATUS_TO_SCHEDULED",
   "RULE_STATUS_TO_MEETING_DONE",

@@ -144,6 +144,8 @@ export function nearestProjectedContacts(events:ReadonlyArray<{key:string;at:num
 export type FirstCoffeeHistory = Pick<TrackingSnapshot, "interactions" | "participants" | "sources"> & {
   transitions: Array<TrackingSnapshot["transitions"][number] & {event_kind?: string; changed_fields?: string[]}>;
   coverageSince?: string;
+  contactCreation?: Record<string, string>; contactNames?: Record<string,string>;
+  participants: Array<TrackingSnapshot["participants"][number] & {is_coffee_date?: boolean}>;
 };
 
 /** One attributed first coffee per currently eligible contact, before view filters. */
@@ -152,6 +154,26 @@ export function selectFirstCoffee(
 ) {
   const eligible = networkingContactIds(contacts).coffees;
   const {pastCalendar} = selectTrackingCalendar(history, new Set(contacts.map(c=>c.id)), eligible, nowValue);
+  const meetingIds = new Map<string,string>();
+  const nowMicros = instantMicros(nowValue);
+  const sources = new Map<string,TrackingSnapshot["sources"]>();
+  for (const s of history.sources) sources.set(s.interaction_id, [...(sources.get(s.interaction_id) ?? []),s]);
+  const valid = new Map(history.interactions.filter(i=>{
+    const at=instantMicros(i.occurred_at);
+    return at!==null && nowMicros!==null && at<nowMicros && coffeeEligibility(i,sources.get(i.id)??[])==="valid";
+  }).map(i=>[i.id,i.occurred_at!]));
+  const chosen=new Map<string,{id:string;date:string;explicit:boolean}>();
+  for(const p of history.participants) {
+    const date=valid.get(p.interaction_id);
+    if(!date || !eligible.has(p.contact_id))continue;
+    const previous=chosen.get(p.contact_id), explicit=Boolean(p.is_coffee_date);
+    if(!previous || (explicit&&!previous.explicit) || (explicit===previous.explicit &&
+      (instantMicros(date)!<instantMicros(previous.date)! ||
+       (instantMicros(date)===instantMicros(previous.date) && p.interaction_id<previous.id)))) {
+      chosen.set(p.contact_id,{id:p.interaction_id,date,explicit});
+    }
+  }
+  for(const [id,meeting] of chosen) {meetingIds.set(id,meeting.id);pastCalendar.set(id,instant(meeting.date));}
   const firstTransition = new Map<string,number>();
   const now = instantMicros(nowValue);
   for (const t of history.transitions) {
@@ -163,14 +185,17 @@ export function selectFirstCoffee(
     earliest(firstTransition,t.contact_id,instant(t.changed_at));
   }
   const dates = new Map<string,number>(), byMeeting = new Map<string,number>(), byTransition = new Map<string,number>();
-  const missing = new Set<string>();
+  const missing = new Set<string>(), byCreation = new Map<string,number>();
   for (const id of eligible) {
-    const meeting = pastCalendar.get(id), at = meeting ?? firstTransition.get(id);
+    const meeting = pastCalendar.get(id), transition = firstTransition.get(id);
+    const raw = history.contactCreation?.[id], creationAt = instantMicros(raw);
+    const creation = creationAt !== null && now !== null && creationAt <= now ? instant(raw) : undefined;
+    const at = meeting ?? transition ?? creation;
     if (at === undefined) { missing.add(id); continue; }
     dates.set(id,at);
-    (meeting === undefined ? byTransition : byMeeting).set(id,at);
+    (meeting !== undefined ? byMeeting : transition !== undefined ? byTransition : byCreation).set(id,at);
   }
-  return {eligible,dates,byMeeting,byTransition,missing};
+  return {eligible,dates,byMeeting,byTransition,byCreation,missing,meetingIds};
 }
 
 export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilters = defaultTrackingFilters) {

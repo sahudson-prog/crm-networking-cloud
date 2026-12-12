@@ -96,7 +96,7 @@ export function TrackingBars({ model, groupHeadhunters, onGroupChange, standalon
         detail: `${dateLabel(p.key)}${p.partial ? ", período inicial parcial" : ""}`, axisLabel: axisLabel(p.key), visible: true }
         : { realized: 0, estimated: 0, future: 0, detail: "", axisLabel: "", visible: false })} />
     <div className="chart-legend"><span><i className="legend-bar tracking-blue" />contactos con café realizado</span>
-      <span><i className="legend-bar tracking-blue-estimated" />contactos con café realizado (fecha estimada)</span>
+      <span><i className="legend-bar tracking-blue-estimated" /><HelpTooltip text="Sin una cita válida, usamos la fecha en que el contacto pasó a Cita concretada. Si no hay registro, usamos la fecha de creación del contacto.">contactos con café realizado (fecha estimada)</HelpTooltip></span>
       <span><i className="legend-bar tracking-green" />contactos con café proyectado</span></div>
   </section>;
 }

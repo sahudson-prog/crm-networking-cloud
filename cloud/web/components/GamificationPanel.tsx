@@ -30,7 +30,7 @@ function WeeklyGoals({goals,carousel,selected,setSelected}:{goals:Goal[];carouse
         onSliderFirstMove={carousel.manual} onTransitionEnd={carousel.sync}
         a11y={{enabled:true,wrapperLiveRegion:false,slideLabelMessage:"Meta {{index}} de {{slidesLength}}"}}>
         {goals.map(goal=><SwiperSlide key={goal.id}><div className="gam-goal" aria-hidden={goal.id!==active} inert={goal.id!==active}>
-          <div className="gam-goal-heading"><h3><Icon name={goal.id==="realized"?"coffee":goal.id==="projected"?"calendar":"tag"}/>{goal.title}</h3>
+          <div className="gam-goal-heading"><h3><Icon name={goal.id==="realized"?"coffee":goal.id==="projected"?"calendar":"tag"}/>{goal.id==="realized"?<HelpTooltip text="Solo cuentan cafés con una cita válida ya pasada.">{goal.title}</HelpTooltip>:goal.title}</h3>
             {goal.completed?<span className="gam-complete"><CircleCheck aria-hidden="true"/>¡Meta cumplida!</span>:null}
           </div>
           <p>{goal.id==="projected"?"Para la próxima semana":goal.id==="realized"?"Esta semana":"de tus contactos ya contactados"}</p>
@@ -68,13 +68,26 @@ function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
     <Popover.Portal><Popover.Content ref={content} className="gam-average-popover" side="top" align="center" sideOffset={8} collisionPadding={12} avoidCollisions
       aria-label="Promedio de cafés" onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}
       onPointerEnter={cancelClose} onPointerLeave={leave} onFocusCapture={cancelClose} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget)&&e.relatedTarget!==trigger.current)setOpen(false);}}>
-      {message}<Popover.Arrow className="gam-popover-arrow"/>
+      {message}<br/><small>La racha y el promedio cuentan solo cafés con una cita válida ya pasada.</small><Popover.Arrow className="gam-popover-arrow"/>
     </Popover.Content></Popover.Portal>
   </Popover.Root>;
 }
 const statHelp:Partial<Record<string,string>>={coffees:"Contactos con café concretado o agradecimiento enviado",processes:"Oportunidades en etapas en proceso u oferta recibida"};
 const routeIcons=[BriefcaseBusiness,UserCheck,Users,MessageCircle,BriefcaseBusiness];
 const statIcons=[null,Users,null,BriefcaseBusiness];
+function EstimatedCoffeePill({contacts,zone}:{contacts:GamificationModel["estimatedCoffees"];zone:string}) {
+  if (!contacts?.length) return null;
+  const date=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeZone:zone});
+  return <Popover.Root>
+    <Popover.Trigger asChild><button type="button" className="gam-priority-pill"><Icon name="coffee"/><span>{contacts.length} {contacts.length===1?"café sin cita":"cafés sin cita"}</span></button></Popover.Trigger>
+    <Popover.Portal><Popover.Content aria-label="Cafés sin cita" className="gam-average-popover gam-coffee-list" sideOffset={8}>
+      <strong>Cafés sin cita</strong>
+      <ul>{contacts.slice().sort((a,b)=>a.name.localeCompare(b.name,"es")).map(item=><li key={item.id}>
+        <Link href={`/contactos?contactId=${encodeURIComponent(item.id)}`}>{item.name}</Link><small>Fecha estimada: {date.format(new Date(item.date))}</small>
+      </li>)}</ul>
+    </Popover.Content></Popover.Portal>
+  </Popover.Root>;
+}
 function PrioritiesPill({count}:{count:number|null}) {
   if (count === null) return null;
   if (count === 0) return <p className="gam-priority-pill is-complete"><Icon name="assignIndustries"/><span className="gam-priority-label">Todo priorizado</span><Icon name="check"/></p>;
@@ -116,7 +129,7 @@ export function GamificationPanel({model,industryPendingCount=null,loading=false
   const doneCount=model.route?.filter(m=>m.done).length??0;
   return <>
     {routeLoading?<div className="gam-route-block" aria-busy="true"><section className="panel gam-route gam-loading-route" aria-label="Cargando avances"><div className="gam-loading-heading gam-placeholder" aria-hidden="true"/><div className="gam-loading-summary gam-placeholder" aria-hidden="true"/></section></div>:<div className="gam-route-block"><Panel title={!model.route?"Tu networking":complete?"Tu networking en cifras":"Ruta de inicio"} icon={complete?<ChartColumnIncreasing aria-hidden="true"/>:<Icon name="target"/>} className={`gam-route${model.route&&!complete?" has-route-count":""}`}>
-      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i],help=statHelp[stat.id];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong>{help?<HelpTooltip text={help} floating>{stat.title}</HelpTooltip>:<span>{stat.title}</span>}{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:null}</div>;})}</div>:<>
+      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i],help=statHelp[stat.id];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong>{help?<HelpTooltip text={help} floating>{stat.title}</HelpTooltip>:<span>{stat.title}</span>}{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:stat.id==="coffees"?<EstimatedCoffeePill contacts={model.estimatedCoffees} zone={model.zone}/>:null}</div>;})}</div>:<>
         <span className="gam-route-count">{doneCount} de 5 completados</span>
         <ol className="gam-tiles" aria-label="Ruta de inicio">{model.route.map((m,i)=>{const ItemIcon=routeIcons[i];const content=<>
           {m.done?<CircleCheck className="gam-tile-check" aria-hidden="true"/>:null}<ItemIcon className="gam-tile-icon" aria-hidden="true"/><strong>{m.title}</strong><span className="gam-tile-action">{m.done?<><Check aria-hidden="true"/>Listo</>:"Ir →"}</span>

@@ -21,6 +21,7 @@ import { ContactDeactivationConfirmDialog } from "./ContactDeactivationConfirmDi
 import { ContactImportButton } from "./ContactImportDialog";
 import { ContactEditorDialog } from "./ContactEditorDialog";
 import { useWorkspace } from "./WorkspaceState";
+import { ContactCoffeeDate, useCoffeeHistory } from "./ContactCoffeeDate";
 import { ContactFilterControls } from "./ContactFilterControls";
 import { CompaniesTable } from "./CompaniesTable";
 import { formatLastInteractionAge } from "./ContactInteractionAge";
@@ -686,6 +687,7 @@ function ContactStatusBoard({
   pendingContactIds: Set<string>;
   savingContactIds: Set<string>;
 }) {
+  const coffeeHistory=useCoffeeHistory(!tutorial && Boolean(cardsByStatus.get("Cita concretada")?.length || cardsByStatus.get("Agradecimiento enviado")?.length));
   return (
     <StatusBoard label="Tablero de estados networking" statuses={NETWORKING_STATUSES}
       cardsByStatus={cardsByStatus} draggingId={draggingContactId} dropTarget={dropTarget}
@@ -693,7 +695,7 @@ function ContactStatusBoard({
       onDropTargetChange={onDropTargetChange} columnClass={statusClass}
       renderHeader={(status, count) => <><StatusBadge status={status} /><strong>{count}</strong></>}
       renderCard={(card, events) => <ContactStatusCard card={card} dragging={draggingContactId === card.id}
-        disableNavigation={tutorial}
+        disableNavigation={tutorial} coffeeHistory={coffeeHistory}
         pending={card.contactIds.some((id) => pendingContactIds.has(id))}
         saving={card.contactIds.some((id) => savingContactIds.has(id))} {...events} />}
     />
@@ -702,6 +704,7 @@ function ContactStatusBoard({
 
 function ContactStatusCard({
   disableNavigation = false,
+  coffeeHistory,
   card,
   dragging,
   onDragEnd,
@@ -711,6 +714,7 @@ function ContactStatusCard({
   saving
 }: {
   disableNavigation?: boolean;
+  coffeeHistory: ReturnType<typeof useCoffeeHistory>;
   card: ContactBoardCard;
   dragging: boolean;
   onDragEnd: () => void;
@@ -733,6 +737,7 @@ function ContactStatusCard({
         </Link>}
         <span className={card.subtitle ? "" : "empty-value"}>{card.subtitle || "Sin empresa · Sin cargo"}</span>
       </div>
+      {!disableNavigation&&!card.isHeadhunterGroup?<ContactCoffeeDate contact={card.primaryContact} status={card.status} history={coffeeHistory}/>:null}
       {card.extraCount ? (
         <span
           className="contacts-status-card-tags"

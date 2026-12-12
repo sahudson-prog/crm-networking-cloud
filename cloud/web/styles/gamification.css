@@ -91,3 +91,11 @@ a.gam-priority-pill:hover { border-color:var(--brand-coffee);color:var(--brand-e
 @media (max-width: 1000px) { .gam-streak { gap: 12px; padding: 12px 22px 12px 16px; grid-template-columns: 64px minmax(0,1fr) minmax(56px,auto); } .gam-level-trigger { width: 64px; } .gam-streak-value { font-size: 52px; } }
 @media (max-width: 760px) { .editorial-home-grid > :is(.gam-route-block,.gamification,.editorial-block),.editorial-home-grid .home-pyramid-block,.editorial-home-grid .home-chart-block { grid-column: auto; grid-row: auto; } .gamification { grid-template-columns: 1fr; gap: 18px; } .gam-goals { padding: 12px 16px 4px; } }
 @media (max-width: 360px) { .gam-streak { grid-template-columns: 54px minmax(0,1fr) minmax(40px,auto); gap: 8px; padding: 14px 18px 14px 14px; } .gam-level-trigger { width: 54px; } .gam-level { width: 54px; height: 54px; } .gam-streak h2 { font-size: 18px; } .gam-streak-value { font-size: 44px; padding-inline: 2px; } }
+
+.gam-coffee-list ul, .coffee-date-options ul { padding:0; margin:4px 0; list-style:none; max-block-size:45vh; overflow:auto; }
+.gam-coffee-list li, .coffee-date-options li { display:flex; flex-direction:column; gap:2px; padding-block:4px; }
+.gam-coffee-list { max-inline-size:min(340px,calc(100vw - 24px)); }
+.coffee-date-options { display:grid; gap:6px; }
+.coffee-date-trigger, .coffee-date-mark { display:inline-flex; align-items:center; gap:3px; flex:none; }
+.coffee-date-trigger { min-inline-size:32px; padding-inline:4px; }
+.coffee-date-mark { margin-inline-start:6px; color:var(--crm-positive); }
