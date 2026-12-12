@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useId,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
+import {createPortal} from "react-dom";
 import * as Popover from "@radix-ui/react-popover";
 import {Swiper,SwiperSlide} from "swiper/react";
 import {A11y,Autoplay} from "swiper/modules";
@@ -131,8 +132,8 @@ function CoffeeWithoutAppointmentPill({contacts,zone,history,context="completed"
         </>:<p>Ya no quedan cafés sin cita.</p>}
       </>}
     </Popover.Content></Popover.Portal>
-  </Popover.Root>{creating&&selected?<InteractionEditorDialog contact={{id:selected.id,display_name:selected.name}} coffeePreset open
-    onClose={()=>{setCreating(false);back();}}/>:null}</>;
+  </Popover.Root>{creating&&selected?createPortal(<InteractionEditorDialog contact={{id:selected.id,display_name:selected.name}} coffeePreset open
+    onClose={()=>{setCreating(false);back();}}/>,document.body):null}</>;
 }
 
 
