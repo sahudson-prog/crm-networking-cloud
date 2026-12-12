@@ -32,13 +32,12 @@ export function CoffeeWithoutAppointmentMark({size=16}:{size?:number}) {
 type CoffeeContact=Pick<ContactRow,"id"|"display_name">;
 export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,variant="profile",zone="America/Santiago"}:{
   contact:CoffeeContact; status:string; history:FirstCoffeeHistory|null; onSaved?:()=>void; onCreate?:()=>void;
-  variant?:"profile"|"board"|"choose"; zone?:string;
+  variant?:"profile"|"choose"; zone?:string;
 }) {
   const [open,setOpen]=useState(false),[create,setCreate]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(false);
   if(!coffeeDateStates.has(status) || !history) return null;
   const choices=contactCoffeeChoices(history,contact.id,status),chosen=choices[0];
   const chosenAt=chosen?.at ?? null;
-  if(variant==="board" && chosen)return null;
   const dateFormat=new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"short",year:"numeric",timeZone:zone});
   const format=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeStyle:"short",timeZone:zone});
   const shownDate=chosenAt===null?"sin cita":dateFormat.format(chosenAt);
@@ -56,7 +55,7 @@ export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,varia
   }
   return <><Popover.Root open={open} onOpenChange={setOpen}>
     <Popover.Trigger asChild><button type="button" className={`${variant==="profile"?"":"button secondary "}coffee-date-trigger coffee-date-${variant} ${chosen?"is-confirmed":"is-without-appointment"}`} title={label} aria-label={label}
-      draggable={false} onClick={e=>e.stopPropagation()}>{variant==="board"?<CoffeeQuestionIcon/>:variant==="choose"?"Elegir cita":<><Coffee size={16} aria-hidden="true"/>{chosenAt===null?<span>{shownDate}</span>:<time dateTime={new Date(chosenAt).toISOString()}>{shownDate}</time>}</>}</button></Popover.Trigger>
+      draggable={false} onClick={e=>e.stopPropagation()}>{variant==="choose"?"Elegir cita":<><Coffee size={16} aria-hidden="true"/>{chosenAt===null?<span>{shownDate}</span>:<time dateTime={new Date(chosenAt).toISOString()}>{shownDate}</time>}</>}</button></Popover.Trigger>
     <Popover.Portal><Popover.Content className="contact-medium-popover coffee-date-options" aria-label="Elegir fecha del café" sideOffset={6} collisionPadding={12}>
       <strong>Elegir cita</strong>
       {choices.length?<ul>{choices.map(choice=><li key={choice.id}>
