@@ -119,7 +119,7 @@ function CoffeeWithoutAppointmentPill({contacts,zone,history,context="completed"
         <CoffeeAppointmentPicker key={selected.id} contact={{id:selected.id,display_name:selected.name}} status={selected.status} history={history}
           zone={zone} onSaved={back} onCreate={()=>setCreating(true)} onOpenManager={()=>close(false)}/>
       </>:<>
-        {sorted.length?<><p>{context==="projected"?"Contactos agendados que todavía no tienen una cita vinculada.":"Tienen el café hecho, pero aún no cuentan en la racha ni en el promedio."}</p>
+        {sorted.length?<><p>{context==="projected"?"Contactos agendados que todavía no tienen una cita vinculada.":"El café está registrado, pero no tiene una cita que lo respalde. Por eso no entra en la racha, el promedio ni el gráfico."}</p>
           <ul className="gam-coffee-contacts" ref={list} onScroll={e=>{scrollTop.current=e.currentTarget.scrollTop;}}>
             {(showAll?sorted:sorted.slice(0,3)).map(item=><li key={item.id}>
               <div className="gam-coffee-person"><span className="gam-coffee-avatar" aria-hidden="true">{coffeeListInitials(item.name)}</span>
