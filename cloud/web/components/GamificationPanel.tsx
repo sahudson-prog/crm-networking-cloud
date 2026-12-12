@@ -7,7 +7,7 @@ import {A11y,Autoplay} from "swiper/modules";
 import {CircleHelp,CircleCheck,Check,BriefcaseBusiness,UserCheck,Users,MessageCircle,ChartColumnIncreasing} from "lucide-react";
 import type {FirstCoffeeHistory} from "../lib/trackingModel";
 import {InteractionEditorDialog} from "./InteractionEditorDialog";
-import {CoffeeQuestionIcon, ContactCoffeeDate} from "./ContactCoffeeDate";
+import {CoffeeQuestionIcon, CoffeeAppointmentPicker} from "./ContactCoffeeDate";
 import {Icon} from "./ui/Icon";
 import {HelpTooltip} from "./ui/HelpTooltip";
 import {Panel} from "./ui/Panel";
@@ -78,26 +78,64 @@ function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
 const statHelp:Partial<Record<string,string>>={coffees:"Contactos con café concretado o agradecimiento enviado",processes:"Oportunidades en etapas en proceso u oferta recibida"};
 const routeIcons=[BriefcaseBusiness,UserCheck,Users,MessageCircle,BriefcaseBusiness];
 const statIcons=[null,Users,null,BriefcaseBusiness];
+type CoffeeListContact=NonNullable<GamificationModel["coffeesWithoutAppointment"]>[number];
+function coffeeListInitials(name:string) {
+  return name.trim().split(/\s+/u).slice(0,2).map(word=>Array.from(word)[0]??"").join("").toLocaleUpperCase("es")||"?";
+}
+
 function CoffeeWithoutAppointmentPill({contacts,zone,history}:{contacts:GamificationModel["coffeesWithoutAppointment"];zone:string;history:FirstCoffeeHistory|null}) {
   const [showAll,setShowAll]=useState(false),[open,setOpen]=useState(false);
-  const [creating,setCreating]=useState<{id:string;display_name:string}|null>(null);
-  if (!contacts?.length) return null;
-  const label=`${new Intl.NumberFormat("es-CL").format(contacts.length)} ${contacts.length===1?"café sin cita":"cafés sin cita"}`;
-  const sorted=contacts.slice().sort((a,b)=>a.name.localeCompare(b.name,"es"));
-  return <><Popover.Root open={open} onOpenChange={next=>{setOpen(next);if(!next)setShowAll(false);}}>
+  const [selected,setSelected]=useState<CoffeeListContact|null>(null);
+  const [creating,setCreating]=useState<boolean>(false);
+  const heading=useRef<HTMLElement>(null),list=useRef<HTMLUListElement>(null),scrollTop=useRef(0);
+  const sorted=(contacts??[]).slice().sort((a,b)=>a.name.localeCompare(b.name,"es"));
+  const label=`${new Intl.NumberFormat("es-CL").format(sorted.length)} ${sorted.length===1?"café sin cita":"cafés sin cita"}`;
+  const hasSelection=Boolean(selected);
+  useEffect(()=>{
+    if(!open||creating)return;
+    if(!hasSelection&&list.current)list.current.scrollTop=scrollTop.current;
+    heading.current?.focus({preventScroll:true});
+  },[open,hasSelection,creating]);
+  if(!sorted.length&&!open)return null;
+  function close(next:boolean){
+    setOpen(next);
+    if(!next){setShowAll(false);setSelected(null);scrollTop.current=0;}
+  }
+  function back(){setSelected(null);}
+  return <><Popover.Root open={open&&!creating} onOpenChange={close}>
     <Popover.Trigger asChild><button type="button" className="gam-priority-pill gam-no-appointment-pill"><CoffeeQuestionIcon size={14}/><span className="gam-priority-label">{label}</span><span className="gam-priority-arrow" aria-hidden="true">›</span></button></Popover.Trigger>
-    <Popover.Portal><Popover.Content aria-label={label} className="gam-average-popover gam-coffee-list" sideOffset={8} collisionPadding={12}>
-      <strong>{label}</strong>
-      <p>Contactos con el café hecho, pero sin una cita que lo respalde. No cuentan en la racha ni en el promedio.</p>
-      <ul>{(showAll?sorted:sorted.slice(0,3)).map(item=><li key={item.id}>
-        <div><Link prefetch={false} href={`/contactos?contactId=${encodeURIComponent(item.id)}`}>{item.name}</Link><small>{item.status} · sin cita</small></div>
-        <ContactCoffeeDate contact={{id:item.id,display_name:item.name}} status={item.status} history={history} variant="choose" zone={zone}
-          onCreate={()=>{setOpen(false);setShowAll(false);setCreating({id:item.id,display_name:item.name});}}/>
-      </li>)}</ul>
-      {!showAll&&sorted.length>3?<button className="gam-coffee-show-all" type="button" onClick={()=>setShowAll(true)}>Ver los {sorted.length}</button>:null}
+    <Popover.Portal><Popover.Content aria-label={selected?`Elegir cita para ${selected.name}`:label} className="coffee-date-options gam-coffee-list"
+      sideOffset={6} collisionPadding={12}
+      onOpenAutoFocus={e=>{e.preventDefault();heading.current?.focus({preventScroll:true});}}
+      onCloseAutoFocus={e=>{if(creating)e.preventDefault();}}
+      onEscapeKeyDown={e=>{if(selected){e.preventDefault();back();}}}>
+      <strong ref={heading} tabIndex={-1}>{selected?"Elegir cita":label}</strong>
+      {selected?<>
+        <div className="gam-coffee-picker-header">
+          <button type="button" className="gam-coffee-menu-action" onClick={back}>‹ Volver a contactos</button>
+          <div className="gam-coffee-person"><span className="gam-coffee-avatar" aria-hidden="true">{coffeeListInitials(selected.name)}</span><span>{selected.name}</span></div>
+        </div>
+        <CoffeeAppointmentPicker key={selected.id} contact={{id:selected.id,display_name:selected.name}} status={selected.status} history={history}
+          zone={zone} onSaved={back} onCreate={()=>setCreating(true)} onOpenManager={()=>close(false)}/>
+      </>:<>
+        {sorted.length?<><p>Tienen el café hecho, pero aún no cuentan en la racha ni en el promedio.</p>
+          <ul className="gam-coffee-contacts" ref={list} onScroll={e=>{scrollTop.current=e.currentTarget.scrollTop;}}>
+            {(showAll?sorted:sorted.slice(0,3)).map(item=><li key={item.id}>
+              <div className="gam-coffee-person"><span className="gam-coffee-avatar" aria-hidden="true">{coffeeListInitials(item.name)}</span>
+                <div className="gam-coffee-contact"><Link prefetch={false} href={`/contactos?contactId=${encodeURIComponent(item.id)}`}>{item.name}</Link><small>{item.status}</small></div>
+              </div>
+              <button type="button" className="gam-coffee-menu-action" aria-label={`Elegir cita para ${item.name}`} onClick={()=>setSelected(item)}>Elegir cita <span aria-hidden="true">›</span></button>
+            </li>)}
+          </ul>
+          {!showAll&&sorted.length>3?<button className="gam-coffee-menu-action gam-coffee-show-all" type="button" onClick={()=>setShowAll(true)}>Ver los {sorted.length}</button>:null}
+        </>:<p>Ya no quedan cafés sin cita.</p>}
+      </>}
     </Popover.Content></Popover.Portal>
-  </Popover.Root>{creating?<InteractionEditorDialog contact={creating} coffeePreset open onClose={()=>setCreating(null)}/>:null}</>;
+  </Popover.Root>{creating&&selected?<InteractionEditorDialog contact={{id:selected.id,display_name:selected.name}} coffeePreset open
+    onClose={()=>{setCreating(false);back();}}/>:null}</>;
 }
+
+
 function PrioritiesPill({count}:{count:number|null}) {
   if (count === null) return null;
   if (count === 0) return <p className="gam-priority-pill is-complete"><Icon name="assignIndustries"/><span className="gam-priority-label">Todo priorizado</span><Icon name="check"/></p>;

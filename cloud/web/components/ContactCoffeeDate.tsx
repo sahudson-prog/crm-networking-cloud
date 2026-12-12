@@ -71,18 +71,17 @@ function CoffeeAppointmentList({choices,currentId,saving,format,onChoose}:{
   })}</ul>;
 }
 type CoffeeContact=Pick<ContactRow,"id"|"display_name">;
-export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,variant="profile",zone="America/Santiago"}:{
-  contact:CoffeeContact; status:string; history:FirstCoffeeHistory|null; onSaved?:()=>void; onCreate?:()=>void;
-  variant?:"profile"|"choose"; zone?:string;
+type CoffeeDateProps={
+  contact:CoffeeContact; status:string; history:FirstCoffeeHistory|null; onSaved?:()=>void; zone?:string;
+};
+
+export function CoffeeAppointmentPicker({contact,status,history,onSaved,onCreate,onOpenManager,zone="America/Santiago"}:CoffeeDateProps&{
+  onCreate:()=>void; onOpenManager:()=>void;
 }) {
-  const [open,setOpen]=useState(false),[create,setCreate]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(false);
-  if(!coffeeDateStates.has(status) || !history) return null;
-  const choices=contactCoffeeChoices(history,contact.id,status),chosen=choices[0];
-  const chosenAt=chosen?.at ?? null;
+  const [saving,setSaving]=useState(false),[error,setError]=useState(false);
+  if(!history)return null;
+  const choices=contactCoffeeChoices(history,contact.id,status);
   const dateFormat=new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"short",year:"numeric",timeZone:zone});
-  const shownDate=chosenAt===null?"sin cita":dateFormat.format(chosenAt);
-  const label=variant==="choose"?`Elegir cita para ${contact.display_name}`:
-    chosen?`Fecha del café: ${shownDate}`:"Café sin cita. Elegir cita";
   async function choose(id:string) {
     if(!supabase||saving)return;
     setSaving(true);setError(false);
@@ -93,18 +92,31 @@ export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,varia
     }catch{setError(true);}
     finally{setSaving(false);}
   }
+  return <>
+    <CoffeeAppointmentList choices={choices} currentId={choices[0]?.id} saving={saving} format={dateFormat}
+      onChoose={id=>void choose(id)}/>
+    <div className="coffee-appointment-actions">
+      {choices.length>0?<MeetingManagerEntry resultAction onOpen={onOpenManager} actionLabel="Asignar una cita existente"/>:null}
+      <button className="button secondary" type="button" onClick={onCreate}>Crear cita</button>
+    </div>
+    {error?<p role="alert">No se pudo elegir esta cita. Revisa que siga vinculada y vuelve a intentar.</p>:null}
+  </>;
+}
+
+export function ContactCoffeeDate({contact,status,history,onSaved,zone="America/Santiago"}:CoffeeDateProps) {
+  const [open,setOpen]=useState(false),[create,setCreate]=useState(false);
+  if(!coffeeDateStates.has(status) || !history) return null;
+  const chosen=contactCoffeeChoices(history,contact.id,status)[0];
+  const dateFormat=new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"short",year:"numeric",timeZone:zone});
+  const shownDate=chosen?dateFormat.format(chosen.at):"sin cita";
+  const label=chosen?`Fecha del café: ${shownDate}`:"Café sin cita. Elegir cita";
   return <><Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger asChild><button type="button" className={`${variant==="profile"?"":"button secondary "}coffee-date-trigger coffee-date-${variant} ${chosen?"is-confirmed":"is-without-appointment"}`} title={label} aria-label={label}
-      draggable={false} onClick={e=>e.stopPropagation()}>{variant==="choose"?"Elegir cita":<><Coffee size={16} aria-hidden="true"/>{chosenAt===null?<span>{shownDate}</span>:<time dateTime={new Date(chosenAt).toISOString()}>{shownDate}</time>}</>}</button></Popover.Trigger>
+    <Popover.Trigger asChild><button type="button" className={`coffee-date-trigger coffee-date-profile ${chosen?"is-confirmed":"is-without-appointment"}`} title={label} aria-label={label}
+      draggable={false} onClick={e=>e.stopPropagation()}><Coffee size={16} aria-hidden="true"/>{chosen?<time dateTime={chosen.date}>{shownDate}</time>:<span>{shownDate}</span>}</button></Popover.Trigger>
     <Popover.Portal><Popover.Content className="coffee-date-options" aria-label="Elegir fecha del café" sideOffset={6} collisionPadding={12}>
       <strong>Elegir cita</strong>
-      <CoffeeAppointmentList choices={choices} currentId={chosen?.id} saving={saving} format={dateFormat}
-        onChoose={id=>void choose(id)}/>
-      <div className="coffee-appointment-actions">
-        {choices.length>0?<MeetingManagerEntry resultAction onOpen={()=>setOpen(false)} actionLabel="Asignar una cita existente"/>:null}
-        <button className="button secondary" type="button" onClick={()=>{setOpen(false);if(onCreate)onCreate();else setCreate(true);}}>Crear cita</button>
-      </div>
-      {error?<p role="alert">No se pudo elegir esta cita. Revisa que siga vinculada y vuelve a intentar.</p>:null}
+      <CoffeeAppointmentPicker contact={contact} status={status} history={history} zone={zone} onSaved={onSaved}
+        onCreate={()=>{setOpen(false);setCreate(true);}} onOpenManager={()=>setOpen(false)}/>
     </Popover.Content></Popover.Portal>
   </Popover.Root>
   {create?<InteractionEditorDialog contact={contact} coffeePreset open onClose={()=>setCreate(false)} onSaved={onSaved}/>:null}</>;
