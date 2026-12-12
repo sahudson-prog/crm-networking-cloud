@@ -7,7 +7,7 @@ declare
   item record;
   body text;
   ddl text;
-  old_states constant text := 'c.networking_status in (''Cita concretada'', ''Agradecimiento enviado'')';
+  old_states text;
   old_time constant text := 'i.occurred_at < statement_timestamp()';
   next_time text;
   next_states text;
@@ -20,6 +20,10 @@ begin
        '0cce7706213144cfff3038eabe28bf18', false)
     ) as expected(fn, hash, chooser)
   loop
+    old_states := case when item.chooser
+      then 'c.networking_status in (''Cita concretada'', ''Agradecimiento enviado'')'
+      else 'c.networking_status in (''Cita concretada'',''Agradecimiento enviado'')'
+    end;
     select pg_catalog.replace(prosrc, pg_catalog.chr(13), '')
       into body from pg_catalog.pg_proc
       where oid=item.fn and prosecdef and pg_catalog.pg_get_userbyid(proowner)='postgres';
