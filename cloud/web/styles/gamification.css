@@ -92,10 +92,32 @@ a.gam-tile:hover { border-color: var(--brand-apricot); box-shadow: var(--crm-sha
 @media (max-width: 760px) { .editorial-home-grid > :is(.gam-route-block,.gamification,.editorial-block),.editorial-home-grid .home-pyramid-block,.editorial-home-grid .home-chart-block { grid-column: auto; grid-row: auto; } .gamification { grid-template-columns: 1fr; gap: 18px; } .gam-goals { padding: 12px 16px 4px; } }
 @media (max-width: 360px) { .gam-streak { grid-template-columns: 54px minmax(0,1fr) minmax(40px,auto); gap: 8px; padding: 14px 18px 14px 14px; } .gam-level-trigger { width: 54px; } .gam-level { width: 54px; height: 54px; } .gam-streak h2 { font-size: 18px; } .gam-streak-value { font-size: 44px; padding-inline: 2px; } }
 
-.gam-coffee-list ul, .coffee-date-options ul { padding:0; margin:4px 0; list-style:none; max-block-size:45vh; overflow:auto; }
-.gam-coffee-list li, .coffee-date-options li { display:flex; flex-direction:column; gap:2px; padding-block:4px; }
+.gam-coffee-list ul { padding:0; margin:4px 0; list-style:none; max-block-size:45vh; overflow:auto; }
+.gam-coffee-list li { display:flex; flex-direction:column; gap:2px; padding-block:4px; }
 .gam-coffee-list { max-inline-size:min(340px,calc(100vw - 24px)); }
-.coffee-date-options { display:grid; gap:6px; }
+/* Shared coffee picker, in the warm Coffeecito palette. */
+.coffee-date-options {
+  z-index:100; display:grid; gap:6px; padding:9px;
+  inline-size:min(300px,calc(100vw - 24px)); max-block-size:min(280px,var(--radix-popover-content-available-height,280px));
+  overflow:auto; background:var(--crm-surface); color:var(--brand-espresso); border:1px solid var(--brand-apricot);
+  border-radius:var(--crm-radius); box-shadow:var(--crm-shadow-panel); font-size:12px; line-height:1.35;
+}
+.coffee-date-options > strong { font-size:13px; padding-inline:5px; }
+.coffee-date-options > p { margin:2px 5px; }
+.coffee-appointment-list { margin:0; padding:0; min-inline-size:0; list-style:none; }
+.coffee-appointment-choice {
+  inline-size:100%; padding:5px; min-block-size:29px; background:none; border:0;
+  border-radius:var(--crm-radius-sm); color:inherit; font:inherit; text-align:start; cursor:pointer; overflow-wrap:anywhere;
+}
+.coffee-appointment-choice[aria-pressed="true"], .coffee-appointment-choice:hover:not(:disabled) { background:var(--brand-cream); }
+.coffee-appointment-choice:focus-visible, .coffee-appointment-actions .button:focus-visible { outline:2px solid var(--brand-coffee); outline-offset:-2px; }
+.coffee-appointment-choice:disabled { cursor:default; }
+.coffee-appointment-choice svg { inline-size:13px; vertical-align:middle; margin-inline-start:5px; color:var(--brand-coffee); }
+.coffee-appointment-date { white-space:nowrap; color:var(--brand-coffee); }
+.coffee-appointment-title-skeleton { display:inline-block; inline-size:70px; block-size:.85em; border-radius:4px; background:var(--brand-cream); }
+.coffee-appointment-actions { display:flex; flex-wrap:wrap; gap:2px 5px; border-block-start:1px solid var(--brand-apricot); padding-block-start:4px; }
+.coffee-appointment-actions .button { font:inherit; min-block-size:26px; padding:4px 5px; border:0; background:none; color:var(--brand-coffee); }
+.coffee-appointment-actions .button:hover { background:var(--brand-cream); color:var(--brand-espresso); }
 .coffee-date-trigger, .coffee-date-mark { display:inline-flex; align-items:center; gap:3px; flex:none; }
 .coffee-date-trigger { min-inline-size:32px; padding-inline:4px; }
 .coffee-date-mark { margin-inline-start:6px; color:var(--crm-positive); }
