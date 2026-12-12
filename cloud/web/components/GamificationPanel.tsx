@@ -5,6 +5,9 @@ import * as Popover from "@radix-ui/react-popover";
 import {Swiper,SwiperSlide} from "swiper/react";
 import {A11y,Autoplay} from "swiper/modules";
 import {CircleHelp,CircleCheck,Check,BriefcaseBusiness,UserCheck,Users,MessageCircle,ChartColumnIncreasing} from "lucide-react";
+import type {FirstCoffeeHistory} from "../lib/trackingModel";
+import {InteractionEditorDialog} from "./InteractionEditorDialog";
+import {CoffeeQuestionIcon, ContactCoffeeDate} from "./ContactCoffeeDate";
 import {Icon} from "./ui/Icon";
 import {HelpTooltip} from "./ui/HelpTooltip";
 import {Panel} from "./ui/Panel";
@@ -75,18 +78,25 @@ function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
 const statHelp:Partial<Record<string,string>>={coffees:"Contactos con café concretado o agradecimiento enviado",processes:"Oportunidades en etapas en proceso u oferta recibida"};
 const routeIcons=[BriefcaseBusiness,UserCheck,Users,MessageCircle,BriefcaseBusiness];
 const statIcons=[null,Users,null,BriefcaseBusiness];
-function EstimatedCoffeePill({contacts,zone}:{contacts:GamificationModel["estimatedCoffees"];zone:string}) {
+function EstimatedCoffeePill({contacts,zone,history}:{contacts:GamificationModel["estimatedCoffees"];zone:string;history:FirstCoffeeHistory|null}) {
+  const [showAll,setShowAll]=useState(false),[open,setOpen]=useState(false);
+  const [creating,setCreating]=useState<{id:string;display_name:string}|null>(null);
   if (!contacts?.length) return null;
-  const date=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeZone:zone});
-  return <Popover.Root>
-    <Popover.Trigger asChild><button type="button" className="gam-priority-pill"><Icon name="coffee"/><span>{contacts.length} {contacts.length===1?"café sin cita":"cafés sin cita"}</span></button></Popover.Trigger>
-    <Popover.Portal><Popover.Content aria-label="Cafés sin cita" className="gam-average-popover gam-coffee-list" sideOffset={8}>
-      <strong>Cafés sin cita</strong>
-      <ul>{contacts.slice().sort((a,b)=>a.name.localeCompare(b.name,"es")).map(item=><li key={item.id}>
-        <Link href={`/contactos?contactId=${encodeURIComponent(item.id)}`}>{item.name}</Link><small>Fecha estimada: {date.format(new Date(item.date))}</small>
+  const label=`${new Intl.NumberFormat("es-CL").format(contacts.length)} ${contacts.length===1?"café sin cita":"cafés sin cita"}`;
+  const sorted=contacts.slice().sort((a,b)=>a.name.localeCompare(b.name,"es"));
+  return <><Popover.Root open={open} onOpenChange={next=>{setOpen(next);if(!next)setShowAll(false);}}>
+    <Popover.Trigger asChild><button type="button" className="gam-priority-pill gam-estimated-pill"><CoffeeQuestionIcon/><span>{label}</span><span aria-hidden="true">›</span></button></Popover.Trigger>
+    <Popover.Portal><Popover.Content aria-label={label} className="gam-average-popover gam-coffee-list" sideOffset={8} collisionPadding={12}>
+      <strong>{label}</strong>
+      <p>Contactos con el café hecho, pero sin una cita que lo respalde. No cuentan en la racha ni en el promedio.</p>
+      <ul>{(showAll?sorted:sorted.slice(0,3)).map(item=><li key={item.id}>
+        <div><Link prefetch={false} href={`/contactos?contactId=${encodeURIComponent(item.id)}`}>{item.name}</Link><small>{item.status} · sin cita</small></div>
+        <ContactCoffeeDate contact={{id:item.id,display_name:item.name}} status={item.status} history={history} variant="choose" zone={zone}
+          onCreate={()=>{setOpen(false);setShowAll(false);setCreating({id:item.id,display_name:item.name});}}/>
       </li>)}</ul>
+      {!showAll&&sorted.length>3?<button className="gam-coffee-show-all" type="button" onClick={()=>setShowAll(true)}>Ver los {sorted.length}</button>:null}
     </Popover.Content></Popover.Portal>
-  </Popover.Root>;
+  </Popover.Root>{creating?<InteractionEditorDialog contact={creating} coffeePreset open onClose={()=>setCreating(null)}/>:null}</>;
 }
 function PrioritiesPill({count}:{count:number|null}) {
   if (count === null) return null;
@@ -97,8 +107,8 @@ function PrioritiesPill({count}:{count:number|null}) {
     <Icon name="assignIndustries"/><span className="gam-priority-label">{formatted} por priorizar</span><span className="gam-priority-arrow" aria-hidden="true">›</span>
   </a>;
 }
-type Props={model:GamificationModel|null;industryPendingCount?:number|null;loading?:boolean;routeLoading?:boolean;goalsLoading?:boolean;error?:boolean;onRetry?:()=>void;children?:ReactNode};
-export function GamificationPanel({model,industryPendingCount=null,loading=false,routeLoading=false,goalsLoading=false,error=false,onRetry,children}:Props) {
+type Props={coffeeHistory?:FirstCoffeeHistory|null;model:GamificationModel|null;industryPendingCount?:number|null;loading?:boolean;routeLoading?:boolean;goalsLoading?:boolean;error?:boolean;onRetry?:()=>void;children?:ReactNode};
+export function GamificationPanel({coffeeHistory=null,model,industryPendingCount=null,loading=false,routeLoading=false,goalsLoading=false,error=false,onRetry,children}:Props) {
   const id=useId();
   const carousel=useHomeCarousel(Boolean(model)&&!loading);
   const [selected,setSelected]=useState<Goal["id"]>("realized");
@@ -129,7 +139,7 @@ export function GamificationPanel({model,industryPendingCount=null,loading=false
   const doneCount=model.route?.filter(m=>m.done).length??0;
   return <>
     {routeLoading?<div className="gam-route-block" aria-busy="true"><section className="panel gam-route gam-loading-route" aria-label="Cargando avances"><div className="gam-loading-heading gam-placeholder" aria-hidden="true"/><div className="gam-loading-summary gam-placeholder" aria-hidden="true"/></section></div>:<div className="gam-route-block"><Panel title={!model.route?"Tu networking":complete?"Tu networking en cifras":"Ruta de inicio"} icon={complete?<ChartColumnIncreasing aria-hidden="true"/>:<Icon name="target"/>} className={`gam-route${model.route&&!complete?" has-route-count":""}`}>
-      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i],help=statHelp[stat.id];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong>{help?<HelpTooltip text={help} floating>{stat.title}</HelpTooltip>:<span>{stat.title}</span>}{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:stat.id==="coffees"?<EstimatedCoffeePill contacts={model.estimatedCoffees} zone={model.zone}/>:null}</div>;})}</div>:<>
+      {!model.route?<p className="empty-value">No pudimos verificar todos los hitos. <Button onClick={onRetry}>Reintentar</Button></p>:complete?<div className="gam-statistics">{model.metrics.filter(stat=>stat.id!=="interviews").map((stat,i)=>{const StatIcon=statIcons[i],help=statHelp[stat.id];return <div className="gam-stat" key={stat.id}><span className="gam-stat-icon">{StatIcon?<StatIcon aria-hidden="true"/>:<Icon name={i===0?"tag":"coffee"}/>}</span><div><strong>{stat.metric.value??"—"}</strong>{help?<HelpTooltip text={help} floating>{stat.title}</HelpTooltip>:<span>{stat.title}</span>}{stat.metric.value===null?<small>No disponible</small>:null}</div>{stat.id==="priorities"?<PrioritiesPill count={industryPendingCount}/>:stat.id==="coffees"?<EstimatedCoffeePill contacts={model.estimatedCoffees} zone={model.zone} history={coffeeHistory}/>:null}</div>;})}</div>:<>
         <span className="gam-route-count">{doneCount} de 5 completados</span>
         <ol className="gam-tiles" aria-label="Ruta de inicio">{model.route.map((m,i)=>{const ItemIcon=routeIcons[i];const content=<>
           {m.done?<CircleCheck className="gam-tile-check" aria-hidden="true"/>:null}<ItemIcon className="gam-tile-icon" aria-hidden="true"/><strong>{m.title}</strong><span className="gam-tile-action">{m.done?<><Check aria-hidden="true"/>Listo</>:"Ir →"}</span>

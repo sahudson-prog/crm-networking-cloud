@@ -10,7 +10,7 @@ import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { Button } from "./ui/Button";
 
 type InteractionEditorDialogProps = {
-  contact: ContactRow;
+  contact: Pick<ContactRow, "id" | "display_name">;
   interaction?: InteractionRow | null; coffeePreset?: boolean;
   open: boolean;
   onClose: () => void;

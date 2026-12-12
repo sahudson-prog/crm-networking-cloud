@@ -737,7 +737,7 @@ function ContactStatusCard({
         </Link>}
         <span className={card.subtitle ? "" : "empty-value"}>{card.subtitle || "Sin empresa · Sin cargo"}</span>
       </div>
-      {!disableNavigation&&!card.isHeadhunterGroup?<ContactCoffeeDate contact={card.primaryContact} status={card.status} history={coffeeHistory}/>:null}
+      {!disableNavigation&&!card.isHeadhunterGroup?<ContactCoffeeDate contact={card.primaryContact} status={card.status} history={coffeeHistory} variant="board"/>:null}
       {card.extraCount ? (
         <span
           className="contacts-status-card-tags"

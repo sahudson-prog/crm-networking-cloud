@@ -224,6 +224,7 @@ export function buildGamification(input:GamificationInput,now:number,zone:string
     {id:"processes",title:"Procesos laborales",metric:processCount!==null?known(processCount):unavailable("Procesos no disponibles")},
     {id:"interviews",title:"Procesos en entrevista",metric:unavailable("El catálogo actual no identifica entrevistas")}
   ];
-  return {temporal,estimatedCoffees:history && !input.historyReadFailed ? history.events.filter(e=>!e.confirmed).map(e=>({id:e.contactId,name:history.contactNames?.[e.contactId]??"Contacto",date:e.occurredAt})) : null,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
+  const statusById=new Map(contacts?.map(contact=>[contact.id,contact.networking_status]));
+  return {temporal,estimatedCoffees:history && !input.historyReadFailed ? history.events.filter(e=>!e.confirmed).map(e=>({id:e.contactId,name:history.contactNames?.[e.contactId]??"Contacto",date:e.occurredAt,status:statusById.get(e.contactId)??""})) : null,goals:weeklyGoals(input.historyReadFailed?unavailable("read_failed"):temporal.current,projected,contacted&&prioritized?contacted.filter(id=>prioritized.has(id)).length:null,contacted?.length??null),route,metrics,zone};
 }
 export type GamificationModel=ReturnType<typeof buildGamification>;

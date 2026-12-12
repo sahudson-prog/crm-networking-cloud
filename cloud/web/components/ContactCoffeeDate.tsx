@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Check, Coffee } from "lucide-react";
+import { Coffee } from "lucide-react";
 import { readSharedCoffeeHistory, getSharedReadOwner, subscribeSharedReadOwner } from "../lib/indicatorReads";
 import { getNetworkingDataRevision, getServerNetworkingDataRevision, subscribeNetworkingDataRevision, notifyNetworkingDataChanged } from "../lib/networkingDataRevision";
-import { coffeeEligibility, networkingContactIds, type FirstCoffeeHistory } from "../lib/trackingModel";
+import { coffeeEligibility, networkingContactIds, selectFirstCoffee, type FirstCoffeeHistory } from "../lib/trackingModel";
 import { supabase } from "../lib/supabaseClient";
 import type { ContactRow } from "../lib/readModel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
@@ -43,12 +43,44 @@ export function contactCoffeeChoices(history:FirstCoffeeHistory,contactId:string
   });
   return choices.sort((a,b)=>Number(b.chosen)-Number(a.chosen)||Date.parse(a.date)-Date.parse(b.date)||a.id.localeCompare(b.id));
 }
-export function ContactCoffeeDate({contact,status,history,onSaved}:{contact:ContactRow;status:string;history:FirstCoffeeHistory|null;onSaved?:()=>void}) {
+const estimatedIndex=new WeakMap<FirstCoffeeHistory,Map<string,number>>();
+function estimatedDate(history:FirstCoffeeHistory,contactId:string) {
+  let dates=estimatedIndex.get(history);
+  if(!dates){
+    const ids=new Set(Object.keys(history.contactCreation??{}));
+    for(const row of history.transitions)if(row.contact_id)ids.add(row.contact_id);
+    dates=selectFirstCoffee([...ids].map(id=>({id,networking_status:"Cita concretada"})),{
+      ...history,interactions:[],participants:[],sources:[]
+    },new Date().toISOString()).dates;
+    estimatedIndex.set(history,dates);
+  }
+  return dates.get(contactId);
+}
+export function isEstimatedCoffee(history:FirstCoffeeHistory|null,id:string,status:string) {
+  return Boolean(history && networkingContactIds([{id,networking_status:status}]).coffees.size
+    && contactCoffeeChoices(history,id).length===0 && estimatedDate(history,id)!==undefined);
+}
+export function CoffeeQuestionIcon({size=16}:{size?:number}) {
+  return <span className="coffee-question-icon" aria-hidden="true"><Coffee size={size}/><span>?</span></span>;
+}
+export function EstimatedCoffeeMark() {
+  return <span className="coffee-estimated-mark" role="img" aria-label="Fecha del café estimada" title="Fecha del café estimada"><CoffeeQuestionIcon/></span>;
+}
+type CoffeeContact=Pick<ContactRow,"id"|"display_name">;
+export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,variant="profile",zone="America/Santiago"}:{
+  contact:CoffeeContact; status:string; history:FirstCoffeeHistory|null; onSaved?:()=>void; onCreate?:()=>void;
+  variant?:"profile"|"board"|"choose"; zone?:string;
+}) {
   const [open,setOpen]=useState(false),[create,setCreate]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(false);
   if(!networkingContactIds([{id:contact.id,networking_status:status}]).coffees.size || !history) return null;
-  const choices=contactCoffeeChoices(history,contact.id),chosen=choices[0]?.id;
-  const label=chosen?"Fecha del café: cita registrada":"Fecha del café: estimada";
-  const format=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeStyle:"short"});
+  const choices=contactCoffeeChoices(history,contact.id),chosen=choices[0];
+  const chosenAt=chosen?Date.parse(chosen.date):estimatedDate(history,contact.id);
+  if(variant!=="choose"&&(chosenAt===undefined || (variant==="board"&&chosen)))return null;
+  const dateFormat=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeZone:zone});
+  const format=new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeStyle:"short",timeZone:zone});
+  const shownDate=chosenAt===undefined?"":dateFormat.format(chosenAt);
+  const label=variant==="choose"?`Elegir cita para ${contact.display_name}`:
+    `Fecha del café ${chosen?"de cita":"estimada"}: ${shownDate}`;
   async function choose(id:string) {
     if(!supabase||saving)return;
     setSaving(true);setError(false);
@@ -60,15 +92,15 @@ export function ContactCoffeeDate({contact,status,history,onSaved}:{contact:Cont
     finally{setSaving(false);}
   }
   return <><Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger asChild><button type="button" className="button secondary coffee-date-trigger" title={label} aria-label={label}
-      draggable={false} onClick={e=>e.stopPropagation()}><Coffee size={16} aria-hidden="true"/>{chosen?<Check size={12} aria-hidden="true"/>:<span aria-hidden="true">?</span>}</button></Popover.Trigger>
+    <Popover.Trigger asChild><button type="button" className={`button secondary coffee-date-trigger coffee-date-${variant} ${chosen?"is-confirmed":"is-estimated"}`} title={label} aria-label={label}
+      draggable={false} onClick={e=>e.stopPropagation()}>{variant==="board"?<CoffeeQuestionIcon/>:variant==="choose"?"Elegir cita":<><Coffee size={16} aria-hidden="true"/><time dateTime={chosenAt===undefined?undefined:new Date(chosenAt).toISOString()}>{shownDate}</time></>}</button></Popover.Trigger>
     <Popover.Portal><Popover.Content className="contact-medium-popover coffee-date-options" aria-label="Elegir fecha del café" sideOffset={6} collisionPadding={12}>
       <strong>Fecha del café</strong>
       {choices.length?<ul>{choices.map(choice=><li key={choice.id}>
-        <button className="button secondary" type="button" disabled={saving||choice.chosen} onClick={()=>void choose(choice.id)}>{format.format(new Date(choice.date))}{choice.id===chosen?" · Es la fecha":""}</button>
+        <button className="button secondary" type="button" disabled={saving||choice.chosen} onClick={()=>void choose(choice.id)}>{format.format(new Date(choice.date))}{choice.id===chosen?.id?" · Es la fecha":""}</button>
       </li>)}</ul>:<p>Sin citas pasadas válidas.</p>}
       <MeetingManagerEntry resultAction onOpen={()=>setOpen(false)} actionLabel="Asignar una cita existente"/>
-      <button className="button secondary" type="button" onClick={()=>{setOpen(false);setCreate(true);}}>Crear cita</button>
+      <button className="button secondary" type="button" onClick={()=>{setOpen(false);if(onCreate)onCreate();else setCreate(true);}}>Crear cita</button>
       {error?<p role="alert">No se pudo elegir esta cita. Revisa que siga vinculada y vuelve a intentar.</p>:null}
     </Popover.Content></Popover.Portal>
   </Popover.Root>

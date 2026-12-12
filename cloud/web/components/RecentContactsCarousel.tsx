@@ -7,6 +7,7 @@ import { interactionLabel, statusClass } from "../lib/format";
 import { recentDayKey, RECENT_TIME_ZONE, recentCardsOnBoard, type RecentCard } from "../lib/recentContacts";
 import { readRecentContactCards, readRecentContactHistory } from "../lib/recentContactRead";
 import type { InteractionRow } from "../lib/readModel";
+import { EstimatedCoffeeMark, isEstimatedCoffee, useCoffeeHistory } from "./ContactCoffeeDate";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { Button } from "./ui/Button";
@@ -24,6 +25,7 @@ export function RecentContactsCarousel({ boardContacts }: { boardContacts: Reado
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<RecentCard[] | null>(null);
   const cards = useMemo(() => recent ? recentCardsOnBoard(recent, boardContacts) : null, [recent, boardContacts]);
+  const coffeeHistory=useCoffeeHistory(Boolean(cards?.some(card=>card.networking_status==="Cita concretada"||card.networking_status==="Agradecimiento enviado")));
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState("");
   useEffect(() => {
@@ -101,7 +103,7 @@ export function RecentContactsCarousel({ boardContacts }: { boardContacts: Reado
         return <button type="button" key={card.id} className={`recent-contact-tile ${statusClass(status)}`}
           aria-pressed={selected === card.id} onClick={() => setSelected(previous => previous === card.id ? "" : card.id)}>
           <span className="recent-contact-avatar" aria-hidden="true">{contactInitials(card.display_name)}</span>
-          <strong>{name}</strong>
+          <span className="recent-contact-title"><strong>{name}</strong>{isEstimatedCoffee(coffeeHistory,card.id,status)?<EstimatedCoffeeMark/>:null}</span>
           <span className="meta">{recentDayKey(date) === today ? "Hoy" : dateLabel.format(date)} · {interactionLabel(card.kind, card.direction)}</span>
           <span className={`status recent-contact-state ${statusClass(status)}`}>{status}</span>
         </button>;

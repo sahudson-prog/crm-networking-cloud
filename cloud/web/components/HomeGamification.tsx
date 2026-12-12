@@ -62,7 +62,7 @@ export function HomeGamification({snapshot,snapshotKey,readKey,loading,error,onR
     const timer=setTimeout(onRetry,Math.min(2147483647,Math.max(100,next-Date.now()+20)));
     return()=>clearTimeout(timer);
   },[displayed,onRetry,loading,reading]);
-  return <GamificationPanel model={displayed} industryPendingCount={industryPendingCount} loading={!displayed&&(loading||reading)} routeLoading={reading&&!displayed?.route}
+  return <GamificationPanel coffeeHistory={snapshot?.coffeeHistory??null} model={displayed} industryPendingCount={industryPendingCount} loading={!displayed&&(loading||reading)} routeLoading={reading&&!displayed?.route}
     goalsLoading={reading&&!extra&&displayed?.goals.some(goal=>goal.id==="prioritized"&&goal.metric.value===null)}
     error={error||Boolean(extra&&Object.values(extra).some(v=>v===null))} onRetry={onRetry}>{children}</GamificationPanel>;
 }
