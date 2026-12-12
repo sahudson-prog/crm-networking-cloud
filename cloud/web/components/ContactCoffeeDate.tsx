@@ -57,15 +57,15 @@ function CoffeeAppointmentList({choices,currentId,saving,format,onChoose}:{
     return ()=>{live=false;};
   },[idsKey,owner,requestKey]);
 
-  if(!choices.length)return <p>No hay citas válidas vinculadas.</p>;
+  if(!choices.length)return <p>Este contacto no tiene citas todavía</p>;
   const titles=loaded?.key===requestKey?loaded.titles:null;
   const waiting=Boolean(owner&&supabase&&!titles);
   return <ul className="coffee-appointment-list" aria-busy={waiting}>{choices.map(choice=>{
     const current=choice.id===currentId;
     return <li key={choice.id}><button type="button" className="coffee-appointment-choice"
       aria-pressed={current} disabled={saving||choice.chosen||waiting} onClick={()=>onChoose(choice.id)}>
+      <span className="coffee-appointment-date"><time dateTime={choice.date}>{format.format(choice.at)}</time> - </span>
       {waiting?<span className="coffee-appointment-title-skeleton" aria-hidden="true"/>:<span>{titles?.get(choice.id)??"Cita"}</span>}
-      <span className="coffee-appointment-date"> - <time dateTime={choice.date}>{format.format(choice.at)}</time></span>
       {current?<Check size={13} aria-hidden="true"/>:null}
     </button></li>;
   })}</ul>;
@@ -101,7 +101,7 @@ export function ContactCoffeeDate({contact,status,history,onSaved,onCreate,varia
       <CoffeeAppointmentList choices={choices} currentId={chosen?.id} saving={saving} format={dateFormat}
         onChoose={id=>void choose(id)}/>
       <div className="coffee-appointment-actions">
-        <MeetingManagerEntry resultAction onOpen={()=>setOpen(false)} actionLabel="Asignar una cita existente"/>
+        {choices.length>0?<MeetingManagerEntry resultAction onOpen={()=>setOpen(false)} actionLabel="Asignar una cita existente"/>:null}
         <button className="button secondary" type="button" onClick={()=>{setOpen(false);if(onCreate)onCreate();else setCreate(true);}}>Crear cita</button>
       </div>
       {error?<p role="alert">No se pudo elegir esta cita. Revisa que siga vinculada y vuelve a intentar.</p>:null}
