@@ -373,13 +373,15 @@ function CoachFrame({
 function CoachBubble({
   as,
   children,
-  className
+  className,
+  flat = false
 }: {
   as: "article" | "details";
   children: ReactNode;
   className: string;
+  flat?: boolean;
 }) {
-  const classes = `coach-bubble ${className}`;
+  const classes = flat ? className : `coach-bubble ${className}`;
   if (as === "details") return <details className={classes}>{children}</details>;
   return <article className={classes}>{children}</article>;
 }
@@ -540,7 +542,7 @@ function CoachGroupSection({
 
   return (
     <div className="coach-message-row coach-group-section">
-      <CoachBubble as="article" className="coach-message coach-group-bubble">
+      <CoachBubble as="article" flat={expanded} className={expanded ? "coach-group-bubble" : "coach-message coach-group-bubble"}>
         <button className="coach-group-title" type="button" aria-expanded={expanded} onClick={onGroupToggle}>
           <span className="coach-message-text">
             {group.todoType==="CONTACT_COFFEE_DATE" ? <>Actualizar la fecha del café en <strong className="coach-contact-name">{count} {noun}</strong></> : group.currentStatus || group.suggestedStatus ? (
