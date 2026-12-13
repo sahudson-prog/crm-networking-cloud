@@ -92,11 +92,10 @@ export function TrackingBars({ model, groupHeadhunters, onGroupChange, standalon
     </header>
     <KpiLineChart trend={{ title: "Total cafés", points: periods.map(p => ({ label: p ? dateLabel(p.key) : "", total: p ? p.blue + p.green : 0 })) }}
       stackedMode={mode}
-      stacked={periods.map(p => p ? { realized: p.blueActual, estimated: p.blueEstimated, future: p.green,
+      stacked={periods.map(p => p ? { realized: p.blue, future: p.green,
         detail: `${dateLabel(p.key)}${p.partial ? ", período inicial parcial" : ""}`, axisLabel: axisLabel(p.key), visible: true }
-        : { realized: 0, estimated: 0, future: 0, detail: "", axisLabel: "", visible: false })} />
+        : { realized: 0, future: 0, detail: "", axisLabel: "", visible: false })} />
     <div className="chart-legend"><span><i className="legend-bar tracking-blue" />contactos con café realizado</span>
-      <span><i className="legend-bar tracking-blue-estimated" />contactos con café realizado (fecha estimada)</span>
       <span><i className="legend-bar tracking-green" />contactos con café proyectado</span></div>
   </section>;
 }

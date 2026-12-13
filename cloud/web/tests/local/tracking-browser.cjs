@@ -150,23 +150,17 @@ async function main(){
   assert.equal(await page.locator('.kpi-total-line').count(),0);
   assert.equal(await page.locator('.kpi-total-dot').count(),0);
   assert.equal(await page.locator('.kpi-total-label').count(),12);
-  for(const label of ['contactos con café realizado','contactos con café realizado (fecha estimada)','contactos con café proyectado'])
+  for(const label of ['contactos con café realizado','contactos con café proyectado'])
     assert.equal(await page.getByText(label,{exact:true}).count(),1);
-  const totals=await page.locator('.kpi-time-slot').evaluateAll(groups=>groups.map(g=>{
-    const blue=g.querySelector('.kpi-realized-bar'),estimated=g.querySelector('.kpi-estimated-bar'),green=g.querySelector('.kpi-future-bar');
-    return {blue:blue?+blue.getAttribute('height'):0,estimated:estimated?+estimated.getAttribute('height'):0,green:green?+green.getAttribute('height'):0};
-  }));
-  assert.ok(totals.some(v=>v.blue>0&&v.estimated>0&&v.green>0));
+  assert.equal(await page.locator('.kpi-estimated-bar').count(),0);
   const stacks=await page.locator('.kpi-realized-bar').evaluateAll(rects=>rects.map(r=>{
-    const estimated=r.nextElementSibling,green=estimated.nextElementSibling;
+    const green=r.nextElementSibling;
     return {x:r.getAttribute('x'),y:+r.getAttribute('y'),h:+r.getAttribute('height'),
-      estimated:{x:estimated.getAttribute('x'),y:+estimated.getAttribute('y'),h:+estimated.getAttribute('height')},
       green:{x:green.getAttribute('x'),y:+green.getAttribute('y'),h:+green.getAttribute('height')}};
   }));
-  assert.ok(stacks.some(r=>r.h>0&&r.estimated.h>0&&r.green.h>0));
-  for(const r of stacks){assert.equal(r.x,r.estimated.x);assert.equal(r.x,r.green.x);
-    assert.ok(Math.abs(r.estimated.y+r.estimated.h-r.y)<0.001);
-    assert.ok(Math.abs(r.green.y+r.green.h-r.estimated.y)<0.001);}
+  assert.ok(stacks.some(r=>r.h>0&&r.green.h>0));
+  for(const r of stacks){assert.equal(r.x,r.green.x);
+    assert.ok(Math.abs(r.green.y+r.green.h-r.y)<0.001);}
   for(const viewportWidth of [1440,1200,1024,900,768,375,320]){
     await page.setViewportSize({width:viewportWidth,height:900});
     await page.waitForFunction(()=>{
@@ -224,7 +218,7 @@ async function main(){
   await page.waitForFunction(()=>Math.abs(document.querySelector('.tracking-chart svg').viewBox.baseVal.width-document.querySelector('.tracking-chart').getBoundingClientRect().width)<1);
   await page.waitForFunction(()=>document.querySelector('.kpi-axis-label')?.getAttribute('transform')?.startsWith('rotate(-45 '));
   await page.locator('.kpi-chart-hit').nth(9).hover();await page.getByRole('tooltip').waitFor();
-  assert.match(await page.getByRole('tooltip').innerText(),/1 con cita pasada, 1 con fecha estimada, 1 proyectados\. Total 3\./);
+  assert.match(await page.getByRole('tooltip').innerText(),/1 con cita pasada, 1 proyectados\. Total 3\./);
   await page.mouse.move(0,0);
   const definitions=[
     'Contactos en estado Contactado o superior.',

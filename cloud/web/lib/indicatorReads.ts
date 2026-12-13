@@ -51,6 +51,11 @@ export async function readSharedView<T>(key:string,load:()=>Promise<T>):Promise<
   return cache.read(`view:${key}`,load);
 }
 export function peekSharedView<T>(key:string){return cache.peek<T>(`view:${key}`);}
+export async function readSharedCoffeeHistory(){
+  const user=await owner();
+  if(user!==currentOwner)throw Error("read_superseded");
+  return history(user);
+}
 export async function readSharedTrackingSnapshot(){
   const user=await owner();
   if(user!==currentOwner)throw Error("read_superseded");

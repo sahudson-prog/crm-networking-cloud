@@ -80,14 +80,14 @@ test("missing dates/source coverage do not manufacture projection, and do not er
   assert.equal(buildGamification(input,Date.parse(s.as_of),"America/Santiago").goals[1].metric.value,null);
 });
 
-test("oldest past meeting / estimated transition are attribution, not exhaustive attendance history",()=>{
+test("oldest past meeting is attribution, not exhaustive attendance history",()=>{
   const s=trackingFixture();coffee(s,"old","2026-09-01T12:00:00Z");coffee(s,"new","2026-10-29T12:00:00Z");
   const {gam,track}=models(s);if(track.state!=="ready")throw Error();
-  assert.equal(track.blueActual.get("person:a"),Date.parse("2026-09-01T12:00:00Z"));
+  assert.equal(track.blue.get("person:a"),Date.parse("2026-09-01T12:00:00Z"));
   assert.equal(track.counts[1],1);assert.equal(gam.temporal.current.value,null);assert.equal(gam.temporal.average,null);
   s.interactions=[];s.participants=[];s.sources=[];
   const fallback=models(s);if(fallback.track.state!=="ready")throw Error();
-  assert.equal(fallback.track.blueEstimated.size,1);assert.equal(fallback.gam.temporal.streak.value,null);
+  assert.equal(fallback.track.blue.size,0);assert.equal(fallback.gam.temporal.streak.value,null);
 });
 
 test("shared projection retains local Monday/DST and exclusive endpoint",()=>{

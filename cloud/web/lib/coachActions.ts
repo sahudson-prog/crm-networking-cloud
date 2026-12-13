@@ -1,3 +1,4 @@
+import { COFFEE_TODO_TYPE, executeCoffeeDateTodo } from "./coffeeCoach.ts";
 import { supabase } from "./supabaseClient.ts";
 import { notifyNetworkingDataChanged } from "./networkingDataRevision.ts";
 import { networkingWriteContext } from "./networkingCycles.ts";
@@ -75,6 +76,7 @@ export async function executeCoachTodo({
   actorType: "user" | "rule" | "ai" | "system";
   requiresConfirmation: boolean;
 }): Promise<"executed" | "unsupported"> {
+  if (todo.todo_type === COFFEE_TODO_TYPE) return executeCoffeeDateTodo(todo,userId);
   if (todo.todo_type === "NETWORKING_STATUS_CHANGE") {
     return executeNetworkingStatusTodo({ todo, userId, actorType, requiresConfirmation });
   }

@@ -19,6 +19,8 @@ import { useWorkspace } from "./WorkspaceState";
 import { CoachModule } from "./CoachPreview";
 import { ContactDataSyncButton, type ContactDataSyncNotice } from "./ContactDataSyncButton";
 import { ContactEditorDialog } from "./ContactEditorDialog";
+import { ContactCoffeeDate, useCoffeeHistory } from "./ContactCoffeeDate";
+import { coffeeDateStates, contactCoffeeChoices } from "../lib/trackingModel";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ContactPrioritiesEditor } from "./ContactPrioritiesEditor";
@@ -55,6 +57,9 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
     .filter((objective): objective is NonNullable<typeof objective> => Boolean(objective));
   const [expandedInteractions, setExpandedInteractions] = useState<Set<string>>(new Set());
   const [statusValue, setStatusValue] = useState(contact.networking_status || "Pendiente");
+  const showCoffee=coffeeDateStates.has(statusValue);
+  const coffeeHistory=useCoffeeHistory(showCoffee);
+  const coffeeId=showCoffee&&coffeeHistory?contactCoffeeChoices(coffeeHistory,contact.id,statusValue)[0]?.id:undefined;
   const [statusFeedback, setStatusFeedback] = useState("");
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [networkingFocus, setNetworkingFocus] = useState(Boolean(contact.networking_focus));
@@ -192,7 +197,6 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
               <span className="sr-only">Estado networking</span>
               <select
                 aria-label="Estado networking"
-                style={{ width: `calc(${statusValue.length + 2}ch + 44px)` }}
                 className={`contact-status-select ${statusClass(statusValue)}`}
                 disabled={isSavingStatus}
                 onChange={(event) => saveNetworkingStatus(event.target.value)}
@@ -204,10 +208,10 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
                   </option>
                 ))}
               </select>
-              {statusFeedback ? <span className="contact-status-feedback">{statusFeedback}</span> : null}
+              <ContactCoffeeDate contact={contact} status={statusValue} history={coffeeHistory} onSaved={onReload}/>
             </div>
-            {flagFeedback ? <span className="contact-status-feedback contact-flag-feedback">{flagFeedback}</span> : null}
           </div>
+          {statusFeedback || flagFeedback ? <span className="contact-status-feedback" role="status">{statusFeedback || flagFeedback}</span> : null}
           <div className="contact-objectives-block">
             <span className="contact-mini-label">Prioridades</span>
             <ContactPrioritiesEditor contactId={contact.id} objectives={objectives} onSaved={onReload} />
@@ -235,7 +239,7 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
         </aside>
 
         <ContactHistoryPanel interactions={interactions} participants={interactionParticipants} sources={externalInteractionSources}
-          expanded={expandedInteractions} setExpanded={setExpandedInteractions} onEdit={openInteractionEditor} />
+          expanded={expandedInteractions} setExpanded={setExpandedInteractions} onEdit={openInteractionEditor} coffeeDateInteractionId={coffeeId} />
       </div>
       <ContactEditorDialog
         contact={contact}

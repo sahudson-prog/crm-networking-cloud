@@ -22,16 +22,21 @@ export async function readFirstCoffeeHistory(client: SupabaseClient, allInteract
         columns=legacyInteractionColumns(columns.split(",")).join(",");
         return page();
       }
+      if(table==="interaction_participants" && result.error?.code==="42703" && result.error.message.includes("is_coffee_date")){
+        columns="id,interaction_id,contact_id";
+        return page();
+      }
       return result;
     }).catch(error=>{reportReadFailure(`first_coffee.${table}`,error);throw error;});
   }
-  const [interactions,participants,sources,transitions,profile]=await Promise.all([
+  const [interactions,participants,sources,transitions,creation,profile]=await Promise.all([
     complete<TrackingSnapshot["interactions"][number]>("interactions","id,interaction_type,occurred_at,is_deleted,metadata",true),
-    complete<{id:string;interaction_id:string;contact_id:string|null}>("interaction_participants","id,interaction_id,contact_id"),
+    complete<{id:string;interaction_id:string;contact_id:string|null;is_coffee_date?:boolean}>("interaction_participants","id,interaction_id,contact_id,is_coffee_date"),
     complete<TrackingSnapshot["sources"][number]&{id:string}>("external_interaction_sources","id,interaction_id,provider,source_service,sync_status,is_active"),
     complete<FirstCoffeeHistory["transitions"][number]>("contact_networking_transitions","id,contact_id,previous_status,next_status,changed_at,event_kind,changed_fields"),
+    complete<{id:string;display_name:string}>("contacts","id,display_name"),
     client.from("profiles").select("created_at").eq("id",owner).single()
   ]);
   if(profile.error || !Number.isFinite(Date.parse(profile.data?.created_at))){reportReadFailure("first_coffee.profiles",profile.error,profile.status);throw Error("coffee_history_coverage_unavailable");}
-  return {interactions,participants:participants.filter((p):p is typeof p & {contact_id:string}=>p.contact_id!==null),sources,transitions,coverageSince:profile.data.created_at};
+  return {interactions,participants:participants.filter((p):p is typeof p & {contact_id:string}=>p.contact_id!==null),sources,transitions,contactNames:Object.fromEntries(creation.map(c=>[c.id,c.display_name])),coverageSince:profile.data.created_at};
 }

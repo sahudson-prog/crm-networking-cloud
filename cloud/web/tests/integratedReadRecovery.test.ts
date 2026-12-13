@@ -15,7 +15,8 @@ function clientFixture(error: {code:string;message:string}|null=null) {
   coffee(snapshot,"appointment","2026-10-28T12:00:00Z");
   const calls:Array<{table:string;columns:string;filters:Array<[string,unknown]>;from?:number}>=[];
   const rows:Record<string,any[]>={interactions:snapshot.interactions,interaction_participants:snapshot.participants.map((p,i)=>({...p,id:`p${i}`})),
-    external_interaction_sources:snapshot.sources.map((s,i)=>({...s,id:`s${i}`})),contact_networking_transitions:snapshot.transitions};
+    external_interaction_sources:snapshot.sources.map((s,i)=>({...s,id:`s${i}`})),contact_networking_transitions:snapshot.transitions,
+    contacts:snapshot.contacts.map(c=>({id:c.id,display_name:`Contacto ${c.id}`,created_at:"2026-01-01T00:00:00Z"}))};
   const client={auth:{getUser:async()=>({data:{user:{id:"test-owner"}},error:null})},rpc:async()=>({data:structuredClone(snapshot),error:null}),from(table:string){
     const call={table,columns:"",filters:[] as Array<[string,unknown]>,from:0};calls.push(call);
     const q={select(columns:string){call.columns=columns;return q;},eq(key:string,value:unknown){call.filters.push([key,value]);return q;},order(){return q;},
@@ -42,7 +43,9 @@ test("modern lifecycle deletion and cancellation remain excluded; no permissive 
   const f=clientFixture();f.rows.interactions[0].is_deleted=true;
   const h=await readFirstCoffeeHistory(f.client);
   assert.equal(h.interactions[0].is_deleted,true);
-  assert.equal(selectFirstCoffee(f.snapshot.contacts,{...h,transitions:[]},f.snapshot.as_of).dates.size,0);
+  const fallback=selectFirstCoffee(f.snapshot.contacts,{...h,transitions:[]},f.snapshot.as_of);
+  assert.equal(fallback.dates.size,0);
+  assert.equal(fallback.missing.size,1);
   assert.equal(f.calls.filter(c=>c.table==="interactions").length,1);
   for(const error of [{code:"42501",message:"permission denied"},{code:"42703",message:"column occurred_at does not exist"}]){
     const broken=clientFixture(error);
@@ -78,7 +81,7 @@ test("short complete history averages 1/7/14/28 civil days, including DST and lo
   const zone="America/Santiago",now=Date.parse("2026-09-07T16:00:00Z");
   for(const days of [1,7,14,28]){
     const h={since:new Date(shiftLocalDays(now,-days,zone)).toISOString(),through:new Date(now).toISOString(),complete:true,
-      events:[{id:"first",contactId:"c",confirmed:true,occurredAt:"2026-09-07T03:00:00Z"}]};
+      events:[{id:"first",contactId:"c",occurredAt:"2026-09-07T03:00:00Z"}]};
     const average=rollingCoffeeAverage(h,now,zone),weeks=coffeeWeeks(h,now,zone);
     assert.equal(average.averageDays,days);assert.equal(average.average,7/days);
     assert.equal(weeks.current.value,1);assert.equal(weeks.streak.value,1);
@@ -91,7 +94,7 @@ test("zero, partial dates and failed read stay distinct without discarding attri
   const f=clientFixture();const s=f.snapshot;
   s.contacts[1].networking_status="Agradecimiento enviado";
   const history=attributedCoffeeHistory(s.contacts,{...s,coverageSince:"2026-01-01T00:00:00Z"},s.as_of)!;
-  assert.equal(history.complete,false);assert.equal(history.unattributedCount,1);assert.equal(history.events.length,1);
+  assert.equal(history.complete,true);assert.equal(history.unattributedCount,1);assert.equal(history.events.length,1);
   const extra={cycles:[],opportunities:[],opportunityContacts:[],priorities:[],assignments:[],transitions:[],calendarSources:[]};
   const input={contacts:[],interactions:[],participants:[],sources:[],extra,history:null};
   const empty=buildGamification(input,Date.parse(s.as_of),"UTC");

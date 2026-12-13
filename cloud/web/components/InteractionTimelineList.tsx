@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Check, Coffee } from "lucide-react";
 import type {
   ContactRow,
   ExternalInteractionSourceRow,
@@ -15,7 +16,7 @@ import { ProviderIcon } from "./ui/ProviderIcon";
 
 type InteractionTimelineListProps = {
   contactsById?: Map<string, ContactRow>;
-  emptyMessage?: string;
+  emptyMessage?: string; coffeeDateInteractionId?: string;
   expandedIds?: Set<string>;
   interactions: InteractionRow[];
   participantsByInteraction: Map<string, InteractionParticipantRow[]>;
@@ -27,6 +28,7 @@ type InteractionTimelineListProps = {
 
 export function InteractionTimelineList({
   contactsById,
+  coffeeDateInteractionId,
   emptyMessage = "Sin interacciones registradas.",
   expandedIds,
   interactions,
@@ -43,7 +45,7 @@ export function InteractionTimelineList({
     <div className={`contact-interaction-list ${showContactContext ? "dashboard-interaction-list" : ""}`}>
       {visible.map((interaction) => (
         <InteractionTimelineItem
-          contactsById={contactsById}
+          contactsById={contactsById} isCoffeeDate={interaction.id===coffeeDateInteractionId}
           interaction={interaction}
           isOpen={expandedIds?.has(interaction.id)}
           key={interaction.id}
@@ -77,6 +79,7 @@ export function groupSourcesByInteraction(sources: ExternalInteractionSourceRow[
 function InteractionTimelineItem({
   contactsById,
   interaction,
+  isCoffeeDate,
   isOpen,
   onEdit,
   onOpenChange,
@@ -86,7 +89,7 @@ function InteractionTimelineItem({
 }: {
   contactsById?: Map<string, ContactRow>;
   interaction: InteractionRow;
-  isOpen?: boolean;
+  isOpen?: boolean; isCoffeeDate: boolean;
   onEdit?: (interaction: InteractionRow) => void;
   onOpenChange?: (interactionId: string, open: boolean) => void;
   participants: InteractionParticipantRow[];
@@ -120,7 +123,7 @@ function InteractionTimelineItem({
           ) : null}
         </span>
         <span className="contact-timeline-main">
-          <strong>{title}</strong>
+          <strong>{title}{isCoffeeDate?<span className="coffee-date-mark" aria-label="Fecha del café" title="Fecha del café"><Coffee size={14}/><Check size={10}/></span>:null}</strong>
           <span className="contact-timeline-preview">{preview}</span>
           {detail ? <span className="contact-timeline-expand-label">{isOpen ? "Ver menos" : "Ver más"}</span> : null}
         </span>

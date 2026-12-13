@@ -5,14 +5,14 @@ import { groupParticipantsByInteraction, groupSourcesByInteraction, InteractionT
 import { Button } from "./ui/Button";
 import { useMemo, type ReactNode } from "react";
 
-export function ContactHistoryPanel({ interactions, participants, sources, expanded, setExpanded, onEdit, titleSuffix }: {
+export function ContactHistoryPanel({ interactions, participants, sources, expanded, setExpanded, onEdit, titleSuffix, coffeeDateInteractionId }: {
   interactions: InteractionRow[];
   participants: InteractionParticipantRow[];
   sources: ExternalInteractionSourceRow[];
   expanded: Set<string>;
   setExpanded: (update: Set<string> | ((previous: Set<string>) => Set<string>)) => void;
   onEdit: (interaction: InteractionRow) => void;
-  titleSuffix?: ReactNode;
+  titleSuffix?: ReactNode; coffeeDateInteractionId?: string;
 }) {
   const participantsByInteraction = useMemo(() => groupParticipantsByInteraction(participants), [participants]);
   const sourcesByInteraction = useMemo(() => groupSourcesByInteraction(sources), [sources]);
@@ -25,7 +25,7 @@ export function ContactHistoryPanel({ interactions, participants, sources, expan
       </div>
     </div>
     <InteractionTimelineList expandedIds={expanded} interactions={interactions} participantsByInteraction={participantsByInteraction}
-      sourcesByInteraction={sourcesByInteraction} onEdit={onEdit}
+      sourcesByInteraction={sourcesByInteraction} onEdit={onEdit} coffeeDateInteractionId={coffeeDateInteractionId}
       onOpenChange={(id, open) => setExpanded(previous => { const next = new Set(previous); if (open) next.add(id); else next.delete(id); return next; })} />
   </section>;
 }
