@@ -216,9 +216,13 @@ export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilte
   if (startMicros === null || nowMicros === null || startMicros > nowMicros) throw new Error("tracking_invalid_time");
   // Validate IANA rather than silently interpreting an unknown zone in browser local time.
   new Intl.DateTimeFormat("en", { timeZone: zone }).format(new Date(now));
-  const selected = new Set(filters.priorityIds);
+  const priorities = snapshot.priorities.filter(p => p.objective_type !== "FUNCTION");
+  const visibleIds = new Set(priorities.map(p => p.id));
+  const historicalIds = new Set(snapshot.priorities.filter(p => p.objective_type === "FUNCTION").map(p => p.id));
+  const selected = new Set(filters.priorityIds.filter(id => !historicalIds.has(id)));
   const assigned = new Map<string, Set<string>>();
   for (const a of snapshot.assignments) {
+    if (!visibleIds.has(a.objective_id)) continue;
     if (!assigned.has(a.contact_id)) assigned.set(a.contact_id, new Set());
     assigned.get(a.contact_id)!.add(a.objective_id);
   }
@@ -265,7 +269,7 @@ export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilte
     state: "ready" as const, start, startMicros, now, zone, counts, blue, green, futureEvents,
     unattributedCoffeeCount: counts[1] - blue.size,
     ratios: counts.slice(1).map((count, i) => counts[i] ? 100 * count / counts[i] : null),
-    priorities: snapshot.priorities.filter(p => !selected.size || selected.has(p.id)).map(p => ({
+    priorities: priorities.filter(p => !selected.size || selected.has(p.id)).map(p => ({
       ...p, contactCount: group(contacted, p.id).size, coffeeCount: groupEligible(p.id).size,
       opportunityCount: opportunities.filter(o => o.situation === "active" && o.objective_ids.includes(p.id)).length
     }))

@@ -7,6 +7,7 @@ import {notifyNetworkingDataChanged} from "./networkingDataRevision";
 import { OpportunityFailure, opportunityFailure, opportunityPhase } from "./opportunityDiagnostics";
 import { CALENDAR_VISIBILITY_JOIN, withoutCancelledCalendar } from "./interactionState";
 import { measureOperation } from "./operationDiagnostics";
+import { isProductObjectiveType, type ObjectiveRow } from "./readModel";
 
 function client() {
   if (!supabase) throw new Error("Supabase no está configurado.");
@@ -67,7 +68,7 @@ async function readOpportunitySnapshot(onlyId?: string): Promise<Opportunity[]> 
   const ids = rows.map((row) => row.id);
   const [contacts, objectives, interactions] = await measureOperation("opportunity-links", () => Promise.all([
     readLinks("opportunity_contacts", "contact_id", owner, ids),
-    readLinks("opportunity_objectives", "objective_id", owner, ids),
+    readOpportunityObjectiveLinks(owner, ids),
     readLinks("opportunity_interactions", "interaction_id", owner, ids)
   ]));
   // Keep technical IDs for later edits; a cancelled source must not inflate the visible counter.
@@ -96,6 +97,8 @@ async function readOpportunitySnapshot(onlyId?: string): Promise<Opportunity[]> 
   return rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((row) => ({ ...row,
     contact_ids: contacts.filter((link) => link.opportunity_id === row.id).map((link) => link.contact_id),
     objective_ids: objectives.filter((link) => link.opportunity_id === row.id).map((link) => link.objective_id),
+    hidden_objective_ids: objectives.filter((link) => link.opportunity_id === row.id && !link.visible).map((link) => link.objective_id),
+    visible_objective_count: objectives.filter((link) => link.opportunity_id === row.id && link.visible).length,
     interaction_ids: interactions.filter((link) => link.opportunity_id === row.id).map((link) => link.interaction_id),
     ...(onlyId ? {} : { visible_interaction_count: interactions.filter(link => link.opportunity_id === row.id && visibleIds.has(link.interaction_id)).length })
   }));
@@ -191,12 +194,35 @@ export async function readEligibleOpportunityInteractions(contactIds: string[]) 
 async function readObjectiveChoices(owner: string) {
   const context = await opportunityPhase("context", expectedNetworkingContext);
   if (!context.cycleId) return [];
-  return collectOpportunityPages<{ id: string; objective_name: string; objective_type: "COMPANY" | "INDUSTRY" | "ROLE" | "FUNCTION"; priority_level: "HIGH" | "MEDIUM" | "LOW" }>(async (from, to) => {
-    const { data, error, count } = await client().from("objectives").select("id,objective_name,objective_type,priority_level", { count: "exact" })
-      .eq("user_id", owner).eq("cycle_id", context.cycleId).eq("is_active", true).order("id").range(from, to);
+  return collectOpportunityPages<Pick<ObjectiveRow, "id" | "objective_name" | "objective_type">>(async (from, to) => {
+    const { data, error, count } = await client().from("objectives").select("id,objective_name,objective_type", { count: "exact" })
+      .eq("user_id", owner).eq("cycle_id", context.cycleId).eq("is_active", true)
+      .in("objective_type", ["INDUSTRY", "COMPANY", "ROLE"]).order("id").range(from, to);
     if (error) throw error;
     return { rows: data ?? [], total: count };
   });
+}
+
+type ObjectiveLink = { opportunity_id: string; objective_id: string; visible: boolean };
+
+async function readOpportunityObjectiveLinks(owner: string, ids: string[]): Promise<ObjectiveLink[]> {
+  const links: ObjectiveLink[] = [];
+  for (let index = 0; index < ids.length; index += 100) {
+    links.push(...await collectOpportunityPages<ObjectiveLink>(async (from, to) => {
+      const { data, error, count } = await client().from("opportunity_objectives")
+        .select("opportunity_id,objective_id,objective:objectives(objective_type)", { count: "exact" })
+        .eq("user_id", owner).in("opportunity_id", ids.slice(index, index + 100))
+        .order("opportunity_id").order("objective_id").range(from, to);
+      if (error) throw error;
+      return { total: count, rows: (data ?? []).map(row => {
+        const objective = row.objective as { objective_type?: string } | { objective_type?: string }[] | null;
+        const category = (Array.isArray(objective) ? objective[0] : objective)?.objective_type;
+        // Keep IDs even if the nested classification isn't readable.
+        return { opportunity_id: row.opportunity_id, objective_id: row.objective_id, visible: isProductObjectiveType(category) };
+      }) };
+    }));
+  }
+  return links;
 }
 
 async function readLinks<K extends "contact_id" | "objective_id" | "interaction_id">(

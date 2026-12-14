@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   OBJECTIVE_TYPES,
-  objectivePriorityLabel,
   objectiveTypeLabel,
   readObjectives
 } from "../lib/cycleObjectiveActions";
-import type { ObjectiveRow } from "../lib/readModel";
+import { isProductObjectiveType, type ObjectiveRow } from "../lib/readModel";
 import { EmptyValue } from "./ui/EmptyValue";
 import { Icon } from "./ui/Icon";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -16,15 +15,16 @@ type ObjectiveSelectorProps = {
   disabled?: boolean;
   selectedObjectiveIds: string[];
   onChange: (objectiveIds: string[]) => void;
-  choices?: Pick<ObjectiveRow, "id" | "objective_name" | "objective_type" | "priority_level">[];
+  choices?: Pick<ObjectiveRow, "id" | "objective_name" | "objective_type">[];
   choicesLoading?: boolean;
   choicesError?: string;
   searchable?: boolean;
   hideHeading?: boolean;
+  hiddenObjectiveIds?: readonly string[];
 };
 
 export function ObjectiveSelector({ disabled = false, selectedObjectiveIds, onChange,
-  choices, choicesLoading = false, choicesError = "", searchable = false, hideHeading = false }: ObjectiveSelectorProps) {
+  choices, choicesLoading = false, choicesError = "", searchable = false, hideHeading = false, hiddenObjectiveIds = [] }: ObjectiveSelectorProps) {
   const [query, setQuery] = useState("");
   const [objectives, setObjectives] = useState<ObjectiveRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +52,8 @@ export function ObjectiveSelector({ disabled = false, selectedObjectiveIds, onCh
     };
   }, [choices]);
 
-  const visibleObjectives = choices ?? objectives;
+  const allChoices = choices ?? objectives;
+  const visibleObjectives = allChoices.filter(row => isProductObjectiveType(row.objective_type));
   const visibleLoading = choices ? choicesLoading : loading;
   const visibleError = choices ? choicesError : error;
   const selected = useMemo(() => new Set(selectedObjectiveIds), [selectedObjectiveIds]);
@@ -90,7 +91,7 @@ export function ObjectiveSelector({ disabled = false, selectedObjectiveIds, onCh
                     disabled={disabled || Boolean(visibleError) || visibleLoading}
                     key={objective.id}
                     onClick={() => toggleObjective(objective.id)}
-                    title={`${objective.objective_name} · Prioridad ${objectivePriorityLabel(objective.priority_level)}`}
+                    title={objective.objective_name}
                     type="button"
                     aria-pressed={active}
                   >
@@ -104,7 +105,7 @@ export function ObjectiveSelector({ disabled = false, selectedObjectiveIds, onCh
         );
       })}
       {choices && !visibleLoading && !visibleError ? selectedObjectiveIds.filter((id) =>
-        !visibleObjectives.some((objective) => objective.id === id)).map((id) =>
+        !hiddenObjectiveIds.includes(id) && !allChoices.some((objective) => objective.id === id)).map((id) =>
         <button className="objective-chip active" key={id} type="button" disabled={disabled}
           onClick={() => toggleObjective(id)} aria-label="Desvincular prioridad conservada">
           Prioridad conservada (no disponible) <Icon name="close" />
@@ -114,10 +115,11 @@ export function ObjectiveSelector({ disabled = false, selectedObjectiveIds, onCh
 }
 
 export function ObjectiveChips({ objectives }: { objectives: ObjectiveRow[] }) {
-  if (!objectives.length) return <EmptyValue>sin prioridades</EmptyValue>;
+  const visibleObjectives = objectives.filter((objective) => isProductObjectiveType(objective.objective_type));
+  if (!visibleObjectives.length) return <EmptyValue>sin prioridades</EmptyValue>;
   return (
     <div className="objective-chip-row readonly">
-      {objectives.map((objective) => (
+      {visibleObjectives.map((objective) => (
         <span className="objective-chip readonly" key={objective.id} title={objectiveTypeLabel(objective.objective_type)}>
           {objective.objective_name}
         </span>
@@ -126,7 +128,7 @@ export function ObjectiveChips({ objectives }: { objectives: ObjectiveRow[] }) {
   );
 }
 
-function groupObjectives(objectives: Pick<ObjectiveRow, "id" | "objective_name" | "objective_type" | "priority_level">[]) {
+function groupObjectives(objectives: Pick<ObjectiveRow, "id" | "objective_name" | "objective_type">[]) {
   const grouped = new Map<ObjectiveRow["objective_type"], typeof objectives>();
   for (const objective of objectives) {
     const current = grouped.get(objective.objective_type) ?? [];

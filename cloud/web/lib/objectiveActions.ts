@@ -6,8 +6,7 @@ import type { ContactObjectiveAssignmentRow, ObjectivePriority, ObjectiveRow, Ob
 export const OBJECTIVE_TYPES: Array<{ label: string; value: ObjectiveType }> = [
   { label: "Empresas", value: "COMPANY" },
   { label: "Industrias", value: "INDUSTRY" },
-  { label: "Cargos", value: "ROLE" },
-  { label: "Funciones", value: "FUNCTION" }
+  { label: "Cargos", value: "ROLE" }
 ];
 
 export const OBJECTIVE_PRIORITIES: Array<{ label: string; value: ObjectivePriority }> = [
@@ -118,6 +117,7 @@ export async function saveObjective(input: ObjectiveEditorInput) {
   const userId = await requireUserId();
   const objectiveName = input.objectiveName.trim();
   if (!objectiveName) throw new Error("El objetivo necesita nombre.");
+  if (!OBJECTIVE_TYPES.some(({ value }) => value === input.objectiveType)) throw new Error("Esta categoría ya no está disponible.");
 
   const row = {
     user_id: userId,

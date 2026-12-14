@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
-  OBJECTIVE_PRIORITIES,
   deleteObjective,
-  objectivePriorityLabel,
   objectiveTypeLabel,
   readContactIdsForObjective,
   readObjectives,
@@ -14,7 +13,7 @@ import {
 } from "../lib/cycleObjectiveActions";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { formatContactCompanyRole, joinCompact } from "../lib/format";
-import type { ContactRow, ObjectivePriority, ObjectiveRow, ObjectiveType } from "../lib/readModel";
+import type { ContactRow, ObjectiveRow, ObjectiveType } from "../lib/readModel";
 import { Button } from "./ui/Button";
 import { EmptyValue } from "./ui/EmptyValue";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -26,7 +25,7 @@ import { OpportunityEditor, type OpportunityEditorRequest } from "./OpportunityE
 import { peekSharedView } from "../lib/indicatorReads";
 import { peekViewCycle } from "../lib/viewCycleRead";
 
-const OBJECTIVE_PAGE_TYPES: ObjectiveType[] = ["INDUSTRY", "COMPANY", "ROLE", "FUNCTION"];
+const OBJECTIVE_PAGE_TYPES: ObjectiveType[] = ["INDUSTRY", "COMPANY", "ROLE"];
 
 const emptyDraft: ObjectiveEditorInput = {
   objectiveName: "",
@@ -55,9 +54,7 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
   const [prioritiesLoaded, setPrioritiesLoaded] = useState(Boolean(cached));
   const priorityLoadVersion = useRef(0);
   const [saving, setSaving] = useState(false);
-  const [prioritySavingId, setPrioritySavingId] = useState("");
   const [message, setMessage] = useState("");
-  const [selectedObjectiveId, setSelectedObjectiveId] = useState("");
   const [linkingObjective, setLinkingObjective] = useState<ObjectiveRow | null>(null);
   const [cycleReady, setCycleReady] = useState(Boolean(!cachedCycle?.stale && cachedCycle?.cycles.some(cycle => cycle.status === "active" && cycle.started_at)));
   const [opportunityRevision, setOpportunityRevision] = useState(0);
@@ -146,7 +143,6 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
     setMessage("");
     try {
       await deleteObjective(objective.id);
-      if (selectedObjectiveId === objective.id) setSelectedObjectiveId("");
       if (await loadObjectives()) setMessage("Prioridad archivada.");
     } catch (error) {
       setMessage(readableObjectiveError(error));
@@ -155,37 +151,11 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
     }
   }
 
-  async function updateObjectivePriority(objective: ObjectiveRow, priorityLevel: ObjectivePriority) {
-    if (objective.priority_level === priorityLevel || prioritySavingId) return;
-    setPrioritySavingId(objective.id);
-    setMessage("");
-    setObjectives((current) =>
-      current.map((currentObjective) =>
-        currentObjective.id === objective.id ? { ...currentObjective, priority_level: priorityLevel } : currentObjective
-      )
-    );
-    try {
-      await saveObjective({
-        objectiveId: objective.id,
-        objectiveName: objective.objective_name,
-        objectiveType: objective.objective_type,
-        priorityLevel,
-        objectiveDescription: objective.objective_description,
-        isActive: objective.is_active
-      });
-    } catch (error) {
-      setMessage(readableObjectiveError(error));
-      await loadObjectives();
-    } finally {
-      setPrioritySavingId("");
-    }
-  }
-
   return (
     <>
     <div className={`objectives-page ${onboardingCoach ? "onboarding-objectives-page" : ""} ${showOpportunities ? "" : "structural-view"}`}>
       {onboardingCoach ? <div className="objectives-onboarding-coach">{onboardingCoach}</div> : null}
-      <NetworkingCyclePanel onReadyChange={setCycleReady} onLoadingChange={setCycleLoading}
+      <NetworkingCyclePanel mode={showOpportunities ? "standard" : "objectives"} onReadyChange={setCycleReady} onLoadingChange={setCycleLoading}
         title={showOpportunities ? "Mi objetivo" : "Mis objetivos"} className={showOpportunities ? "" : "panel functional-block"}
         onCycleChange={() => { void loadObjectives(); setOpportunityRevision((value) => value + 1); }} />
       {cycleLoading && !cycleReady ? <section className="panel functional-block">
@@ -194,13 +164,15 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
       </section> : null}
       {!cycleLoading && !cycleReady && !showOpportunities ? <section className="panel functional-block" aria-labelledby="priorities-unavailable-title">
         <h2 className="panel-title" id="priorities-unavailable-title"><Icon name="tag" />Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
+        <p className="priority-chip-intro">Estas prioridades guiarán tu proceso actual. Podrás etiquetar contactos y oportunidades y darles seguimiento.</p>
         <p className="empty-value">Las prioridades requieren un proceso activo con inicio confirmado.</p>
       </section> : null}
       {cycleReady ? <>
       <section className={`objectives-priorities ${showOpportunities ? "" : "panel structural-priorities functional-block"}`} aria-labelledby="priorities-title">
         <div className="panel-header">
-          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving || Boolean(prioritySavingId)} confirming={saving || Boolean(prioritySavingId)} error={priorityReadError || (!editorOpen && message !== "Prioridad guardada." && message !== "Prioridad archivada." ? message : "")} onRetry={() => void loadObjectives()} /></h2>
+          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError || (!editorOpen && message !== "Prioridad guardada." && message !== "Prioridad archivada." ? message : "")} onRetry={() => void loadObjectives()} /></h2>
         </div>
+        <p className="priority-chip-intro">Estas prioridades guiarán tu proceso actual. Podrás etiquetar contactos y oportunidades y darles seguimiento.</p>
         <div className="contacts-status-toolbar objectives-status-toolbar">
           <p className={`contacts-status-feedback ${priorityReadError || (message && message !== "Prioridad guardada." && message !== "Prioridad archivada.") ? "form-error" : "form-success"}`} role="status" aria-live="polite">
             {priorityReadError || (!editorOpen && message !== "Prioridad guardada." && message !== "Prioridad archivada." ? message : "")}
@@ -209,76 +181,36 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
         </div>
 
       {prioritiesLoaded ? (
-        <section className="objectives-column-grid" aria-busy={loading}>
+        <section className="priority-chip-groups" aria-busy={loading}>
           {OBJECTIVE_PAGE_TYPES.map((type) => {
             const rows = grouped.get(type) ?? [];
+            const active = rows.filter((objective) => objective.is_active);
+            const archived = rows.filter((objective) => !objective.is_active);
+            const label = objectiveTypeLabel(type);
+            const disabled = loading || saving || Boolean(priorityReadError);
             return (
-              <div className={`${showOpportunities ? "panel " : ""}objectives-group`} key={type}>
-                <div className="objectives-group-head">
-                  <h3>{objectiveTypeLabel(type)}</h3>
-                  <span>{rows.length}</span>
-                  <Button icon="plus" square disabled={loading || Boolean(priorityReadError)} onClick={() => addObjective(type)}
-                    aria-label={`Agregar Prioridad en ${objectiveTypeLabel(type)}`} />
-                </div>
-                {rows.length ? (
-                  <div className="objectives-list">
-                    {rows.map((objective) => (
-                      <div
-                        className={`objective-row ${objective.is_active ? "" : "inactive"} ${selectedObjectiveId === objective.id ? "selected" : ""}`}
-                        key={objective.id}
-                      >
-                        <button className="objective-row-main" type="button"
-                          aria-expanded={selectedObjectiveId === objective.id}
-                          aria-label={`${objective.objective_name}, ${selectedObjectiveId === objective.id ? "ocultar" : "mostrar"} acciones`}
-                          onClick={() => setSelectedObjectiveId((current) => current === objective.id ? "" : objective.id)}>
-                          <strong>{objective.objective_name}</strong>
-                          {objective.objective_description ? <p>{objective.objective_description}</p> : null}
-                        </button>
-                        <PriorityStars
-                          disabled={Boolean(prioritySavingId) || loading || Boolean(priorityReadError)}
-                          priority={objective.priority_level}
-                          onChange={(priorityLevel) => updateObjectivePriority(objective, priorityLevel)}
-                        />
-                        {selectedObjectiveId === objective.id ? (
-                          <fieldset className="objective-row-actions" disabled={loading || Boolean(priorityReadError)}>
-                            {!onboardingCoach && objective.is_active ? <Button icon="plus" square
-                              aria-label={`Crear oportunidad vinculada a ${objective.objective_name}`}
-                              onClick={() => setOpportunityEditor({ objectiveId: objective.id })} /> : null}
-                            <Button
-                              icon="users"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setLinkingObjective(objective);
-                              }}
-                              square
-                              aria-label={`Vincular contactos a ${objective.objective_name}`}
-                            />
-                            <Button
-                              icon="edit"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                editObjective(objective);
-                              }}
-                              square
-                              aria-label={`Editar ${objective.objective_name}`}
-                            />
-                            <Button
-                              icon="trash"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                void removeObjective(objective);
-                              }}
-                              square
-                              aria-label={`Archivar ${objective.objective_name}`}
-                            />
-                          </fieldset>
-                        ) : null}
-                      </div>
+              <div className="onboarding-priority-group" key={type}>
+                <h3>{label}</h3>
+                <div>
+                  <div className="onboarding-priority-options">
+                    {active.map((objective) => (
+                      <PriorityActionChip key={objective.id} objective={objective} disabled={disabled}
+                        onEdit={() => editObjective(objective)}
+                        onLink={() => setLinkingObjective(objective)}
+                        onOpportunity={onboardingCoach ? undefined : () => setOpportunityEditor({ objectiveId: objective.id })}
+                        onArchive={() => void removeObjective(objective)} />
                     ))}
+                    <Button className="onboarding-priority-add" icon="plus" disabled={disabled}
+                      aria-label={`Agregar prioridad en ${label}`} onClick={() => addObjective(type)} />
                   </div>
-                ) : (
-                  <EmptyValue>sin prioridades</EmptyValue>
-                )}
+                  {archived.length ? <details className="priority-chip-archive">
+                    <summary>Archivadas ({archived.length})</summary>
+                    <div className="onboarding-priority-options">
+                      {archived.map((objective) => <PriorityActionChip key={objective.id} objective={objective}
+                        disabled={disabled} onEdit={() => editObjective(objective)} />)}
+                    </div>
+                  </details> : null}
+                </div>
               </div>
             );
           })}
@@ -296,17 +228,12 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
           </header>
           <div className="objectives-editor-grid">
             <label className="field"><span>Nombre</span>
-              <input autoFocus placeholder="Empresa, industria, cargo o función" value={draft.objectiveName}
+              <input autoFocus placeholder="Empresa, industria o cargo" value={draft.objectiveName}
                 onChange={(event) => setDraft({ ...draft, objectiveName: event.target.value })} />
             </label>
             <label className="field"><span>Categoría</span>
               <select value={draft.objectiveType} onChange={(event) => setDraft({ ...draft, objectiveType: event.target.value as ObjectiveType })}>
                 {OBJECTIVE_PAGE_TYPES.map((type) => <option key={type} value={type}>{objectiveTypeLabel(type)}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Prioridad</span>
-              <select value={draft.priorityLevel} onChange={(event) => setDraft({ ...draft, priorityLevel: event.target.value as ObjectivePriority })}>
-                {OBJECTIVE_PRIORITIES.map((priority) => <option key={priority.value} value={priority.value}>{objectivePriorityLabel(priority.value)}</option>)}
               </select>
             </label>
             <label className="contact-editor-toggle objectives-active-toggle"><span>Activo</span>
@@ -352,43 +279,39 @@ function groupObjectives(objectives: ObjectiveRow[]) {
     grouped.set(objective.objective_type, current);
   }
   for (const rows of grouped.values()) {
-    rows.sort(compareObjectivesByPriority);
+    rows.sort((a, b) => a.objective_name.localeCompare(b.objective_name, "es", { sensitivity: "base" }));
   }
   return grouped;
 }
 
-function PriorityStars({
-  disabled,
-  onChange,
-  priority
-}: {
+function PriorityActionChip({ objective, disabled, onEdit, onLink, onOpportunity, onArchive }: {
+  objective: ObjectiveRow;
   disabled: boolean;
-  onChange: (priority: ObjectivePriority) => void;
-  priority: ObjectivePriority;
+  onEdit: () => void;
+  onLink?: () => void;
+  onOpportunity?: () => void;
+  onArchive?: () => void;
 }) {
-  const activeStars = priorityToStars(priority);
-  return (
-    <div className="objective-priority-stars" title={`Prioridad ${objectivePriorityLabel(priority)}`}>
-      {[1, 2, 3].map((stars) => (
-        <button
-          aria-label={`Prioridad ${objectivePriorityLabel(priorityFromStars(stars))}`}
-          className={`objective-priority-star ${stars <= activeStars ? "filled" : "empty"}`}
-          disabled={disabled}
-          key={stars}
-          onClick={(event) => {
-            event.stopPropagation();
-            onChange(priorityFromStars(stars));
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-          type="button"
-        >
-          <Icon name="star" />
-        </button>
-      ))}
-    </div>
-  );
+  return <Menu.Root modal={false}>
+    <Menu.Trigger asChild disabled={disabled}>
+      <button type="button" className={`priority-context-chip objective-chip onboarding-priority-chip ${objective.is_active ? "priority-context-active" : ""}`}>
+        {objective.objective_name}
+      </button>
+    </Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Content className="priority-context-menu" align="start" sideOffset={7} collisionPadding={8}
+        aria-label={`Acciones de ${objective.objective_name}`}>
+        <Menu.Item className="priority-context-item" onSelect={onEdit}><Icon name="edit" /> Editar</Menu.Item>
+        {onLink ? <Menu.Item className="priority-context-item" onSelect={onLink}><Icon name="link" /> Vincular contactos</Menu.Item> : null}
+        {onOpportunity ? <Menu.Item className="priority-context-item" onSelect={onOpportunity}><Icon name="target" /> Crear oportunidad</Menu.Item> : null}
+        {onArchive ? <>
+          <Menu.Separator className="priority-context-separator" />
+          <Menu.Item className="priority-context-item priority-context-archive" onSelect={onArchive}><Icon name="trash" /> Archivar</Menu.Item>
+        </> : null}
+      </Menu.Content>
+    </Menu.Portal>
+  </Menu.Root>;
 }
-
 function ObjectiveContactLinkDialog({
   objective,
   onClose,
@@ -570,28 +493,6 @@ function compareContactsForObjectivePicker(a: ContactRow, b: ContactRow, selecte
   const selectedB = selectedContactIds.has(b.id);
   if (selectedA !== selectedB) return selectedA ? -1 : 1;
   return (a.display_name || "").localeCompare(b.display_name || "", "es", { sensitivity: "base" });
-}
-
-function compareObjectivesByPriority(a: ObjectiveRow, b: ObjectiveRow) {
-  const priorityCompare = priorityWeight(b.priority_level) - priorityWeight(a.priority_level);
-  if (priorityCompare) return priorityCompare;
-  return a.objective_name.localeCompare(b.objective_name, "es", { sensitivity: "base" });
-}
-
-function priorityToStars(priority: ObjectivePriority) {
-  if (priority === "HIGH") return 3;
-  if (priority === "MEDIUM") return 2;
-  return 1;
-}
-
-function priorityFromStars(stars: number): ObjectivePriority {
-  if (stars >= 3) return "HIGH";
-  if (stars === 2) return "MEDIUM";
-  return "LOW";
-}
-
-function priorityWeight(priority: ObjectivePriority) {
-  return priorityToStars(priority);
 }
 
 function readableObjectiveError(error: unknown) {

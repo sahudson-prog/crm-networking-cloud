@@ -1,4 +1,5 @@
 import type { ContactRow, InteractionParticipantRow, InteractionRow, ObjectivePriority, ObjectiveRow, ObjectiveType } from "./readModel";
+import { isProductObjectiveType } from "./readModel.ts";
 import { selectNetworkingContacts } from "./networkingScope.ts";
 
 export type ObjectiveMetricRow = {
@@ -23,19 +24,6 @@ export type ObjectiveMetricInput = {
   today?: Date;
 };
 
-const PRIORITY_RANK: Record<ObjectivePriority, number> = {
-  HIGH: 0,
-  MEDIUM: 1,
-  LOW: 2
-};
-
-const TYPE_RANK: Record<ObjectiveType, number> = {
-  INDUSTRY: 0,
-  COMPANY: 1,
-  ROLE: 2,
-  FUNCTION: 3
-};
-
 const NETWORKING_STATUS_ORDER = [
   "Pendiente",
   "Contactado",
@@ -45,7 +33,7 @@ const NETWORKING_STATUS_ORDER = [
 ];
 
 export function buildObjectiveMetrics(input: ObjectiveMetricInput): ObjectiveMetricRow[] {
-  const activeObjectives = input.objectives.filter((objective) => objective.is_active);
+  const activeObjectives = input.objectives.filter((objective) => objective.is_active && isProductObjectiveType(objective.objective_type));
   const objectiveIds = new Set(activeObjectives.map((objective) => objective.id));
   const metricByObjective = new Map(
     activeObjectives.map((objective) => [
@@ -122,13 +110,8 @@ export function buildObjectiveMetrics(input: ObjectiveMetricInput): ObjectiveMet
 }
 
 function compareObjectiveMetrics(left: ObjectiveMetricRow, right: ObjectiveMetricRow) {
-  const priorityCompare = PRIORITY_RANK[left.priorityLevel] - PRIORITY_RANK[right.priorityLevel];
-  if (priorityCompare) return priorityCompare;
-  const typeCompare = TYPE_RANK[left.objectiveType] - TYPE_RANK[right.objectiveType];
-  if (typeCompare) return typeCompare;
-  const contactCompare = right.contactCount - left.contactCount;
-  if (contactCompare) return contactCompare;
-  return left.objectiveName.localeCompare(right.objectiveName, "es", { sensitivity: "base" });
+  return left.objectiveName.localeCompare(right.objectiveName, "es", { sensitivity: "base" })
+    || left.objectiveId.localeCompare(right.objectiveId);
 }
 
 function mostAdvancedStatus(current: string, candidate: string) {

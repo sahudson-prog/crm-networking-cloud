@@ -66,7 +66,7 @@ function participant(interaction_id: string, contact_id: string): InteractionPar
   };
 }
 
-test("incluye objetivos activos sin contactos y ordena por prioridad", () => {
+test("incluye objetivos activos sin contactos y ordena por nombre", () => {
   const rows = buildObjectiveMetrics({
     objectives: [
       objective({ id: "medium", objective_name: "Amazon", priority_level: "MEDIUM" }),
@@ -78,7 +78,7 @@ test("incluye objetivos activos sin contactos y ordena por prioridad", () => {
     today: new Date("2026-08-20T00:00:00Z")
   });
 
-  assert.deepEqual(rows.map((row) => row.objectiveName), ["Nubank", "Amazon"]);
+  assert.deepEqual(rows.map((row) => row.objectiveName), ["Amazon", "Nubank"]);
   assert.equal(rows[0].contactCount, 0);
   assert.equal(rows[0].coffeeCount, 0);
   assert.equal(rows[0].lastInteractionAt, null);
@@ -109,14 +109,12 @@ test("cuenta contactos e interacciones unicas por objetivo", () => {
   const fintech = rows.find((row) => row.objectiveId === "fintech");
   const strategy = rows.find((row) => row.objectiveId === "strategy");
   assert.ok(fintech);
-  assert.ok(strategy);
+  assert.equal(strategy, undefined);
   assert.equal(fintech.contactCount, 1);
   assert.equal(fintech.focusContactCount, 1);
   assert.equal(fintech.coffeeCount, 2);
   assert.equal(fintech.networkingStatus, "Contactado");
-  assert.equal(strategy.contactCount, 1);
-  assert.equal(strategy.coffeeCount, 2);
-  assert.equal(strategy.daysSinceLastInteraction, 5);
+
 });
 
 test("cuenta solo llamadas y calendario desde la fecha de inicio de networking", () => {

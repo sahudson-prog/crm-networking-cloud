@@ -35,7 +35,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   onLoadingChange?: (loading: boolean) => void;
   title?: string;
   className?: string;
-  mode?: "standard" | "onboarding";
+  mode?: "standard" | "onboarding" | "objectives";
 }) {
   const dataRevision = useSyncExternalStore(subscribeNetworkingDataRevision, getNetworkingDataRevision, getServerNetworkingDataRevision);
   const loadVersion = useRef(0);
@@ -73,6 +73,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   const createDialog = useRef<HTMLDialogElement>(null);
   const closeDialog = useRef<HTMLDialogElement>(null);
   const active = cycles.find((cycle) => cycle.status === "active") ?? null;
+  const showActiveBanner = mode === "objectives" && Boolean(active);
   const needsConfiguration = Boolean(active && !active.started_at);
   const ready = Boolean(active?.started_at && !stale);
   const hasHistory = cycles.some((cycle) => cycle.status === "closed");
@@ -268,8 +269,8 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
       <div className="panel-header">
         <h2 className="panel-title" id="my-cycle-title"><Icon name="target" /> {title}<OperationStatus label={title} resolved={resolved} busy={loading || working} confirming={working} error={error || (stale ? "El ciclo cambió. Revisa el estado antes de continuar." : "")} onRetry={() => void load()} /></h2>
       </div>
-      <div className="networking-plan-grid">
-        <article className={`networking-plan ${active ? "is-active" : ""}`}>
+      <div className={showActiveBanner ? "networking-active-banner-layout" : "networking-plan-grid"}>
+        <article className={`networking-plan ${active ? "is-active" : ""} ${showActiveBanner ? "networking-active-banner" : ""}`}>
           <div className="networking-plan-heading">
             <BriefcaseBusiness className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
             <h3>Encontrar tu próximo trabajo</h3>
@@ -288,7 +289,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             )}
           </div> : null}
         </article>
-        <article className="networking-plan is-unavailable">
+        {!showActiveBanner ? <article className="networking-plan is-unavailable">
           <div className="networking-plan-heading"><Handshake className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" /><h3>Generar nuevos negocios</h3></div>
           <span className="networking-plan-status">Próximamente</span>
           {mode !== "onboarding" ? <Button className="networking-plan-notice" disabled={noticesLoading || noticeWorking || noticeReadFailed}
@@ -297,8 +298,8 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             tone={notices.has("BUSINESS_DEVELOPMENT") ? "positive" : "secondary"}>
             {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de negocios" /> : notices.has("BUSINESS_DEVELOPMENT") ? "✓ Te avisaremos" : "Avísame"}
           </Button> : null}
-        </article>
-        <article className="networking-plan is-unavailable">
+        </article> : null}
+        {!showActiveBanner ? <article className="networking-plan is-unavailable">
           <div className="networking-plan-heading"><Megaphone className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" /><h3>Posicionar tu marca</h3></div>
           <span className="networking-plan-status">Próximamente</span>
           {mode !== "onboarding" ? <Button className="networking-plan-notice" disabled={noticesLoading || noticeWorking || noticeReadFailed}
@@ -307,9 +308,9 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             tone={notices.has("PERSONAL_BRAND") ? "positive" : "secondary"}>
             {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de marca personal" /> : notices.has("PERSONAL_BRAND") ? "✓ Te avisaremos" : "Avísame"}
           </Button> : null}
-        </article>
+        </article> : null}
       </div>
-      {noticeError ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
+      {noticeError && !showActiveBanner ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
         <Button disabled={noticesLoading || noticeWorking} onClick={() => void loadNotices()}>Actualizar</Button>
       </div> : null}
       {noticeInformation ? (

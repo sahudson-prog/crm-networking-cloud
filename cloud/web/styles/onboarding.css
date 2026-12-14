@@ -24,7 +24,7 @@
 .onboarding-priority-group:last-of-type { margin-bottom: 0; }
 .onboarding-priority-group h3 { margin: 11px 0; font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--crm-muted); }
 .onboarding-priority-options { display: flex; gap: 10px 8px; flex-wrap: wrap; min-width: 0; }
-.onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { min-height: 38px; padding: 8px 14px; border-radius: 999px; font-size: 13px; line-height: 1.4; max-width: 100%; white-space: normal; overflow-wrap: anywhere; transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+.onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { min-height: 34px; padding: 6px 13px; border-radius: 999px; font-size: 13px; line-height: 1.4; max-width: 100%; white-space: normal; overflow-wrap: anywhere; transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
 .onboarding-priority-chip[aria-pressed=true] { background: var(--brand-coffee); border-color: var(--brand-coffee); color: var(--brand-warm-white); }
 .onboarding-priority-options .onboarding-priority-add { background: transparent; color: var(--crm-muted); border-style: dashed; transform: none; }
 .onboarding-priority-chip:focus-visible, .onboarding-priority-options .onboarding-priority-add:focus-visible { outline: 2px solid var(--crm-primary); outline-offset: 3px; }
@@ -59,9 +59,35 @@
   .onboarding-objective-content .starting-point-field-grid { grid-template-columns: minmax(0, 1fr); }
   .onboarding-priority-group { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .onboarding-priority-group h3 { margin: 4px 0 6px; }
-  .onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { min-height: 42px; }
+  .onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { min-height: 38px; }
   .onboarding-guided-body > .panel { padding: 16px; }
   .onboarding-contacts-board .contacts-status-board { grid-template-columns: repeat(5, 200px); overflow-x: auto; max-width: 100%; }
   .onboarding-contacts-list .contacts-import-actions { gap: 8px; }
   .onboarding-contacts-list .contacts-import-actions .meta { flex-basis: 100%; }
 }
+
+/* The same slim chips as onboarding, with actions instead of selection. */
+.priority-chip-intro { margin: 0 0 .7rem; color: var(--crm-muted); font-size: .92rem; }
+.priority-chip-groups .onboarding-priority-group { padding-block: .35rem; }
+.onboarding-priority-options .onboarding-priority-add { min-width: 2.4rem; padding-inline: .66rem; }
+.priority-context-active { background: var(--brand-coffee); border-color: var(--brand-coffee); color: var(--brand-warm-white); }
+.priority-chip-archive { margin: .4rem 0 0; color: var(--crm-muted); font-size: .84rem; }
+.priority-chip-archive summary { width: fit-content; cursor: pointer; }
+.priority-chip-archive .onboarding-priority-options { padding-block: .4rem; }
+.priority-context-menu {
+  z-index: 110; box-sizing: border-box; display: grid; gap: .14rem; padding: .4rem;
+  width: min(250px, var(--radix-dropdown-menu-content-available-width, calc(100vw - 16px)));
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto; overscroll-behavior: contain; border: 1px solid var(--brand-apricot, #e3b18c);
+  border-radius: 12px; background: var(--brand-warm-white); color: var(--brand-espresso, #3b261b);
+  box-shadow: 0 8px 22px #3b261b24;
+}
+.priority-context-item {
+  display: flex; align-items: center; gap: .55rem; text-align: start; min-height: 36px;
+  padding: .35rem .55rem; border: 0; border-radius: 6px; color: inherit; background: transparent; font: inherit;
+  font-size: .9rem; cursor: pointer; outline: none;
+}
+.priority-context-menu svg { width: 16px; height: 16px; flex: none; }
+.priority-context-item[data-highlighted] { background: var(--brand-cream); }
+.priority-context-separator { border-top: 1px solid var(--brand-apricot, #e3b18c); margin: .15rem .25rem; }
+.priority-context-archive { color: var(--crm-danger, #a62a25); }

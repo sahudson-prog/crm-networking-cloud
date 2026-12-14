@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { objectivePriorityLabel, objectiveTypeLabel } from "../lib/cycleObjectiveActions";
+import { objectiveTypeLabel } from "../lib/cycleObjectiveActions";
 import type { ObjectiveMetricRow } from "../lib/objectiveMetrics";
 import { EmptyValue } from "./ui/EmptyValue";
-import { Icon } from "./ui/Icon";
+import { isProductObjectiveType } from "../lib/readModel";
 import { TableSortHeader } from "./ui/TableSortHeader";
 import { sortPriorityRows, type PrioritySortKey, type SortSelection } from "../lib/planningTableSort";
 import { StatusBadge } from "./StatusBadge";
@@ -12,15 +12,16 @@ export function ObjectiveMetricsTable({ rows, opportunityCounts, supplementalUna
 }) {
   const [showInactiveObjectives, setShowInactiveObjectives] = useState(false);
   const [sort, setSort] = useState<SortSelection<PrioritySortKey> | null>(null);
-  const currentSort: SortSelection<PrioritySortKey> = sort ?? { key: "priorityLevel", direction: "desc" };
-  const filteredRows = showInactiveObjectives ? rows : rows.filter((row) => row.contactCount > 0 || row.coffeeCount > 0 || (opportunityCounts?.get(row.objectiveId) ?? 0) > 0);
+  const currentSort: SortSelection<PrioritySortKey> = sort ?? { key: "objectiveName", direction: "asc" };
+  const supportedRows = rows.filter((row) => isProductObjectiveType(row.objectiveType));
+  const filteredRows = showInactiveObjectives ? supportedRows : supportedRows.filter((row) => row.contactCount > 0 || row.coffeeCount > 0 || (opportunityCounts?.get(row.objectiveId) ?? 0) > 0);
   const visibleRows = sortPriorityRows(filteredRows, opportunityCounts, sort, supplementalUnavailable);
   function toggleSort(key: PrioritySortKey) {
     setSort({ key, direction: currentSort.key === key && currentSort.direction === "asc" ? "desc" : "asc" });
   }
   const header = (key: PrioritySortKey, label: string) => <TableSortHeader sortKey={key} label={label} current={currentSort} onSort={toggleSort} />;
 
-  if (!rows.length) {
+  if (!supportedRows.length) {
     return <EmptyValue>sin prioridades para mostrar</EmptyValue>;
   }
 
@@ -41,7 +42,6 @@ export function ObjectiveMetricsTable({ rows, opportunityCounts, supplementalUna
               <tr>
                 {header("objectiveName", "Objetivo")}
                 {header("objectiveType", "Tipo")}
-                {header("priorityLevel", "Prioridad")}
                 {opportunityCounts ? header("opportunities", "Oportunidades") : null}
                 {header("contactCount", "Contactos")}
                 {header("coffeeCount", "Cafes")}
@@ -56,9 +56,6 @@ export function ObjectiveMetricsTable({ rows, opportunityCounts, supplementalUna
                     <strong>{row.objectiveName}</strong>
                   </td>
                   <td>{objectiveTypeLabel(row.objectiveType)}</td>
-                  <td>
-                    <PriorityStars priority={row.priorityLevel} />
-                  </td>
                   {opportunityCounts ? <td>{opportunityCounts.get(row.objectiveId) ?? 0}</td> : null}
                   <td>
                     {row.contactCount}
@@ -80,17 +77,6 @@ export function ObjectiveMetricsTable({ rows, opportunityCounts, supplementalUna
         </div>
       )}
     </>
-  );
-}
-
-function PriorityStars({ priority }: { priority: ObjectiveMetricRow["priorityLevel"] }) {
-  const activeStars = priority === "HIGH" ? 3 : priority === "MEDIUM" ? 2 : 1;
-  return (
-    <span className="objective-metrics-priority" title={`Prioridad ${objectivePriorityLabel(priority)}`}>
-      {Array.from({ length: activeStars }).map((_, index) => (
-        <Icon key={index} name="star" />
-      ))}
-    </span>
   );
 }
 

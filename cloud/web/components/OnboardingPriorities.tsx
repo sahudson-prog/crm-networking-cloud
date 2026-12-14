@@ -57,7 +57,7 @@ export function OnboardingPriorities({ onReadyChange, onBusyChange }: {
           return <button type="button" className="objective-chip onboarding-priority-chip" key={value}
             aria-pressed={selected} disabled={busy || Boolean(error)}
             onClick={() => void change(group.type, value, !selected)}>{value}</button>;
-        })}<Button className="onboarding-priority-add" icon="plus" disabled={busy} onClick={() => { setName(""); setCustomType(group.type); }}>Escribir otra…</Button></div>
+        })}<Button className="onboarding-priority-add" icon="plus" disabled={busy} aria-label={`Agregar prioridad en ${group.label}`} onClick={() => { setName(""); setCustomType(group.type); }} /></div>
       </div>;
     }) : null}
     {error ? <p className="form-error" role="alert">{error} <Button disabled={busy} onClick={() => void reload()}>Reintentar lectura</Button></p> : null}
