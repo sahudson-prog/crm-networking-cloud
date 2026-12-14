@@ -9593,16 +9593,6 @@ code {
 }
 .networking-active-actions .networking-active-trigger { width: 36px; height: 36px; min-height: 36px; padding: 0; }
 .networking-active-trigger:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
-.objectives-close-dialog .modal-actions .button.primary {
-  background: var(--brand-terracotta);
-  border-color: var(--brand-terracotta);
-  color: #170d08;
-}
-.objectives-close-dialog .modal-actions .button.primary:not(:disabled):hover {
-  background: var(--brand-coffee);
-  border-color: var(--brand-coffee);
-  color: white;
-}
 
 @media (max-width: 600px) {
   .networking-active-banner {

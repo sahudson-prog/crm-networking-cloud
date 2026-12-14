@@ -123,6 +123,7 @@
   border: 1px solid var(--brand-apricot);
 }
 .priority-archive-dialog p { color: var(--brand-espresso); }
+.objectives-close-dialog .button.primary,
 .priority-archive-dialog .button.primary {
   color: var(--brand-warm-white); background: var(--brand-coffee); border-color: var(--brand-coffee);
 }
