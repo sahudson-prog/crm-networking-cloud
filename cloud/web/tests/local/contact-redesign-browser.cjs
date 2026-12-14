@@ -342,6 +342,16 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     await desktop.clock.fastForward(200);
     assert.equal(await messagePill.evaluate(background),'rgb(255, 255, 255)');
     assert.equal(await callPill.evaluate(background),'rgb(254, 243, 199)');
+    const borders=[];
+    for(const pill of await dialog.locator('.interaction-type-pills button').all()) {
+      await pill.click();
+      const border=await pill.evaluate(el=>getComputedStyle(el).boxShadow);
+      assert.ok(!border.includes('139, 90, 60'));
+      borders.push(border);
+    }
+    assert.equal(new Set(borders).size,5);
+    await messagePill.click();
+    if (process.env.CAPTURE_INTERACTION) await shot('01-escritorio-formulario');
     assert.equal(await dialog.locator('.interaction-direction-pills svg').count(),0);
     const typography=el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight];};
     assert.deepEqual(await dialog.locator('.interaction-when-desktop').evaluate(typography),
@@ -359,6 +369,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     await calendar.getByRole('button',{name:/^14 noviembre/}).click();
     await calendar.getByLabel('Hora',{exact:true}).selectOption('19');
     await calendar.getByLabel('Minutos',{exact:true}).selectOption('42');
+    if (process.env.CAPTURE_INTERACTION) await shot('02-escritorio-calendario-hora-minutos');
     await calendar.getByRole('button',{name:'Cerrar',exact:true}).click();
     assert.equal(await dialog.locator('.interaction-when-desktop').innerText(),'14 nov 2026, 19:42');
     assert.equal(await dialog.getByRole('button',{name:'Ahora'}).getAttribute('aria-pressed'),'false');
@@ -379,7 +390,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     assert.equal(await desktop.locator('.contact-timeline-main strong').textContent(),'Primera línea de prueba');
     assert.equal(await desktop.locator('.contact-timeline-preview').textContent(),'Segunda línea de prueba');
     assert.deepEqual(errors,[]);
-    for (const width of [390,320]){
+    for (const width of (process.env.CAPTURE_INTERACTION ? [390,412,320] : [390,320])){
       const mobile=await browser.newPage({locale:'es-CL',timezoneId:'America/Santiago',viewport:{width,height:800},hasTouch:true,isMobile:true});
       await mobile.route('**/*',route=>new URL(route.request().url()).origin===url?route.continue():route.abort());
       await mobile.clock.install({time:fixed});
@@ -399,6 +410,10 @@ createRoot(document.getElementById('root')).render(<App/>);`);
         const field=el.children[0].getBoundingClientRect(),now=el.children[1].getBoundingClientRect();
         return now.top>=field.bottom && field.width>=el.clientWidth-1;
       }));
+      if(process.env.CAPTURE_INTERACTION && width!==320) {
+        if(width===412) await form.getByRole('button',{name:'Cita',exact:true}).click();
+        await mobile.screenshot({path:path.join(out,width===390?'03-formulario-movil-390.png':'04-formulario-movil-412.png'),animations:'disabled'});
+      }
       await native.fill('2026-11-14T19:42');
       assert.equal(await form.locator('.interaction-when-mobile > span').innerText(),'14 nov 2026, 19:42');
       assert.equal(await form.getByRole('button',{name:'Ahora'}).getAttribute('aria-pressed'),'false');
@@ -410,6 +425,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       assert.deepEqual(mobileErrors,[]);
       await mobile.close();
     }
+    if(process.env.CAPTURE_INTERACTION) console.log('CAPTURAS '+out);
     console.log('PASS nueva interacción: calendario desktop, contrato nativo táctil, formato, Ahora, tipos y sentido sin red');
     return;
   }

@@ -184,6 +184,7 @@
   font-size: 13px;
 }
 .interaction-create-dialog .interaction-type-pills .interaction-choice-pill {
+  --interaction-chip-border: color-mix(in srgb, var(--interaction-kind-bg) 50%, var(--crm-text));
   transition-property: border-color, transform;
 }
 .interaction-choice-pill > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -194,9 +195,9 @@
 .interaction-choice-pill.manual { --interaction-kind-bg: #edf8ee; }
 .interaction-choice-pill.email { --interaction-kind-bg: #eef2f7; }
 .interaction-create-dialog .interaction-choice-pill[aria-pressed="true"] {
-  border-color: var(--brand-coffee);
+  border-color: var(--interaction-chip-border, var(--brand-coffee));
   background: var(--interaction-kind-bg, var(--brand-coffee));
-  box-shadow: inset 0 0 0 1px var(--brand-coffee);
+  box-shadow: inset 0 0 0 1px var(--interaction-chip-border, var(--brand-coffee));
 }
 .interaction-create-dialog .interaction-choice-pill[aria-pressed="true"]:not(.message,.call,.manual,.email,.calendar) {
   color: var(--brand-warm-white);
