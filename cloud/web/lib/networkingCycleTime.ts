@@ -1,5 +1,17 @@
 export type RepeatedTimeChoice = "earlier" | "later";
 
+// Display-only: Day 1 is the start date in the process time zone.
+export function cycleDay(startedAt: string, zone: string, now = new Date()) {
+  const date = localDateTimeValue(new Date(startedAt), zone).slice(0, 10);
+  const today = localDateTimeValue(now, zone).slice(0, 10);
+  const parts = new Intl.DateTimeFormat("es-CL", {
+    day: "numeric", month: "short", year: "numeric", timeZone: zone
+  }).formatToParts(new Date(startedAt));
+  const value = (type: "day" | "month" | "year") => parts.find(part => part.type === type)?.value ?? "";
+  const label = value("day") + " " + value("month").replace(/[.]$/, "") + " " + value("year");
+  return { date, label, day: Math.max(1, (Date.parse(today) - Date.parse(date)) / 86_400_000 + 1) };
+}
+
 // Resolve a civil day within the existing instant interval, never move a bound
 // or a persisted timestamp. Skipped days have no selectable instant.
 export function cycleStartFromDate(day: string, zone: string, minimum?: string | null, now = Date.now()) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  cycleDateError, cycleInputMax, cycleStartFromDate, cycleCloseInputMin, firstSelectableStartInstant, localDateTimeCandidates, localDateTimeToIso, localDateTimeValue,
+  cycleDay, cycleDateError, cycleInputMax, cycleStartFromDate, cycleCloseInputMin, firstSelectableStartInstant, localDateTimeCandidates, localDateTimeToIso, localDateTimeValue,
   startInputMin, startIsOnOrAfterClose, timezoneOffsetLabel
 } from "../lib/networkingCycleTime.ts";
 import { networkingContextFromCycles, type NetworkingCycle } from "../lib/networkingCycles.ts";
@@ -191,4 +191,13 @@ test("la versión cambia al configurar legacy y entre intervalos sin ciclo", () 
   assert.deepEqual(networkingContextFromCycles([]), { cycleId: null, token: "none:initial" });
   assert.deepEqual(networkingContextFromCycles([firstClosed]), { cycleId: null, token: "none:legacy" });
   assert.deepEqual(networkingContextFromCycles([firstClosed, laterClosed]), { cycleId: null, token: "none:later" });
+});
+
+test("the process day advances at midnight in its time zone, not after 24 hours", () => {
+  const start = "2026-12-02T02:30:00Z";
+  const zone = "America/Santiago";
+  assert.equal(cycleDay(start, zone, new Date("2026-12-02T02:59:00Z")).day, 1);
+  assert.deepEqual(cycleDay(start, zone, new Date("2026-12-02T03:01:00Z")),
+    { date: "2026-12-01", label: "1 dic 2026", day: 2 });
+  assert.equal(cycleDay("2026-09-05T04:00:00Z", zone, new Date("2026-09-07T03:00:00Z")).day, 3);
 });

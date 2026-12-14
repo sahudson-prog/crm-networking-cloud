@@ -48,8 +48,46 @@ let browser, page;
   assert.equal(await page.locator('.networking-plan-notice').filter({hasText:'Avísame'}).count(),2);
   await page.goto(origin+'/?surface=objectives&case=active');
   await page.locator('.networking-active-banner').waitFor();
-  assert.equal(await page.locator('.networking-plan').count(),1);
-  assert.equal(await page.getByRole('button',{name:'Finalizar proceso',exact:true}).count(),1);
+  const banner=page.locator('.networking-active-banner');
+  assert.equal(await page.locator('.networking-plan').count(),0);
+  assert.equal(await banner.getByRole('heading').textContent(),'Búsqueda de prueba');
+  assert.equal(await banner.getByText('Activo',{exact:true}).count(),1);
+  assert.match(await banner.locator('.networking-active-meta').textContent(),/^Día [1-9][0-9]* · desde el 1 dic/);
+  assert.equal(await banner.locator('time').getAttribute('datetime'),'2026-12-01');
+  assert.equal(await page.locator('#my-cycle-title').evaluate(el=>getComputedStyle(el).fontSize),'18px');
+  for(const width of [1024,390,320]){
+    await page.setViewportSize({width,height:900});
+    const layout=await banner.evaluate(el=>{
+      const css=getComputedStyle(el), box=el.getBoundingClientRect();
+      const meta=el.querySelector('.networking-active-meta').getBoundingClientRect();
+      const actions=el.querySelector('.networking-active-actions').getBoundingClientRect();
+      const title=el.querySelector('.networking-active-title');
+      return {border:css.borderLeftWidth,color:css.borderLeftColor,bg:css.backgroundColor,
+        font:getComputedStyle(title).fontSize,weight:getComputedStyle(title).fontWeight,
+        inBounds:actions.right<=box.right,metaLeft:meta.right<=actions.left,
+        actionsBelow:actions.top>=title.getBoundingClientRect().bottom,
+        sameRow:meta.top<actions.bottom && meta.bottom>actions.top};
+    });
+    assert.deepEqual([layout.border,layout.color,layout.bg,layout.font,layout.weight],['3px','rgb(199, 119, 76)','rgba(0, 0, 0, 0)','24px','600']);
+    assert.ok(layout.inBounds && layout.metaLeft && (width===1024 ? !layout.actionsBelow : layout.actionsBelow && layout.sameRow),JSON.stringify({width,layout}));
+  }
+  const processMenu=banner.getByRole('button',{name:'Acciones del proceso'});
+  await processMenu.focus();
+  await page.keyboard.press('Enter');
+  const finishItem=page.getByRole('menuitem',{name:'Finalizar proceso'});
+  await finishItem.waitFor();
+  await page.keyboard.press('Escape');
+  await finishItem.waitFor({state:'hidden'});
+  await processMenu.click();
+  await finishItem.click();
+  const finishDialog=page.getByRole('dialog',{name:'Finalizar proceso'});
+  await finishDialog.waitFor();
+  assert.ok(await finishDialog.getByLabel('Fin: fecha y hora').isVisible());
+  assert.ok(await finishDialog.getByLabel('Resultado').isVisible());
+  assert.ok(await finishDialog.getByRole('button',{name:'Finalizar proceso',exact:true}).isDisabled());
+  await finishDialog.getByRole('button',{name:'Cancelar'}).click();
+  await finishDialog.waitFor({state:'hidden'});
+  assert.ok(await banner.isVisible());
   assert.equal(await page.getByText('Función histórica',{exact:true}).count(),0);
   assert.equal(await page.getByText('Retail',{exact:true}).count(),0);
   const chip=page.getByRole('button',{name:'Empresa Demo',exact:true});

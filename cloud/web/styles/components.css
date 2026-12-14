@@ -9546,40 +9546,68 @@ code {
 .recent-contact-history .contact-history-panel > .panel-header > .toolbar { width: auto; min-width: 0; justify-self: end; flex-wrap: nowrap; }
 .recent-contact-name-link { color: var(--brand-coffee); font-size: 1.2em; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Active objective banner, used only in Objetivos. */
-.networking-active-banner-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* Active process, used only in Objetivos. */
+.networking-cycle-panel.has-active-objective > .panel-header > .panel-title {
+  font-size: 18px;
 }
 
-.networking-active-banner-layout .networking-active-banner {
+.networking-active-banner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: 4px 14px;
-  align-content: center;
-  min-height: 5.5rem;
-  padding: 10px 16px;
+  grid-template-areas: "eyebrow actions" "title actions" "meta actions";
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  padding-inline-start: clamp(10px, 2.8vw, 18px);
+  border-inline-start: 3px solid var(--brand-terracotta);
 }
 
-.networking-active-banner > .networking-plan-actions {
-  grid-area: 1 / 2 / 3 / 3;
-  align-self: center;
-  margin: 0;
+.networking-active-eyebrow, .networking-active-title, .networking-active-meta { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.networking-active-eyebrow {
+  grid-area: eyebrow;
+  color: var(--crm-muted);
+  text-transform: uppercase;
+  letter-spacing: .075em;
+  font-size: 12px;
+  font-weight: 650;
+}
+.networking-active-title {
+  grid-area: title;
+  color: var(--crm-text);
+  font-size: 24px;
+  line-height: 1.22;
+  font-weight: 600;
+}
+.networking-active-meta { grid-area: meta; color: var(--crm-muted); font-size: 14px; }
+.networking-active-meta time { white-space: nowrap; }
+.networking-active-actions { grid-area: actions; display: flex; align-items: center; gap: 8px; justify-self: end; }
+.networking-active-badge {
+  border: 1px solid var(--brand-terracotta);
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: var(--brand-coffee);
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.networking-active-actions .networking-active-trigger { width: 36px; height: 36px; min-height: 36px; padding: 0; }
+.networking-active-trigger:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
+.objectives-close-dialog .modal-actions .button.primary {
+  background: var(--brand-terracotta);
+  border-color: var(--brand-terracotta);
+  color: #170d08;
+}
+.objectives-close-dialog .modal-actions .button.primary:not(:disabled):hover {
+  background: var(--brand-coffee);
+  border-color: var(--brand-coffee);
+  color: white;
 }
 
-.networking-active-banner > .networking-process-summary {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 430px) {
-  .networking-active-banner-layout .networking-active-banner {
-    gap: 4px 8px;
-    padding-inline: 10px;
+@media (max-width: 600px) {
+  .networking-active-banner {
+    grid-template-areas: "eyebrow eyebrow" "title title" "meta actions";
+    column-gap: 6px;
   }
-  .networking-active-banner .networking-process-action {
-    max-width: 8rem;
-    white-space: normal;
-  }
+  .networking-active-meta { font-size: 13px; }
 }
