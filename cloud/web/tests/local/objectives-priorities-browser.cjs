@@ -32,6 +32,10 @@ let browser, page;
     localStorage.setItem(key+'cycles', JSON.stringify(params.get('case')==='empty' ? [] : active));
     localStorage.setItem(key+'priorities', JSON.stringify([
       {id:'p1',objective_name:'Empresa Demo',objective_type:'COMPANY',priority_level:'HIGH',is_active:true,objective_description:''},
+      ...[
+        ['i1','Banca y Finanzas','INDUSTRY'],['i2','Startups','INDUSTRY'],['i3','Tecnología','INDUSTRY'],['i4','Consultoría','INDUSTRY'],
+        ['c1','Café Nube','COMPANY'],['r1','Gerente comercial','ROLE'],['r2','Diseño UX','ROLE']
+      ].map(([id,objective_name,objective_type])=>({id,objective_name,objective_type,is_active:true,priority_level:'MEDIUM',objective_description:''})),
       {id:'p2',objective_name:'Función histórica',objective_type:'FUNCTION',priority_level:'HIGH',is_active:true,objective_description:''}
     ]));
   });
@@ -47,15 +51,63 @@ let browser, page;
   assert.equal(await page.locator('.networking-plan').count(),1);
   assert.equal(await page.getByRole('button',{name:'Finalizar proceso',exact:true}).count(),1);
   assert.equal(await page.getByText('Función histórica',{exact:true}).count(),0);
-  assert.equal(await page.getByText('Tecnología',{exact:true}).count(),0);
+  assert.equal(await page.getByText('Retail',{exact:true}).count(),0);
   const chip=page.getByRole('button',{name:'Empresa Demo',exact:true});
+  await chip.evaluate(el=>el.setAttribute('data-layout-probe',''));
+  // Design B: desktop and mobile use the same hierarchy and exact product tokens.
+  const chipRow = page.locator('.priority-chip-groups .onboarding-priority-options');
+  const readChip = el => {
+    const s = getComputedStyle(el);
+    return {bg:s.backgroundColor, color:s.color, border:s.borderLeftColor, width:s.borderLeftWidth,
+      height:el.getBoundingClientRect().height, outline:s.outlineStyle, ring:s.outlineWidth};
+  };
+  const coffee='rgb(139, 90, 60)', white='rgb(255, 255, 255)';
+  for (const [width, height] of [[1024,43],[390,34]]) {
+    await page.setViewportSize({width,height:900});
+    await page.mouse.move(0,0);
+    const layout = await chipRow.evaluateAll(rows => rows.map(row => {
+      const group = row.closest('.onboarding-priority-group');
+      const bounds = group.getBoundingClientRect();
+      const label = group.querySelector('h3').getBoundingClientRect();
+      const options = row.getBoundingClientRect();
+      const children = [...row.children].map(el => el.getBoundingClientRect());
+      return {fullWidth:Math.abs(bounds.width-options.width)<1, labelAbove:label.bottom<=options.top,
+        lines:new Set(children.map(rect=>Math.round(rect.top))).size,
+        plusWithLast:children.at(-2)?.top===children.at(-1)?.top};
+    }));
+    assert.equal(layout.length,3);
+    for(const rect of layout) {
+      assert.ok(rect.fullWidth && rect.labelAbove && rect.lines<=2 && rect.plusWithLast,
+        JSON.stringify({width, rect}));
+    }
+    for (const row of await chipRow.all()) {
+      assert.equal(await row.locator('button').last().evaluate(el=>getComputedStyle(el).borderLeftStyle),'dashed');
+    }
+    const rest = await chip.evaluate(readChip);
+    assert.deepEqual([rest.bg,rest.color,rest.border,rest.width,rest.height],['rgba(0, 0, 0, 0)',coffee,coffee,'1px',height]);
+  }
+  await page.setViewportSize({width:1024,height:900});
+  await chip.hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-layout-probe]')).backgroundColor === 'rgb(139, 90, 60)');
+  assert.equal((await chip.evaluate(readChip)).color,white);
+  await page.mouse.move(0,0);
+  // Reach a saved chip using the keyboard, not just programmatically.
+  await page.locator('.priority-chip-groups button').first().focus();
+  await page.keyboard.press('Tab');
+  const keyboardChip = page.locator('.priority-chip-groups .priority-context-chip:focus-visible');
+  await keyboardChip.waitFor();
+  assert.equal((await keyboardChip.evaluate(readChip)).outline,'solid');
+  assert.notEqual((await keyboardChip.evaluate(readChip)).ring,'0px');
+  assert.equal((await keyboardChip.evaluate(readChip)).color,white);
+  await page.waitForFunction(() => getComputedStyle(document.activeElement).backgroundColor === 'rgb(139, 90, 60)');
+  await page.evaluate(() => document.activeElement.blur());
   await chip.focus(); await page.keyboard.press('Enter');
   await page.getByRole('menuitem',{name:'Editar',exact:true}).waitFor();
   for (const name of ['Vincular contactos','Crear oportunidad','Archivar'])
     assert.equal(await page.getByRole('menuitem',{name,exact:true}).count(),1);
   await page.keyboard.press('Escape');
   assert.equal(await page.getByRole('menu').count(),0);
-  assert.ok(await chip.evaluate(el=>document.activeElement===el));
+  await page.waitForFunction(() => document.activeElement===document.querySelector('[data-layout-probe]'));
   await page.setViewportSize({width:320,height:760});
   await chip.click(); await page.getByRole('menu').waitFor();
   assert.ok(await page.getByRole('menu').evaluate(el=>el.getBoundingClientRect().left>=0 && el.getBoundingClientRect().right<=innerWidth));

@@ -68,9 +68,39 @@
 
 /* The same slim chips as onboarding, with actions instead of selection. */
 .priority-chip-intro { margin: 0 0 .7rem; color: var(--crm-muted); font-size: .92rem; }
-.priority-chip-groups .onboarding-priority-group { padding-block: .35rem; }
+/* Objetivos, not the tutorial: the label never takes width from the chip row. */
+.priority-chip-groups .onboarding-priority-group {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-block: .35rem;
+}
+.priority-chip-groups .onboarding-priority-group h3 { margin: 0; }
+.priority-chip-groups .onboarding-priority-options { align-items: flex-start; }
 .onboarding-priority-options .onboarding-priority-add { min-width: 2.4rem; padding-inline: .66rem; }
-.priority-context-active { background: var(--brand-coffee); border-color: var(--brand-coffee); color: var(--brand-warm-white); }
+.priority-chip-groups .priority-context-chip,
+.priority-chip-groups .onboarding-priority-options .onboarding-priority-add { min-height: 43px; padding-block: 0; }
+.priority-chip-groups .priority-context-chip {
+  box-sizing: border-box;
+  border: 1px solid var(--brand-coffee);
+  background: transparent;
+  color: var(--brand-coffee);
+}
+@media (hover: hover) {
+  .priority-chip-groups .priority-context-chip:not(:disabled):hover {
+    background: var(--brand-coffee);
+    color: #fff;
+  }
+}
+.priority-chip-groups .priority-context-chip:focus-visible {
+  background: var(--brand-coffee);
+  color: #fff;
+  outline: 2px solid var(--brand-coffee);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .priority-chip-groups .priority-context-chip,
+  .priority-chip-groups .onboarding-priority-options .onboarding-priority-add { min-height: 34px; padding-block: 0; }
+}
 .priority-context-menu {
   z-index: 110; box-sizing: border-box; display: grid; gap: .14rem; padding: .4rem;
   width: min(250px, var(--radix-dropdown-menu-content-available-width, calc(100vw - 16px)));

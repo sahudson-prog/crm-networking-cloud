@@ -316,7 +316,7 @@ function PriorityActionChip({ objective, disabled, onEdit, onLink, onOpportunity
 }) {
   return <Menu.Root modal={false}>
     <Menu.Trigger asChild disabled={disabled}>
-      <button type="button" className={`priority-context-chip objective-chip onboarding-priority-chip ${objective.is_active ? "priority-context-active" : ""}`}>
+      <button type="button" className="priority-context-chip objective-chip onboarding-priority-chip">
         {objective.objective_name}
       </button>
     </Menu.Trigger>
