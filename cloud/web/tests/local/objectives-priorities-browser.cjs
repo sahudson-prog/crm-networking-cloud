@@ -29,6 +29,7 @@ let browser, page;
     const key = 'onboarding-preview-v2:normal:' + params.get('case') + ':';
     if (localStorage.getItem(key+'cycles')) return;
     const active = [{id:'demo',status:'active',cycle_name:'Búsqueda de prueba',started_at:'2026-12-01T12:00:00Z',timezone_name:'America/Santiago'}];
+    if (params.get('case')==='legacy') { active[0].started_at=null; active[0].cycle_name=null; }
     localStorage.setItem(key+'cycles', JSON.stringify(params.get('case')==='empty' ? [] : active));
     localStorage.setItem(key+'priorities', JSON.stringify([
       {id:'p1',objective_name:'Empresa Demo',objective_type:'COMPANY',priority_level:'HIGH',is_active:true,objective_description:''},
@@ -182,6 +183,19 @@ let browser, page;
   assert.equal(await page.getByText('SYNTHETIC_DB_ARCHIVE_FAILURE',{exact:false}).count(),0);
   await confirm.getByRole('button',{name:'Cancelar',exact:true}).click();
   assert.ok(await chip.isVisible());
+
+  await page.goto(origin+'/?surface=objectives&case=legacy');
+  await banner.getByRole('heading',{name:'Búsqueda laboral',exact:true}).waitFor();
+  assert.ok(await banner.getByText('Activo',{exact:true}).isVisible());
+  assert.equal(await banner.locator('.networking-active-meta').textContent(),'Inicio: Desconocido');
+  assert.equal(await banner.locator('time').count(),0);
+  assert.equal(await processMenu.count(),0);
+  await banner.getByRole('button',{name:'Comenzar proceso',exact:true}).click();
+  const configure=page.getByRole('dialog',{name:'Completar proceso'});
+  await configure.getByLabel('Fecha de inicio').waitFor();
+  await configure.getByRole('button',{name:'Cancelar'}).click();
+  await configure.waitFor({state:'hidden'});
+  assert.equal(await banner.locator('.networking-active-meta').textContent(),'Inicio: Desconocido');
 
   await page.goto(origin+'/?case=tutorial');
   await page.getByRole('button',{name:'Tecnología',exact:true}).waitFor();
