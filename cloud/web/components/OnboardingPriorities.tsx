@@ -6,6 +6,7 @@ import { ONBOARDING_PRIORITY_GROUPS, onboardingPriorityChange, onboardingPriorit
 import type { ObjectiveRow, ObjectiveType } from "../lib/readModel";
 import { Button } from "./ui/Button";
 import { Icon } from "./ui/Icon";
+import { priorityError } from "../lib/priorityMessages";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OperationStatus } from "./ui/OperationStatus";
 import { peekSharedView } from "../lib/indicatorReads";
@@ -43,7 +44,7 @@ export function OnboardingPriorities({ onReadyChange, onBusyChange }: {
       if (input) await saveObjective(input);
       setRows(await readObjectives());
       dialog.current?.close(); setCustomType(null); setName("");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos guardar la prioridad. Reintenta."); }
+    } catch (cause) { setError(priorityError(selected ? "save" : "archive", cause)); }
     finally { pending.current = false; setBusy(false); }
   }
   return <div className="onboarding-priorities" aria-busy={busy}>
@@ -60,7 +61,7 @@ export function OnboardingPriorities({ onReadyChange, onBusyChange }: {
         })}<Button className="onboarding-priority-add" icon="plus" disabled={busy} aria-label={`Agregar prioridad en ${group.label}`} onClick={() => { setName(""); setCustomType(group.type); }} /></div>
       </div>;
     }) : null}
-    {error ? <p className="form-error" role="alert">{error} <Button disabled={busy} onClick={() => void reload()}>Reintentar lectura</Button></p> : null}
+    {error ? <p className="form-error priority-feedback" role="alert">{error} <Button disabled={busy} onClick={() => void reload()}>Reintentar lectura</Button></p> : null}
     {customType ? <dialog ref={dialog} className="modal-card" onCancel={event => { if (busy) event.preventDefault(); }} onClose={() => setCustomType(null)} aria-labelledby="onboarding-custom-priority">
       <h2 id="onboarding-custom-priority">Nueva prioridad</h2>
       <label className="field"><span>Nombre</span><input autoFocus value={name} disabled={busy} onChange={event => setName(event.target.value)} /></label>

@@ -19,6 +19,7 @@ import { readHistoryPolicy, type HistoryPolicy } from "../lib/historyPolicy";
 import { readViewCycle, peekViewCycle } from "../lib/viewCycleRead";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OperationStatus } from "./ui/OperationStatus";
+import { reportReadFailure } from "../lib/readDiagnostics";
 
 function suggestedName() {
   return `Búsqueda laboral · ${new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date())}`;
@@ -105,7 +106,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
 
   function openCreate() {
     setPolicy(null);
-    void readHistoryPolicy(timezone).then(setPolicy).catch(e => setError(e.message));
+    void readHistoryPolicy(timezone).then(setPolicy).catch(cause => setError(messageFor(cause)));
     setStart(localDateTimeValue().slice(0, 10));
     setResetStatus(false);
     setClearFocus(false);
@@ -428,7 +429,8 @@ function messageFor(cause: unknown) {
   if (message.includes("cycle_end_invalid")) return "El fin debe ser posterior al inicio y no puede estar en el futuro.";
   if (message.includes("cycle_start_invalid")) return "El inicio no puede estar en el futuro.";
   if (message.includes("cycle_start_outside_policy")) return "El inicio supera el límite vigente o está en el futuro. Vuelve a abrir el formulario para actualizar el límite.";
-  return message;
+  reportReadFailure("networkingCycle.ui", cause);
+  return "No pudimos guardar el ciclo.";
 }
 
 function candidatesFor(value: string, timezone: string) {

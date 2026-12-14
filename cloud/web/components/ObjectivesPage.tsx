@@ -24,6 +24,7 @@ import { OpportunityBoard } from "./OpportunityBoard";
 import { OpportunityEditor, type OpportunityEditorRequest } from "./OpportunityEditor";
 import { peekSharedView } from "../lib/indicatorReads";
 import { peekViewCycle } from "../lib/viewCycleRead";
+import { priorityError, priorityText } from "../lib/priorityMessages";
 
 const OBJECTIVE_PAGE_TYPES: ObjectiveType[] = ["INDUSTRY", "COMPANY", "ROLE"];
 
@@ -47,6 +48,10 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
   const [editingId, setEditingId] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const editorDialog = useRef<HTMLDialogElement>(null);
+  const archiveDialog = useRef<HTMLDialogElement>(null);
+  const archivePending = useRef(false);
+  const [archiving, setArchiving] = useState<ObjectiveRow | null>(null);
+  const [archiveError, setArchiveError] = useState("");
   const [loading, setLoading] = useState(true);
   const [cycleLoading, setCycleLoading] = useState(!cachedCycle);
   const [initialComplete, setInitialComplete] = useState(false);
@@ -72,11 +77,13 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
   useEffect(() => { onCycleReadyChange?.(initialComplete && cycleReady && !priorityReadError); },
     [initialComplete, cycleReady, priorityReadError, onCycleReadyChange]);
   useEffect(() => { if (editorOpen && !editorDialog.current?.open) editorDialog.current?.showModal(); }, [editorOpen]);
+  useEffect(() => { if (archiving && !archiveDialog.current?.open) archiveDialog.current?.showModal(); }, [archiving]);
+  const success = message === priorityText.saved || message === priorityText.archived || message === priorityText.linked;
   useEffect(() => {
-    if (message !== "Prioridad guardada." && message !== "Prioridad archivada.") return;
-    const timer = window.setTimeout(() => setMessage(""), 1800);
+    if (!success) return;
+    const timer = window.setTimeout(() => setMessage(""), 3500);
     return () => window.clearTimeout(timer);
-  }, [message]);
+  }, [message, success]);
 
   async function loadObjectives() {
     const version = ++priorityLoadVersion.current;
@@ -87,7 +94,7 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
       setObjectives(rows); setPrioritiesLoaded(true); setPriorityReadError("");
       return true;
     } catch (error) {
-      if (version === priorityLoadVersion.current) setPriorityReadError("No pudimos leer Prioridades. Intenta nuevamente.");
+      if (version === priorityLoadVersion.current) setPriorityReadError(priorityError("load", error));
       return false;
     } finally {
       if (version === priorityLoadVersion.current) setLoading(false);
@@ -128,25 +135,33 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
     try {
       await saveObjective({ ...draft, objectiveId: editingId || undefined });
       editorDialog.current?.close();
-      if (await loadObjectives()) setMessage("Prioridad guardada.");
+      if (await loadObjectives()) setMessage(priorityText.saved);
     } catch (error) {
-      setMessage(readableObjectiveError(error));
+      setMessage(priorityError("save", error));
     } finally {
       setSaving(false);
     }
   }
 
-  async function removeObjective(objective: ObjectiveRow) {
-    const confirmed = window.confirm(`Archivar ${objective.objective_name}? Permanecerá en este ciclo y conservará sus asociaciones.`);
-    if (!confirmed) return;
-    setSaving(true);
+  function openArchive(objective: ObjectiveRow) {
     setMessage("");
+    setArchiveError("");
+    setArchiving(objective);
+  }
+
+  async function confirmArchive() {
+    if (!archiving || archivePending.current) return;
+    archivePending.current = true;
+    setSaving(true);
+    setArchiveError("");
     try {
-      await deleteObjective(objective.id);
-      if (await loadObjectives()) setMessage("Prioridad archivada.");
+      await deleteObjective(archiving.id);
+      archiveDialog.current?.close();
+      if (await loadObjectives()) setMessage(priorityText.archived);
     } catch (error) {
-      setMessage(readableObjectiveError(error));
+      setArchiveError(priorityError("archive", error));
     } finally {
+      archivePending.current = false;
       setSaving(false);
     }
   }
@@ -170,12 +185,12 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
       {cycleReady ? <>
       <section className={`objectives-priorities ${showOpportunities ? "" : "panel structural-priorities functional-block"}`} aria-labelledby="priorities-title">
         <div className="panel-header">
-          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError || (!editorOpen && message !== "Prioridad guardada." && message !== "Prioridad archivada." ? message : "")} onRetry={() => void loadObjectives()} /></h2>
+          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError || (!editorOpen ? message : "")} onRetry={() => void loadObjectives()} /></h2>
         </div>
         <p className="priority-chip-intro">Estas prioridades guiarán tu proceso actual. Podrás etiquetar contactos y oportunidades y darles seguimiento.</p>
         <div className="contacts-status-toolbar objectives-status-toolbar">
-          <p className={`contacts-status-feedback ${priorityReadError || (message && message !== "Prioridad guardada." && message !== "Prioridad archivada.") ? "form-error" : "form-success"}`} role="status" aria-live="polite">
-            {priorityReadError || (!editorOpen && message !== "Prioridad guardada." && message !== "Prioridad archivada." ? message : "")}
+          <p className={`contacts-status-feedback priority-feedback ${priorityReadError || (message && !success) ? "form-error" : "form-success"}`} role="status" aria-live="polite">
+            {priorityReadError || (!editorOpen ? message : "")}
           </p>
           {priorityReadError ? <Button icon="sync" square disabled={loading} aria-label="Reintentar lectura de Prioridades" onClick={() => void loadObjectives()} /> : null}
         </div>
@@ -185,7 +200,6 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
           {OBJECTIVE_PAGE_TYPES.map((type) => {
             const rows = grouped.get(type) ?? [];
             const active = rows.filter((objective) => objective.is_active);
-            const archived = rows.filter((objective) => !objective.is_active);
             const label = objectiveTypeLabel(type);
             const disabled = loading || saving || Boolean(priorityReadError);
             return (
@@ -198,18 +212,11 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
                         onEdit={() => editObjective(objective)}
                         onLink={() => setLinkingObjective(objective)}
                         onOpportunity={onboardingCoach ? undefined : () => setOpportunityEditor({ objectiveId: objective.id })}
-                        onArchive={() => void removeObjective(objective)} />
+                        onArchive={() => openArchive(objective)} />
                     ))}
                     <Button className="onboarding-priority-add" icon="plus" disabled={disabled}
                       aria-label={`Agregar prioridad en ${label}`} onClick={() => addObjective(type)} />
                   </div>
-                  {archived.length ? <details className="priority-chip-archive">
-                    <summary>Archivadas ({archived.length})</summary>
-                    <div className="onboarding-priority-options">
-                      {archived.map((objective) => <PriorityActionChip key={objective.id} objective={objective}
-                        disabled={disabled} onEdit={() => editObjective(objective)} />)}
-                    </div>
-                  </details> : null}
                 </div>
               </div>
             );
@@ -245,7 +252,7 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
             <textarea placeholder="Opcional" value={draft.objectiveDescription}
               onChange={(event) => setDraft({ ...draft, objectiveDescription: event.target.value })} />
           </label>
-          {message ? <p className="form-error" role="alert">{message}</p> : null}
+          {message ? <p className="form-error priority-feedback" role="alert">{message}</p> : null}
           <footer className="modal-actions">
             <Button disabled={saving} onClick={() => editorDialog.current?.close()}>Cancelar</Button>
             <Button disabled={!draft.objectiveName.trim() || saving} onClick={() => void submitDraft()} tone="primary">
@@ -254,11 +261,26 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
           </footer>
         </dialog>
       ) : null}
+      {archiving ? (
+        <dialog ref={archiveDialog} className="modal-card priority-archive-dialog"
+          aria-labelledby="priority-archive-title" aria-describedby="priority-archive-copy"
+          onCancel={event => { if (archivePending.current) event.preventDefault(); }}
+          onClose={() => { setArchiving(null); setArchiveError(""); }}>
+          <h2 id="priority-archive-title">{`¿Archivar “${archiving.objective_name}”?`}</h2>
+          <p id="priority-archive-copy">Dejará de aparecer entre tus prioridades activas. Sus vínculos se conservan.</p>
+          {archiveError ? <p className="form-error priority-feedback" role="alert">{archiveError}</p> : null}
+          <footer className="modal-actions">
+            <Button autoFocus disabled={saving} onClick={() => archiveDialog.current?.close()}>Cancelar</Button>
+            <Button tone="primary" disabled={saving} onClick={() => void confirmArchive()}>Archivar</Button>
+          </footer>
+        </dialog>
+      ) : null}
       <ObjectiveContactLinkDialog
         objective={linkingObjective}
         onClose={() => setLinkingObjective(null)}
         onSaved={() => {
           setLinkingObjective(null);
+          setMessage(priorityText.linked);
           void loadObjectives();
         }}
       />
@@ -348,7 +370,7 @@ function ObjectiveContactLinkDialog({
       .catch((error) => {
         if (!active) return;
         setReadError(true);
-        setMessage(error instanceof Error ? error.message : "No pude leer contactos vinculados.");
+        setMessage(priorityError("loadLinks", error));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -390,7 +412,7 @@ function ObjectiveContactLinkDialog({
       });
       onSaved();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No pude guardar vinculos.");
+      setMessage(priorityError("saveLinks", error));
     } finally {
       setSaving(false);
     }
@@ -449,7 +471,7 @@ function ObjectiveContactLinkDialog({
           {readable && !pendingRead && !readError && !filteredContacts.length ? <EmptyValue>sin coincidencias</EmptyValue> : null}
         </div>
 
-        {message ? <div className="modal-message danger-text" role="alert">{message}</div> : null}
+        {message ? <div className="modal-message form-error priority-feedback" role="alert">{message}</div> : null}
         {readError ? <Button disabled={loading} onClick={() => setRetry(value => value + 1)}>Reintentar</Button> : null}
 
         <footer className="modal-actions">
@@ -493,12 +515,4 @@ function compareContactsForObjectivePicker(a: ContactRow, b: ContactRow, selecte
   const selectedB = selectedContactIds.has(b.id);
   if (selectedA !== selectedB) return selectedA ? -1 : 1;
   return (a.display_name || "").localeCompare(b.display_name || "", "es", { sensitivity: "base" });
-}
-
-function readableObjectiveError(error: unknown) {
-  const message = error instanceof Error ? error.message : "No pude guardar el objetivo.";
-  if (message.includes("uq_objectives_user_type_normalized_active")) {
-    return "Ya existe un objetivo activo con ese nombre y tipo.";
-  }
-  return message;
 }

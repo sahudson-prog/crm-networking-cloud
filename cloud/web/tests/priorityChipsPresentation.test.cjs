@@ -14,6 +14,16 @@ test("Objetivos shows three saved priority groups without levels", () => {
   assert.match(objectives, /priorityLevel: objective.priority_level/);
 });
 
+test("archive uses a Coffeecito dialog and all priority errors use controlled copies", () => {
+  const objectives = source("components/ObjectivesPage.tsx");
+  const onboarding = source("components/OnboardingPriorities.tsx");
+  assert.match(objectives, /<dialog ref=\{archiveDialog\}/);
+  assert.doesNotMatch(objectives, /window\.confirm|error\.message/);
+  assert.match(objectives, /priorityError\("archive", error\)/);
+  assert.match(onboarding, /setError\(priorityError/);
+  assert.doesNotMatch(onboarding, /cause\.message/);
+});
+
 test("priority menus use shared accessible navigation and onboarding keeps direct selection", () => {
   const objectives = source("components/ObjectivesPage.tsx");
   assert.match(objectives, /<Menu.Portal>/);
