@@ -156,3 +156,97 @@
   .contact-editor-native .modal-actions > .button { flex: 1 1 auto; min-width: 0; }
   .interaction-when { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* New interaction only; edits retain the existing controls and historical values. */
+.interaction-create-dialog { background: var(--brand-warm-white); }
+.interaction-create-dialog .modal-head p { overflow-wrap: anywhere; }
+.interaction-create-dialog .interaction-editor-body { gap: 16px; }
+.interaction-create-choice-row { display: flex; flex-wrap: wrap; gap: 14px 20px; }
+.interaction-field-label, .interaction-create-dialog .field > span {
+  display: block;
+  color: var(--crm-muted);
+  font-size: 12px;
+  letter-spacing: .045em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.interaction-field-label { margin-bottom: 7px; }
+.interaction-field-label small { margin-inline-start: 6px; font: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.interaction-type-pills, .interaction-direction-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.interaction-create-dialog .interaction-choice-pill {
+  background: var(--interaction-kind-bg, var(--crm-surface));
+  color: var(--crm-text);
+  height: 34px;
+  gap: 4px;
+  padding-inline: 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.interaction-choice-pill > span { display: inline-flex; align-items: center; gap: 5px; }
+.interaction-choice-pill .icon { width: 15px; height: 15px; flex: none; }
+.interaction-choice-pill.message { --interaction-kind-bg: #dcfce7; }
+.interaction-choice-pill.call { --interaction-kind-bg: #fef3c7; }
+.interaction-choice-pill.calendar { --interaction-kind-bg: #e0f2fe; }
+.interaction-choice-pill.manual { --interaction-kind-bg: #edf8ee; }
+.interaction-choice-pill.email { --interaction-kind-bg: #eef2f7; }
+.interaction-create-dialog .interaction-choice-pill[aria-pressed="true"] {
+  border-color: var(--brand-coffee);
+  background: var(--interaction-kind-bg, var(--brand-coffee));
+  box-shadow: inset 0 0 0 1px var(--brand-coffee);
+}
+.interaction-create-dialog .interaction-choice-pill[aria-pressed="true"]:not(.message,.call,.manual,.email,.calendar) {
+  color: var(--brand-warm-white);
+}
+.interaction-create-dialog .interaction-choice-pill[aria-pressed="true"] > span { font-weight: 650; }
+.interaction-create-dialog .modal-actions > .button.primary {
+  background: var(--brand-coffee); color: var(--brand-warm-white); border-color: var(--brand-coffee);
+}
+.interaction-create-when { display: flex; align-items: center; gap: 8px; }
+.interaction-when-control { flex: 1; min-width: 0; }
+.interaction-when-display {
+  width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--crm-field-soft); color: var(--crm-text); border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius); font: inherit; padding: 8px 12px; text-align: start; cursor: pointer;
+}
+.interaction-when-display > .icon { color: var(--crm-muted); height: 17px; width: 17px; flex: none; }
+.interaction-when-mobile { display: none; position: relative; }
+.interaction-when-mobile > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.interaction-when-mobile > input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.interaction-when-display:focus-visible, .interaction-when-mobile:focus-within, .interaction-choice-pill:focus-visible {
+  outline: 2px solid var(--brand-coffee); outline-offset: 2px;
+}
+.interaction-calendar {
+  z-index: 3000; background: var(--brand-warm-white); color: var(--crm-text);
+  border: 1px solid var(--crm-border); border-radius: 12px; padding: 10px; box-shadow: var(--crm-shadow-panel);
+  width: min(278px, calc(100vw - 20px)); max-height: var(--radix-popover-content-available-height); overflow-y: auto;
+}
+.interaction-calendar-head, .interaction-calendar-time { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.interaction-calendar-time { align-items: end; margin-top: 8px; }
+.interaction-calendar-time label { display: grid; gap: 3px; font-size: 12px; }
+.interaction-calendar-time select { min-height: 34px; }
+.interaction-calendar-days {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin-top: 8px;
+}
+.interaction-calendar-days > span { font-size: 12px; color: var(--crm-muted); }
+.interaction-calendar-days > button {
+  border-radius: 6px; min-height: 29px; font: inherit; padding: 0; border: 1px solid transparent;
+  background: none; color: inherit; cursor: pointer;
+}
+.interaction-calendar-days > button:hover { border-color: var(--brand-coffee); }
+.interaction-calendar-days > button[aria-pressed="true"] { background: var(--brand-coffee); color: var(--brand-warm-white); }
+@media (any-pointer: coarse) {
+  .interaction-when-mobile { display: flex; }
+  .interaction-when-desktop { display: none; }
+}
+@media (max-width: 600px) {
+  .interaction-create-dialog .interaction-type-pills { display: grid; grid-template-columns: repeat(3, max-content); }
+  .interaction-create-dialog .interaction-choice-pill { font-size: 12px; padding-inline: 7px; }
+  .interaction-create-dialog .interaction-choice-pill > span { gap: 3px; }
+  .interaction-create-dialog .interaction-choice-pill .icon { width: 13px; height: 13px; }
+  .interaction-create-when { flex-direction: column; align-items: start; }
+  .interaction-when-control { width: 100%; }
+}
+@media (max-width: 359px) {
+  .interaction-create-dialog .interaction-choice-pill { padding-inline: 4px; }
+}

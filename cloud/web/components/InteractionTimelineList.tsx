@@ -97,9 +97,11 @@ function InteractionTimelineItem({
   sources: ExternalInteractionSourceRow[];
 }) {
   const icon = interactionIcon(interaction.interaction_type);
-  const title = interaction.subject || interactionLabelShort(interaction);
+  const subject = interaction.subject?.trim();
   const detail = interaction.user_notes_raw?.trim() || "";
-  const preview = detail.replace(/\s+/g, " ");
+  const firstLine = detail.split(/\r?\n/, 1)[0];
+  const title = subject || (!showContactContext && firstLine) || interactionLabelShort(interaction);
+  const preview = (subject || showContactContext ? detail : detail.slice(firstLine.length)).trim().replace(/\s+/g, " ");
   const sharedTooltip = sharedInteractionTooltip(participants);
   const contacts = contactsForParticipants(participants, contactsById);
 

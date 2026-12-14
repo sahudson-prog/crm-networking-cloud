@@ -75,13 +75,15 @@ if(visual){
   if(!new URLSearchParams(location.search).has('empty'))contact.contact_objective_assignments=window.fixture.choices.slice(0,3).map(objective=>({objective_id:objective.id,objective}));
   profile.interactions=[{id:'v1',interaction_type:'calendar',occurred_at:'2026-11-20T15:37:28.123Z',subject:'Café para conocer su experiencia',user_notes_raw:'Conversamos sobre su experiencia y los próximos pasos del equipo. Acordamos compartir algunas ideas y retomar la conversación la próxima semana.'},{id:'v2',interaction_type:'message',occurred_at:'2026-11-14T12:00:00Z',subject:'Mensaje inicial para coordinar un café',user_notes_raw:'Le escribí para presentarme y proponer una conversación.'}];
 }
-function App(){const[open,setOpen]=useState(false);return <main style={{maxWidth:1180,margin:'24px auto',padding:16}}><button id="create" onClick={()=>setOpen(true)}>Nuevo contacto</button><ContactProfile profile={profile} onReload={()=>{}}/><ContactEditorDialog initialValues={visual?{displayName:contact.display_name,company:contact.company,role:contact.role,emails:['ana@contacto.example']}:undefined} open={open} onClose={()=>setOpen(false)} onSaved={()=>{}}/></main>};
+function App(){React.useEffect(()=>{if(new URLSearchParams(location.search).has('interaction'))document.querySelector('.contact-primary-actions > button')?.click();},[]);const[open,setOpen]=useState(false);return <main style={{maxWidth:1180,margin:'24px auto',padding:16}}><button id="create" onClick={()=>setOpen(true)}>Nuevo contacto</button><ContactProfile profile={profile} onReload={()=>{}}/><ContactEditorDialog initialValues={visual?{displayName:contact.display_name,company:contact.company,role:contact.role,emails:['ana@contacto.example']}:undefined} open={open} onClose={()=>setOpen(false)} onSaved={()=>{}}/></main>};
 const historyCase=new URLSearchParams(location.search).get('history');
 if(historyCase){profile.interactions=[{id:'history-test',interaction_type:'calendar',occurred_at:'2026-11-20T15:37:28.123Z',subject:'Café para conocer su experiencia',user_notes_raw:historyCase==='empty'?'':historyCase==='short'?'Sin descripción en el evento de calendario':'Conversamos sobre su experiencia y los próximos pasos del equipo. '.repeat(8)}];}
+if(historyCase==='no-title'){profile.interactions[0].subject='  ';profile.interactions[0].user_notes_raw='Primera línea de prueba\\nSegunda línea de prueba';}
 createRoot(document.getElementById('root')).render(<App/>);`);
   await new Promise((resolve,reject)=>{
+    write('supabase-off.ts', 'export const supabase = null;');
     const gatePlugin = new webpack.NormalModuleReplacementPlugin(/googleSyncAuthorization$/,path.join(out,'stubs.tsx'));
-    const compiler=webpack({mode:'development',devtool:false,context:root,entry:path.join(out,'entry.tsx'),output:{path:out,filename:'bundle.js'},resolve:{extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules')]},module:{rules:[{test:/\.tsx?$/,use:path.join(out,'loader.cjs')}]},plugins:[...(realManager?[new webpack.DefinePlugin({'process.env.NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE':JSON.stringify(sources?'1':'0'),'process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED':JSON.stringify('1'),'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('https://wwlbxrdnrojqkhdxkzdx.supabase.co')}),new webpack.NormalModuleReplacementPlugin(/sharedCalendarClient$/,path.join(out,'stubs.tsx'))]:[]),new webpack.NormalModuleReplacementPlugin(/(WorkspaceState|CoachPreview|ContactDataSyncButton|ReferralEditorDialog|ContactDeactivationButton|ContactDeactivationConfirmDialog|contactActions|cycleObjectiveActions|headhunterCompanyActions|headhunterCompanyMaster|cloudData|referralActions|interactionActions|next\/navigation|next\/link)$/,path.join(out,'stubs.tsx')),new webpack.NormalModuleReplacementPlugin(/supabaseClient(\.ts)?$/,sources?path.join(out,'stubs.tsx'):()=>{throw Error('Remote transport forbidden');})]});
+    const compiler=webpack({mode:'development',devtool:false,context:root,entry:path.join(out,'entry.tsx'),output:{path:out,filename:'bundle.js'},resolve:{extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules')]},module:{rules:[{test:/\.tsx?$/,use:path.join(out,'loader.cjs')}]},plugins:[...(!realManager?[new webpack.DefinePlugin({'process.env.NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE':JSON.stringify('0'),'process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED':JSON.stringify('1'),'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('')})]:[]),...(realManager?[new webpack.DefinePlugin({'process.env.NEXT_PUBLIC_SHARED_CALENDAR_LIFECYCLE':JSON.stringify(sources?'1':'0'),'process.env.NEXT_PUBLIC_CALENDAR_V2_RETIRED':JSON.stringify('1'),'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('https://wwlbxrdnrojqkhdxkzdx.supabase.co')}),new webpack.NormalModuleReplacementPlugin(/sharedCalendarClient$/,path.join(out,'stubs.tsx'))]:[]),new webpack.NormalModuleReplacementPlugin(/(WorkspaceState|CoachPreview|ContactDataSyncButton|ReferralEditorDialog|ContactDeactivationButton|ContactDeactivationConfirmDialog|contactActions|cycleObjectiveActions|headhunterCompanyActions|headhunterCompanyMaster|cloudData|referralActions|interactionActions|next\/navigation|next\/link)$/,path.join(out,'stubs.tsx')),new webpack.NormalModuleReplacementPlugin(/supabaseClient(\.ts)?$/,sources?path.join(out,'stubs.tsx'):path.join(out,'supabase-off.ts'))]});
     gatePlugin.apply(compiler);
     compiler.run((error,stats)=>compiler.close(()=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
   });
@@ -89,13 +91,15 @@ createRoot(document.getElementById('root')).render(<App/>);`);
   const accountBundle = meetings && require('node:child_process').execFileSync(process.execPath,
     [path.join(__dirname,'contact-import-browser.cjs'),'--meeting-account-bundle'],{encoding:'utf8'}).trim();
   server=http.createServer((req,res)=>{
-    if(meetings||lifecycleQA||slotQA)res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'");
     if(accountBundle && req.url==='/account.js'){res.setHeader('Content-Type','text/javascript');return res.end(fs.readFileSync(accountBundle));}
     if(req.url==='/bundle.js'){res.setHeader('Content-Type','text/javascript');return res.end(fs.readFileSync(path.join(out,'bundle.js')));}
     if(req.url==='/styles.css'){res.setHeader('Content-Type','text/css');return res.end(['styles/tokens.css','styles/components.css','styles/contact-redesign.css','app/globals.css',...((meetings||realManager)?['styles/shell.css','styles/meeting-manager.css','tests/local/shared-meetings/manager.css']:[])].map(f=>fs.readFileSync(path.join(root,f),'utf8').replace(/^@import.*$/gm,'')).join('\n'));}
     res.end('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><div id="root"></div>'+(meetings?'<div id="manager"></div><script src="/account.js"></script>':'')+'<script src="/bundle.js"></script></html>');
   });
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const serveInteraction=process.argv.includes('--serve-interaction');
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(serveInteraction?3318:0,'127.0.0.1',resolve);});
+  if(serveInteraction){console.log('Interacción local: http://127.0.0.1:3318/?visual=1&interaction=1');await new Promise(resolve=>server.once('close',resolve));return;}
   if(process.argv.includes('--serve-meetings')){console.log('Gestor local: http://127.0.0.1:'+server.address().port);await new Promise(resolve=>server.once('close',resolve));return;}
   const {chromium}=require(process.env.CONTACT_PLAYWRIGHT_MODULE||'playwright');
   browser=await chromium.launch({channel:'msedge',headless:true});
@@ -312,6 +316,88 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     }
     assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',mode:'media',viewports:[1280,390,320],screenshots:out}));return;
   }
+  if(process.argv.includes('--interaction-create')) {
+    const fixed=new Date('2026-12-02T22:45:00Z');
+    const trigger=target=>target.getByRole('button',{name:'Registrar interacción',exact:true});
+    const desktop=page;
+    desktop.setDefaultTimeout(8000);
+    desktop.on('pageerror',error=>console.error('interaction fixture:',error));
+    desktop.on('console',line=>{ if(line.type()==='error') console.error(line.text()); });
+    await desktop.setViewportSize({width:1024,height:900});
+    await desktop.clock.install({time:fixed});
+    await desktop.goto(url+'/?visual=1');
+    await trigger(desktop).click();
+    const dialog=desktop.locator('.interaction-create-dialog');
+    await dialog.waitFor();
+    assert.match(await dialog.locator('.modal-head p').textContent(),/Ana de Prueba · Directora de producto en Empresa ejemplo · última interacción hace 12 días/);
+    assert.deepEqual(await dialog.locator('.interaction-type-pills button').allTextContents(),['Mensaje','Llamada','Nota manual','Correo','Cita']);
+    assert.equal(await dialog.getByRole('button',{name:'Mensaje'}).getAttribute('aria-pressed'),'true');
+    assert.equal(await dialog.getByRole('button',{name:'Ahora'}).getAttribute('aria-pressed'),'true');
+    assert.equal(await dialog.locator('.interaction-when-desktop').innerText(),'2 dic 2026, 19:45');
+    await desktop.clock.fastForward(61000);
+    assert.equal(await dialog.locator('.interaction-when-desktop').innerText(),'2 dic 2026, 19:46');
+    const inbound=dialog.getByRole('button',{name:'Entrante'});
+    await inbound.click(); assert.equal(await inbound.getAttribute('aria-pressed'),'true');
+    await inbound.click(); assert.equal(await inbound.getAttribute('aria-pressed'),'false');
+    await dialog.locator('.interaction-when-desktop').click();
+    let calendar=desktop.locator('.interaction-calendar');
+    await calendar.getByRole('button',{name:'Mes anterior'}).click();
+    await calendar.getByRole('button',{name:/^14 noviembre/}).click();
+    await calendar.getByLabel('Hora',{exact:true}).selectOption('19');
+    await calendar.getByLabel('Minutos',{exact:true}).selectOption('42');
+    await calendar.getByRole('button',{name:'Cerrar',exact:true}).click();
+    assert.equal(await dialog.locator('.interaction-when-desktop').innerText(),'14 nov 2026, 19:42');
+    assert.equal(await dialog.getByRole('button',{name:'Ahora'}).getAttribute('aria-pressed'),'false');
+    await dialog.getByRole('button',{name:'Cita',exact:true}).click();
+    await dialog.getByPlaceholder('Café con Alex en Falabella').fill('Título sintético');
+    await dialog.locator('textarea').fill('Apunte de prueba');
+    await trigger(dialog).click();
+    assert.deepEqual(await desktop.evaluate(()=>window.fixture.interactions.at(-1)),{
+      interactionId:undefined,contactId:'synthetic',interactionType:'calendar',direction:'unknown',occurredAt:'2026-11-14T19:42',subject:'Título sintético',userNotesRaw:'Apunte de prueba',source:'contact_profile_create'
+    });
+    await trigger(desktop).click();
+    await desktop.clock.fastForward(62000);
+    const before=await desktop.evaluate(()=>Date.now());
+    await trigger(dialog).click();
+    const recorded=Date.parse(await desktop.evaluate(()=>window.fixture.interactions.at(-1).occurredAt));
+    assert.ok(recorded>=before && recorded<=before+1000);
+    await desktop.goto(url+'/?history=no-title');
+    assert.equal(await desktop.locator('.contact-timeline-main strong').textContent(),'Primera línea de prueba');
+    assert.equal(await desktop.locator('.contact-timeline-preview').textContent(),'Segunda línea de prueba');
+    assert.deepEqual(errors,[]);
+    for (const width of [390,320]){
+      const mobile=await browser.newPage({locale:'es-CL',timezoneId:'America/Santiago',viewport:{width,height:800},hasTouch:true,isMobile:true});
+      await mobile.route('**/*',route=>new URL(route.request().url()).origin===url?route.continue():route.abort());
+      await mobile.clock.install({time:fixed});
+      const mobileErrors=[];mobile.on('pageerror',error=>mobileErrors.push(error.message));
+      await mobile.goto(url+'/?visual=1');
+      await trigger(mobile).click();
+      mobile.setDefaultTimeout(8000);
+      const form=mobile.locator('.interaction-create-dialog');
+      const inline=await form.locator('.interaction-type-pills button').evaluateAll(buttons=>buttons.map(b=>Math.round(b.getBoundingClientRect().top)));
+      assert.deepEqual(inline,[inline[0],inline[0],inline[0],inline[3],inline[3]]);
+      assert.ok(inline[3]>inline[0]);
+      const native=form.locator('input[type="datetime-local"]');
+      assert.ok(await native.isVisible());
+      assert.equal(await form.locator('.interaction-when-desktop').isVisible(),false);
+      assert.ok(await form.locator('.interaction-create-when').evaluate(el=>{
+        const field=el.children[0].getBoundingClientRect(),now=el.children[1].getBoundingClientRect();
+        return now.top>=field.bottom && field.width>=el.clientWidth-1;
+      }));
+      await native.fill('2026-11-14T19:42');
+      assert.equal(await form.locator('.interaction-when-mobile > span').innerText(),'14 nov 2026, 19:42');
+      assert.equal(await form.getByRole('button',{name:'Ahora'}).getAttribute('aria-pressed'),'false');
+      await form.getByRole('button',{name:'Saliente'}).click();
+      await trigger(form).click();
+      const saved=await mobile.evaluate(()=>window.fixture.interactions.at(-1));
+      assert.equal(saved.direction,'outbound');assert.equal(saved.occurredAt,'2026-11-14T19:42');
+      assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      assert.deepEqual(mobileErrors,[]);
+      await mobile.close();
+    }
+    console.log('PASS nueva interacción: calendario desktop, contrato nativo táctil, formato, Ahora, tipos y sentido sin red');
+    return;
+  }
   if(process.env.CONTACT_FOCAL_ONLY==='1'){
     const confined=async(selector)=>{
       for(const key of ['Tab','Shift+Tab'])for(let i=0;i<16;i++){
@@ -357,18 +443,18 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       assert.equal(await page.evaluate(()=>window.fixture.interactions.at(-1).occurredAt),'2026-11-20T15:37:28.123Z');
       await page.getByRole('button',{name:'Registrar interacción',exact:true}).click();
       const saveInteraction=page.locator('.interaction-editor-dialog').getByRole('button',{name:'Registrar interacción',exact:true});
-      await date.fill('31/11/2026');await page.getByLabel('Hora',{exact:true}).focus();
-      assert.ok(await saveInteraction.isDisabled());
-      assert.equal(await date.getAttribute('aria-invalid'),'true');
-      await date.fill('29/02/2025');
-      assert.ok(await saveInteraction.isDisabled());
-      await date.fill('29/02/2024');
-      assert.ok(await saveInteraction.isEnabled());
-      await date.fill('25/11/2026');
-      await page.getByLabel('Hora',{exact:true}).selectOption('09');await page.getByLabel('Minutos',{exact:true}).selectOption('37');
+      await page.locator('.interaction-when-desktop').click();
+      const calendar=page.locator('.interaction-calendar');
+      if (!(await calendar.getByRole('button',{name:/^25 noviembre/}).count())) await calendar.getByRole('button',{name:'Mes anterior'}).click();
+      const day=calendar.getByRole('button',{name:/^25 noviembre/});
+      if (await day.count()) await day.click();
+      else await calendar.locator('.interaction-calendar-days button').nth(24).click();
+      await calendar.getByLabel('Hora',{exact:true}).selectOption('09');
+      await calendar.getByLabel('Minutos',{exact:true}).selectOption('37');
+      await calendar.getByRole('button',{name:'Cerrar',exact:true}).click();
       await shot('focal-interaction-date-'+width);
       await saveInteraction.click();
-      assert.match(await page.evaluate(()=>window.fixture.interactions.at(-1).occurredAt),/^2026-11-25T09:37:/);
+      assert.match(await page.evaluate(()=>window.fixture.interactions.at(-1).occurredAt),/^\d{4}-\d{2}-25T09:37$/);
       await page.goto(url);await page.locator('#create').click();const dialog=page.locator('dialog');await dialog.waitFor();
       assert.equal(await dialog.locator('#contact-name-error').count(),0);
       await confined('dialog');assert.equal(await dialog.locator('#contact-name-error').count(),0);

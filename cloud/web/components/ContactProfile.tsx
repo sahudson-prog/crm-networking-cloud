@@ -21,6 +21,8 @@ import { ContactDataSyncButton, type ContactDataSyncNotice } from "./ContactData
 import { ContactEditorDialog } from "./ContactEditorDialog";
 import { ContactCoffeeDate, useCoffeeHistory } from "./ContactCoffeeDate";
 import { coffeeDateStates, contactCoffeeChoices } from "../lib/trackingModel";
+import { isCalendarDeletedAtSource } from "../lib/interactionState";
+import { groupSourcesByInteraction } from "./InteractionTimelineList";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ContactPrioritiesEditor } from "./ContactPrioritiesEditor";
@@ -48,6 +50,7 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
   const workspace=useWorkspace();
   useEffect(()=>{workspace?.setProfile({profile,onReload});return()=>workspace?.setProfile(null);},[profile,onReload,workspace?.setProfile]);
   const { contact, interactions, interactionParticipants, externalInteractionSources, referrals, todos } = profile;
+  const sourcesByInteraction = useMemo(() => groupSourcesByInteraction(externalInteractionSources), [externalInteractionSources]);
   const emails = contact.contact_emails ?? [];
   const phones = contact.contact_phones ?? [];
   const usableEmails = uniqueMedia(emails.map((item) => item.email), (value) => value.trim().toLowerCase(), isValidEmail);
@@ -250,6 +253,11 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
       <InteractionEditorDialog
         contact={contact}
         interaction={editingInteraction}
+        lastInteractionAt={interactionEditorOpen && !editingInteraction ? interactions.reduce<string | null>((last, item) => {
+          if (!item.occurred_at || isCalendarDeletedAtSource(sourcesByInteraction.get(item.id) ?? [])) return last;
+          const when = Date.parse(item.occurred_at);
+          return when <= Date.now() && (!last || when > Date.parse(last)) ? item.occurred_at : last;
+        }, null) : null}
         open={interactionEditorOpen}
         onClose={() => setInteractionEditorOpen(false)}
         onSaved={onReload}
