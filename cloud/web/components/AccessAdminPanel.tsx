@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  grantUserRole,
   loadAccessAdminModel,
   saveUserPlan,
-  setUserRoleActive,
+  setUserTester,
   type AccessAdminModel,
-  type AccessRole,
   type AccessUser
 } from "../lib/accessAdminActions";
 import {
@@ -23,7 +21,6 @@ import {
 } from "../lib/betaAccessAdminActions";
 import { Button } from "./ui/Button";
 
-type DraftRoleByUser = Record<string, string>;
 type DiagnosticByUser = Record<string, BetaAccessRow | null>;
 type ExpandedCapabilitiesByUser = Record<string, boolean>;
 type AccessFilter =
@@ -67,7 +64,6 @@ const ACCESS_FILTERS: Array<{ label: string; value: AccessFilter }> = [
 export function AccessAdminPanel() {
   const [model, setModel] = useState<AccessAdminModel | null>(null);
   const [allowlistRows, setAllowlistRows] = useState<BetaAccessRow[]>([]);
-  const [draftRoles, setDraftRoles] = useState<DraftRoleByUser>({});
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [query, setQuery] = useState("");
@@ -87,14 +83,7 @@ export function AccessAdminPanel() {
     load();
   }, []);
 
-  const activeRoles = useMemo(() => model?.roles.filter((role) => role.isActive) ?? [], [model]);
   const activePlans = useMemo(() => model?.plans.filter((plan) => plan.isActive) ?? [], [model]);
-  const activeSystemAdminCount = useMemo(
-    () => model?.users.reduce((count, user) => (
-      count + (user.roles.some((role) => role.roleCode === "system_admin" && role.isActive) ? 1 : 0)
-    ), 0) ?? 0,
-    [model]
-  );
   const normalizedEmail = useMemo(() => normalizeAdminEmailInput(email), [email]);
   const rows = useMemo(
     () => buildAccessRows(model, allowlistRows).sort(compareAccessRows),
@@ -133,7 +122,6 @@ export function AccessAdminPanel() {
       ]);
       setModel(nextModel);
       setAllowlistRows(nextAllowlistRows);
-      setDraftRoles(defaultDraftRoles(nextModel.users, nextModel.roles));
       setSelectedRowIds((current) => current.filter((rowId) => (
         buildAccessRows(nextModel, nextAllowlistRows).some((row) => row.rowId === rowId)
       )));
@@ -269,62 +257,23 @@ export function AccessAdminPanel() {
     }
   }
 
-  async function addRole(user: AccessUser) {
-    const roleCode = draftRoles[user.userId];
-    if (!roleCode) return;
-    const role = activeRoles.find((activeRole) => activeRole.roleCode === roleCode);
-    const confirmed = window.confirm(
-      `Asignar rol ${role?.displayName ?? roleCode} a ${user.email || user.fullName || "este usuario"}?`
-    );
-    if (!confirmed) return;
-    setSaving(`role-${user.userId}`);
+  async function changeTester(user: AccessUser, enabled: boolean) {
+    const action = enabled ? "Activar Tester" : "Retirar Tester";
+    if (!window.confirm(action + " para " + (user.email || user.fullName || "este usuario") + "?")) return;
+    setSaving("tester-" + user.userId);
     setMessage("");
     setError("");
     try {
-      await grantUserRole(user.userId, roleCode);
-      setMessage("Rol asignado.");
+      await setUserTester(user.userId, enabled);
+      setDiagnostics((current) => {
+        const next = { ...current };
+        delete next[user.userId];
+        return next;
+      });
+      setMessage(enabled ? "Tester activado." : "Tester retirado.");
       await load();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "No pude asignar el rol.");
-    } finally {
-      setSaving("");
-    }
-  }
-
-  async function toggleRole(user: AccessUser, role: AccessUser["roles"][number], isActive: boolean) {
-    if (!model) return;
-    const roleDefinition = model.roles.find((availableRole) => availableRole.roleCode === role.roleCode);
-    const targetUser = user.email || user.fullName || "este usuario";
-
-    if (!isActive && role.roleCode === "system_admin" && activeSystemAdminCount <= 1) {
-      setMessage("");
-      setError("No puedes desactivar el ultimo administrador sistema.");
-      return;
-    }
-
-    if (!isActive && user.userId === model.currentUserId && role.roleCode === "system_admin") {
-      const typedConfirmation = window.prompt(
-        "Estas desactivando tu propio rol de administrador sistema. Para confirmar, escribe: DESACTIVAR MI ADMIN"
-      );
-      if (typedConfirmation !== "DESACTIVAR MI ADMIN") return;
-    } else {
-      const action = isActive ? "Activar" : "Desactivar";
-      const confirmed = window.confirm(
-        `${action} rol ${roleDefinition?.displayName ?? role.roleCode} para ${targetUser}?`
-      );
-      if (!confirmed) return;
-    }
-
-    const assignmentId = role.assignmentId;
-    setSaving(assignmentId);
-    setMessage("");
-    setError("");
-    try {
-      await setUserRoleActive(assignmentId, isActive);
-      setMessage(isActive ? "Rol activado." : "Rol desactivado.");
-      await load();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "No pude cambiar el rol.");
+      setError(saveError instanceof Error ? friendlyAccessError(saveError.message) : "No pude cambiar el perfil.");
     } finally {
       setSaving("");
     }
@@ -382,7 +331,7 @@ export function AccessAdminPanel() {
       </div>
 
       <p className="meta">
-        Administra acceso beta, usuarios registrados, planes y roles desde una sola tabla.
+        Revisa el acceso, el plan y el perfil de cada cuenta.
       </p>
 
       <div className="access-admin-authorize">
@@ -465,7 +414,7 @@ export function AccessAdminPanel() {
               <th>Cuenta</th>
               <th>Beta</th>
               <th>Plan</th>
-              <th>Roles</th>
+              <th>Perfil</th>
             </tr>
           </thead>
           <tbody>
@@ -505,7 +454,7 @@ export function AccessAdminPanel() {
                 <td>{row.accountStatus || "sin perfil"}</td>
                 <td>{row.betaAccessStatus || "sin perfil"}</td>
                 <td>{displayPlanName(row.planCode, activePlans)}</td>
-                <td><CompactInlineList values={row.roles} emptyValue="sin roles" limit={2} /></td>
+                <td>{profileLabel(row.user)}</td>
               </tr>
             ))}
           </tbody>
@@ -514,14 +463,11 @@ export function AccessAdminPanel() {
 
       <AccessDetailPanel
         activePlans={activePlans}
-        activeRoles={activeRoles}
         diagnostic={selectedDetail?.user ? diagnostics[selectedDetail.user.userId] : undefined}
         diagnosticLoading={diagnosticLoading}
-        draftRole={selectedDetail?.user ? draftRoles[selectedDetail.user.userId] ?? "" : ""}
         expandedCapabilities={selectedDetail?.user ? Boolean(expandedCapabilities[selectedDetail.user.userId]) : false}
         row={selectedDetail}
         saving={saving}
-        onAddRole={addRole}
         onReauthorize={reauthorize}
         onRevoke={revoke}
         onToggleCapabilityExpansion={() => {
@@ -532,8 +478,7 @@ export function AccessAdminPanel() {
           }));
         }}
         onToggleDiagnostic={toggleDiagnostic}
-        onToggleRole={toggleRole}
-        onUpdateDraftRole={(userId, roleCode) => setDraftRoles((current) => ({ ...current, [userId]: roleCode }))}
+        onChangeTester={changeTester}
         onUpdatePlan={updatePlan}
       />
 
@@ -571,37 +516,29 @@ export function AccessAdminPanel() {
 
 function AccessDetailPanel({
   activePlans,
-  activeRoles,
   diagnostic,
   diagnosticLoading,
-  draftRole,
   expandedCapabilities,
   row,
   saving,
-  onAddRole,
   onReauthorize,
   onRevoke,
   onToggleCapabilityExpansion,
   onToggleDiagnostic,
-  onToggleRole,
-  onUpdateDraftRole,
+  onChangeTester,
   onUpdatePlan
 }: {
   activePlans: AccessAdminModel["plans"];
-  activeRoles: AccessRole[];
   diagnostic: BetaAccessRow | null | undefined;
   diagnosticLoading: string;
-  draftRole: string;
   expandedCapabilities: boolean;
   row: AccessTableRow | null;
   saving: string;
-  onAddRole: (user: AccessUser) => void;
   onReauthorize: (row: AccessTableRow) => void;
   onRevoke: (row: AccessTableRow) => void;
   onToggleCapabilityExpansion: () => void;
   onToggleDiagnostic: (row: AccessTableRow) => void;
-  onToggleRole: (user: AccessUser, role: AccessUser["roles"][number], isActive: boolean) => void;
-  onUpdateDraftRole: (userId: string, roleCode: string) => void;
+  onChangeTester: (user: AccessUser, enabled: boolean) => void;
   onUpdatePlan: (user: AccessUser, planCode: string) => void;
 }) {
   if (!row) {
@@ -609,6 +546,7 @@ function AccessDetailPanel({
   }
 
   const user = row.user;
+  const profile = profileLabel(user);
 
   return (
     <section className="access-detail-panel">
@@ -675,44 +613,16 @@ function AccessDetailPanel({
         </label>
 
         <div className="access-detail-section">
-          <span>Roles</span>
-          <div className="access-role-list">
-            {user?.roles.length ? user.roles.map((role) => (
-              <button
-                className={`access-role-pill ${role.isActive ? "active" : ""}`}
-                disabled={saving === role.assignmentId}
-                key={role.assignmentId}
-                onClick={() => onToggleRole(user, role, !role.isActive)}
-                title={role.isActive ? "Desactivar rol" : "Activar rol"}
-                type="button"
-              >
-                {role.roleCode}
-              </button>
-            )) : (
-              <span className="empty">{user ? "sin roles" : "Disponible después del registro"}</span>
-            )}
-          </div>
-        </div>
-
-        <div className="access-detail-section">
-          <span>Agregar rol</span>
-          <div className="access-role-add">
-            <select
-              disabled={!user}
-              value={user ? draftRole : ""}
-              onChange={(event) => {
-                if (user) onUpdateDraftRole(user.userId, event.target.value);
-              }}
+          <span>Perfil</span>
+          <strong>{profile}</strong>
+          {user && (profile === "Usuario" || profile === "Tester") ? (
+            <Button
+              disabled={saving === "tester-" + user.userId || (profile === "Usuario" && row.accessAllowed === false)}
+              onClick={() => onChangeTester(user, profile !== "Tester")}
             >
-              {!user ? <option value="">No aplica</option> : null}
-              {activeRoles.map((role) => (
-                <option key={role.roleCode} value={role.roleCode}>{role.displayName}</option>
-              ))}
-            </select>
-            <Button disabled={!user || saving === `role-${user?.userId}`} icon="plus" onClick={() => user && onAddRole(user)}>
-              Agregar rol
+              {profile === "Tester" ? "Retirar Tester" : "Activar Tester"}
             </Button>
-          </div>
+          ) : null}
         </div>
       </div>
 
@@ -822,26 +732,6 @@ function AccessStatusPill({ status }: { status: BetaAccessRow["allowlistStatus"]
   return (
     <span className={`access-status-pill ${status}`}>
       {betaAllowlistLabel(status)}
-    </span>
-  );
-}
-
-function CompactInlineList({
-  emptyValue,
-  limit,
-  values
-}: {
-  emptyValue: string;
-  limit: number;
-  values: string[];
-}) {
-  if (!values.length) return <span className="access-muted-cell">{emptyValue}</span>;
-  const visibleValues = values.slice(0, limit);
-  const hiddenCount = values.length - visibleValues.length;
-  return (
-    <span className="access-inline-list">
-      {visibleValues.join(" · ")}
-      {hiddenCount > 0 ? ` · +${hiddenCount}` : ""}
     </span>
   );
 }
@@ -959,11 +849,13 @@ function displayPlanName(planCode: string, plans: AccessAdminModel["plans"]) {
   return plans.find((plan) => plan.planCode === planCode)?.displayName ?? planCode;
 }
 
-function defaultDraftRoles(users: AccessUser[], roles: AccessRole[]): DraftRoleByUser {
-  const firstRole = roles.find((role) => role.isActive)?.roleCode ?? "";
-  return Object.fromEntries(users.map((user) => [user.userId, firstRole]));
+function profileLabel(user: AccessUser | undefined): string {
+  if (!user) return "Sin registrar";
+  const current = new Set(user.roles.filter((r) => r.isActive).map((r) => r.roleCode));
+  if (current.has("system_admin")) return "Admin";
+  if (current.has("beta_tester")) return "Tester";
+  return current.has("user") ? "Usuario" : "Sin perfil asignado";
 }
-
 function friendlyAccessError(message: string) {
   if (message.includes("admin.manage_access")) return "Tu usuario no tiene permiso para administrar accesos.";
   if (message.includes("invalid email")) return "Revisa el formato del email.";

@@ -52,6 +52,7 @@ test('normal/admin/loading visibility is fail closed; import gates remain indepe
       account, adminVisible, includeOtherSources: true, redirectPath: '/cuenta', setAccount() {}
     }));
     assert.match(html, /Importar contactos/); assert.match(html, /Importar y sincronizar citas/);
+    assert.equal(html.includes('data-google="true"'), adminVisible === true);
     assert.equal(html.includes('Seleccionar correos'), adminVisible === true);
     assert.equal(html.includes('Citas de Google Calendar'), adminVisible === true);
     assert.doesNotMatch(html, /Incluir al actualizar|Fuentes desde|account-import-data-title/);
@@ -94,4 +95,32 @@ test('admin reader accepts only active, currently valid system admin role; error
   result = {data:null,error:Error('read failed')}; await assert.rejects(h.readAccountAdminVisibility('synthetic-owner'));
   assert.ok(filters.some(([key,value]) => key === 'role_code' && value === 'system_admin'));
   assert.ok(filters.some(([key,value]) => key === 'user_id' && value === 'synthetic-owner'));
+});
+
+test('advanced import sections accept a current Admin or Tester profile only', async () => {
+  let roleFilter;
+  const q = { select() { return this; }, eq() { return this; },
+    in(key, values) { assert.equal(key, 'role_code'); roleFilter = Array.from(values); return this; },
+    then(resolve) { return Promise.resolve({ data: [{ is_active: true, starts_at: '2020-01-01', expires_at: null,
+      app_roles: { is_active: true } }], error: null }).then(resolve); }
+  };
+  const h = load('lib/accountAdminVisibility.ts', { './supabaseClient': { supabase: { from() { return q; } } } });
+  assert.equal(await h.readAccountAdminVisibility('fixture', true), true);
+  assert.deepEqual(roleFilter, ['system_admin', 'beta_tester']);
+});
+
+test('file-only contact import renders Desde archivo and never renders Desde Google', () => {
+  const dependencies = Object.fromEntries([...readFileSync(new URL('../components/ContactImportDialog.tsx', import.meta.url), 'utf8').matchAll(/from "([^"]+)"/g)].map(m => [m[1], {}]));
+  const h = load('components/ContactImportDialog.tsx', { ...dependencies,
+    react: React, 'lucide-react': {},
+    './ImportDialogFrame': { ImportDialogFrame: ({ children }) => React.createElement('section', null, children) },
+    './ImportTabs': { ImportTabs: ({ items, labels }) => React.createElement('div', null,
+      items.map(i => React.createElement('button', { key: i, type: 'button' }, labels[i]))) },
+    './VCardImportPanel': { VCardImportPanel: () => React.createElement('div', null, 'vCard y CSV') },
+    './VCardHelp': { VCardHelp: () => null }
+  }, '\nexport { ContactImportDialog };');
+  const html = renderToStaticMarkup(React.createElement(h.ContactImportDialog, { google: { enabled: false }, onClose() {} }));
+  assert.match(html, /Desde archivo/);
+  assert.match(html, /vCard y CSV/);
+  assert.doesNotMatch(html, /Desde Google/);
 });

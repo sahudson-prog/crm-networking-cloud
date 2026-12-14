@@ -81,7 +81,7 @@ export async function loadAccessAdminModel(): Promise<AccessAdminModel> {
         planCode: access?.plan_code ?? "",
         roles: (rolesByUser.get(profile.id) ?? []).map((role) => ({
           assignmentId: role.id,
-          isActive: role.is_active,
+          isActive: assignmentIsCurrent(role) && roles.some((definition) => definition.roleCode === role.role_code && definition.isActive),
           roleCode: role.role_code
         })),
         userId: profile.id
@@ -94,39 +94,24 @@ export async function saveUserPlan(userId: string, planCode: string) {
   if (!supabase) throw new Error("Supabase no esta configurado.");
   await requireCurrentUserCapability("admin.manage_access", "administrar accesos");
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("user_access_profiles")
-    .upsert({
-      account_status: "active",
-      beta_access_status: "approved",
-      plan_code: planCode,
-      user_id: userId
-    });
+    .update({ plan_code: planCode || null })
+    .eq("user_id", userId)
+    .select("user_id")
+    .single();
   if (error) throw error;
+  if (!data) throw new Error("El usuario no tiene un perfil de acceso existente.");
 }
 
-export async function grantUserRole(userId: string, roleCode: string) {
+export async function setUserTester(userId: string, enabled: boolean) {
   if (!supabase) throw new Error("Supabase no esta configurado.");
   await requireCurrentUserCapability("admin.manage_access", "administrar accesos");
 
-  const { error } = await supabase
-    .from("user_role_assignments")
-    .insert({
-      assignment_reason: "Asignado desde Mantencion admin",
-      role_code: roleCode,
-      user_id: userId
-    });
-  if (error) throw error;
-}
-
-export async function setUserRoleActive(assignmentId: string, isActive: boolean) {
-  if (!supabase) throw new Error("Supabase no esta configurado.");
-  await requireCurrentUserCapability("admin.manage_access", "administrar accesos");
-
-  const { error } = await supabase
-    .from("user_role_assignments")
-    .update({ is_active: isActive })
-    .eq("id", assignmentId);
+  const { error } = await supabase.rpc("admin_set_user_tester_v1", {
+    p_user_id: userId,
+    p_enabled: enabled
+  });
   if (error) throw error;
 }
 
@@ -197,10 +182,16 @@ async function selectCapabilities(): Promise<AccessCapability[]> {
 async function selectRoleAssignments() {
   const { data, error } = await supabase!
     .from("user_role_assignments")
-    .select("id,user_id,role_code,is_active")
+    .select("id,user_id,role_code,is_active,starts_at,expires_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as Array<{ id: string; is_active: boolean; role_code: string; user_id: string }>;
+  return (data ?? []) as Array<{ id: string; is_active: boolean; role_code: string; user_id: string; starts_at: string; expires_at: string | null }>;
+}
+
+function assignmentIsCurrent(assignment: { is_active: boolean; starts_at: string; expires_at: string | null }) {
+  const now = Date.now();
+  return assignment.is_active && Date.parse(assignment.starts_at) <= now
+    && (assignment.expires_at === null || Date.parse(assignment.expires_at) > now);
 }
 
 function groupBy<T>(items: T[], getKey: (item: T) => string) {
