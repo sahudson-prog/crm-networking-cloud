@@ -51,6 +51,11 @@ export async function rehearse({sql,file,request,equal,denied,docker,name}){
  denied(()=>available(ids[1],'manager_status'),/CAL_DENIED/);
  assert.match(run('07b-member',ids[1]),/\nf\n|^f\n/m);
  equal(available(ids[0]),'true');equal(available(ids[1]),'false');
+ if(process.argv.includes('--access-profiles')){
+   await (await import('./access_profiles_postgres_cases.mjs')).testAccessProfiles({sql,file,request,equal,denied,docker,name,ids});
+   assert.match(run('06-stop'),/PASS/);equal(state(),'t|f|f');
+   equal(available(ids[0]),'false');equal(available(ids[1]),'false');return;
+ }
  assert.match(run('05-expand',ids[1]),/PASS/);equal(available(ids[1]),'true');denied(()=>run('05-expand',ids[1]),/duplicate key/);
  assert.match(run('07-status'),/PASS/);assert.match(run('06-stop'),/PASS/);equal(state(),'t|f|f');equal(available(ids[0]),'false');assert.match(run('07-status'),/PASS/);
  console.log('PASS: PROD installation OFF, negative atomic cutover, old writer denied, isolated canary/expansion and emergency OFF.');

@@ -16,7 +16,7 @@ begin
      or has_function_privilege('authenticated','public.calendar_manual_sync_v2(uuid,uuid,text,jsonb)','EXECUTE')
   then raise exception 'STOP: expected CAL-SHARED PROD cutover'; end if;
   if md5((select replace(prosrc,chr(13),'') from pg_proc
-           where oid=to_regprocedure('public.merge_contacts_deep_r2b(uuid,text,uuid,uuid[],jsonb,text)')))
+           where oid=to_regprocedure('public.merge_contacts_deep(uuid,uuid[],jsonb,text)')))
      is distinct from '04441a9192e318cff60aa001439cc128'
   then raise exception 'STOP: contact merge differs from PR74 final baseline'; end if;
 end $baseline$;
