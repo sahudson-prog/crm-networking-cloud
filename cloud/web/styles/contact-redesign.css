@@ -174,7 +174,7 @@
 .interaction-field-label small { margin-inline-start: 6px; font: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .interaction-type-pills, .interaction-direction-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .interaction-create-dialog .interaction-choice-pill {
-  background: var(--interaction-kind-bg, var(--crm-surface));
+  background: var(--crm-surface);
   color: var(--crm-text);
   height: 34px;
   gap: 4px;
@@ -182,6 +182,9 @@
   border-radius: 999px;
   white-space: nowrap;
   font-size: 13px;
+}
+.interaction-create-dialog .interaction-type-pills .interaction-choice-pill {
+  transition-property: border-color, transform;
 }
 .interaction-choice-pill > span { display: inline-flex; align-items: center; gap: 5px; }
 .interaction-choice-pill .icon { width: 15px; height: 15px; flex: none; }
@@ -207,11 +210,12 @@
 .interaction-when-display {
   width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   background: var(--crm-field-soft); color: var(--crm-text); border: 1px solid var(--crm-border);
-  border-radius: var(--crm-radius); font: inherit; padding: 8px 12px; text-align: start; cursor: pointer;
+  border-radius: var(--crm-radius); font: inherit; font-size: 14px; font-weight: 400; line-height: 1.35;
+  font-variant-numeric: tabular-nums; padding: 8px 12px; text-align: start; cursor: pointer;
 }
 .interaction-when-display > .icon { color: var(--crm-muted); height: 17px; width: 17px; flex: none; }
 .interaction-when-mobile { display: none; position: relative; }
-.interaction-when-mobile > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.interaction-when-mobile > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 .interaction-when-mobile > input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .interaction-when-display:focus-visible, .interaction-when-mobile:focus-within, .interaction-choice-pill:focus-visible {
   outline: 2px solid var(--brand-coffee); outline-offset: 2px;

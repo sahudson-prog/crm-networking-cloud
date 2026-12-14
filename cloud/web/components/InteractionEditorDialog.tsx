@@ -199,7 +199,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
                   {[DIRECTIONS[1], DIRECTIONS[0]].map(({ value, label }) => <Button key={value} className="interaction-choice-pill"
                     aria-pressed={direction === value} disabled={saving}
                     onClick={() => setDirection(previous => previous === value ? "unknown" : value)}>
-                    <Icon name={value === "inbound" ? "arrowLeft" : "arrowRight"} />{label}
+                    {label}
                   </Button>)}
                 </div>
               </div>

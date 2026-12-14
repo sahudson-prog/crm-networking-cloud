@@ -331,7 +331,21 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     await dialog.waitFor();
     assert.match(await dialog.locator('.modal-head p').textContent(),/Ana de Prueba · Directora de producto en Empresa ejemplo · última interacción hace 12 días/);
     assert.deepEqual(await dialog.locator('.interaction-type-pills button').allTextContents(),['Mensaje','Llamada','Nota manual','Correo','Cita']);
-    assert.equal(await dialog.getByRole('button',{name:'Mensaje'}).getAttribute('aria-pressed'),'true');
+    const messagePill=dialog.getByRole('button',{name:'Mensaje'});
+    const callPill=dialog.getByRole('button',{name:'Llamada'});
+    const background=el=>getComputedStyle(el).backgroundColor;
+    assert.equal(await messagePill.getAttribute('aria-pressed'),'true');
+    assert.equal(await messagePill.evaluate(background),'rgb(220, 252, 231)');
+    for (const pill of await dialog.locator('.interaction-type-pills button[aria-pressed="false"]').all())
+      assert.equal(await pill.evaluate(background),'rgb(255, 255, 255)');
+    await callPill.click();
+    await desktop.clock.fastForward(200);
+    assert.equal(await messagePill.evaluate(background),'rgb(255, 255, 255)');
+    assert.equal(await callPill.evaluate(background),'rgb(254, 243, 199)');
+    assert.equal(await dialog.locator('.interaction-direction-pills svg').count(),0);
+    const typography=el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight];};
+    assert.deepEqual(await dialog.locator('.interaction-when-desktop').evaluate(typography),
+      await dialog.getByPlaceholder('Café con Alex en Falabella').evaluate(typography));
     assert.equal(await dialog.getByRole('button',{name:'Ahora'}).getAttribute('aria-pressed'),'true');
     assert.equal(await dialog.locator('.interaction-when-desktop').innerText(),'2 dic 2026, 19:45');
     await desktop.clock.fastForward(61000);
@@ -379,6 +393,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       assert.ok(inline[3]>inline[0]);
       const native=form.locator('input[type="datetime-local"]');
       assert.ok(await native.isVisible());
+      assert.equal(await form.locator('.interaction-when-mobile > span').evaluate(el=>getComputedStyle(el).fontSize),'14px');
       assert.equal(await form.locator('.interaction-when-desktop').isVisible(),false);
       assert.ok(await form.locator('.interaction-create-when').evaluate(el=>{
         const field=el.children[0].getBoundingClientRect(),now=el.children[1].getBoundingClientRect();
