@@ -83,7 +83,7 @@ export function AccountPage({ view = "full" }: { view?: "full" | "google-onboard
         const { data, error } = await supabase!.auth.getSession();
         if (error) throw error;
         const allowed = data.session?.user.id
-          ? await readAccountAdminVisibility(data.session.user.id) : false;
+          ? await readAccountAdminVisibility(data.session.user.id, true) : false;
         if (mounted && request === generation) setAdminVisible(allowed);
       } catch {
         if (mounted && request === generation) setAdminVisible(false);
@@ -423,14 +423,14 @@ function GoogleImportSection({
           <AccountDataBlock title="Contactos">
             <ContactImportButton contactsDestination={accountSettings}
               google={{
-                enabled: contactsEligibility === "enabled",
+                enabled: showAdvanced && contactsEligibility === "enabled",
                 authorizationRedirectPath: redirectPath,
                 googleAccessToken: account.googleAccessToken,
                 googleCapabilityAvailable: googleServices.contacts,
                 googleConnectionLoading: account.googleConnectionLoading || account.googleAuthorizationVerifying,
                 googleDisabledReason: googleImportDisabledReason(account, "contacts"),
                 onResumeImportHandled: () => setResumeAction(null),
-                resumeImport: resumeAction === "import_contacts"
+                resumeImport: showAdvanced && resumeAction === "import_contacts"
               }}
             />
           </AccountDataBlock>

@@ -72,9 +72,9 @@ function ContactImportDialog({ google: suppliedGoogle, onClose, contactsDestinat
     <ImportResult receipt={receipt} onDone={finish} destination={contactsDestination ? <a className="button primary" href="/contactos">Ver contactos</a> : undefined} />
   </ImportDialogFrame>;
   return <ImportDialogFrame title="Importar contactos" onClose={onClose} busy={busy}>
-    {google.enabled && <ImportTabs id={id} label="Método de importación" items={["file", "google"] as const} labels={{ file: "Desde archivo", google: "Desde Google" }} value={method} disabled={busy} onChange={setMethod} />}
+    <ImportTabs id={id} label="Método de importación" items={google.enabled ? ["file", "google"] as const : ["file"] as const} labels={{ file: "Desde archivo", google: "Desde Google" }} value={google.enabled ? method : "file"} disabled={busy} onChange={setMethod} />
     <div className={`contact-import-content${!google.enabled || method === "file" ? " contact-file-mode" : ""}`}>
-      <div className="contact-import-file-panel" hidden={google.enabled && method !== "file"} role={google.enabled ? "tabpanel" : undefined} aria-labelledby={google.enabled ? `${id}-file` : undefined} id={`${id}-file-panel`}>
+      <div className="contact-import-file-panel" hidden={google.enabled && method !== "file"} role="tabpanel" aria-labelledby={`${id}-file`} id={`${id}-file-panel`}>
         <VCardImportPanel onBusy={setBusy} onResult={setReceipt} presentation="dialog" sourceHelp={<VCardHelp inline />} />
       </div>
       {google.enabled && <div className="contact-import-google-panel" hidden={method !== "google"} role="tabpanel" aria-labelledby={`${id}-google`} id={`${id}-google-panel`}>
