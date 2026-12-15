@@ -9542,8 +9542,6 @@ code {
 .recent-contact-tile > .meta { grid-column: 2; line-height: 1.25; overflow-wrap: anywhere; }
 .recent-contact-tile > .recent-contact-state { grid-column: 2; grid-row: 3; justify-self: end; white-space: normal; overflow-wrap: anywhere; text-align: right; }
 .recent-contact-history .contact-history-panel .panel-title { min-width: 0; overflow-wrap: anywhere; }
-.recent-contact-history .contact-history-panel > .panel-header { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; }
-.recent-contact-history .contact-history-panel > .panel-header > .toolbar { width: auto; min-width: 0; justify-self: end; flex-wrap: nowrap; }
 .recent-contact-name-link { color: var(--brand-coffee); font-size: 1.2em; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Active process, used only in Objetivos. */

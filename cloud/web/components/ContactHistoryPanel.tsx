@@ -18,15 +18,9 @@ export function ContactHistoryPanel({ interactions, participants, sources, expan
   const participantsByInteraction = useMemo(() => groupParticipantsByInteraction(participants), [participants]);
   const sourcesByInteraction = useMemo(() => groupSourcesByInteraction(sources), [sources]);
   return <section className="panel contact-interactions-panel contact-history-panel">
-    <div className={onRegister ? "panel-header contact-history-header-actions" : "panel-header"}>
-      <div className="contact-history-heading">
-        <h2 className="panel-title">Historia{titleSuffix}</h2>
-        {onRegister ? <Button className="contact-history-register" tone="primary" icon="plus" onClick={onRegister}>Registrar interacción</Button> : null}
-      </div>
-      <div className="toolbar">
-        <Button aria-label="Expandir todas" icon="expand" onClick={() => setExpanded(new Set(interactions.map(item => item.id)))} square />
-        <Button aria-label="Contraer todas" icon="collapse" onClick={() => setExpanded(new Set())} square />
-      </div>
+    <div className="panel-header contact-history-heading">
+      <h2 className="panel-title">Historia{titleSuffix}</h2>
+      {onRegister ? <Button className="contact-history-register" tone="primary" icon="plus" onClick={onRegister}>Registrar interacción</Button> : null}
     </div>
     <InteractionTimelineList expandedIds={expanded} interactions={interactions} participantsByInteraction={participantsByInteraction}
       sourcesByInteraction={sourcesByInteraction} onEdit={onEdit} coffeeDateInteractionId={coffeeDateInteractionId}
