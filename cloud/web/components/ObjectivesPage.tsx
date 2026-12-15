@@ -185,7 +185,7 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
       {cycleReady ? <>
       <section className={`objectives-priorities ${showOpportunities ? "" : "panel structural-priorities functional-block"}`} aria-labelledby="priorities-title">
         <div className="panel-header">
-          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError || (!editorOpen ? message : "")} onRetry={() => void loadObjectives()} /></h2>
+          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
         </div>
         <p className="priority-chip-intro">Estas prioridades guiarán tu proceso actual. Podrás etiquetar contactos y oportunidades y darles seguimiento.</p>
         <div className="contacts-status-toolbar objectives-status-toolbar">
