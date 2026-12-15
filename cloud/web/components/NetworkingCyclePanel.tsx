@@ -76,6 +76,8 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   const closeDialog = useRef<HTMLDialogElement>(null);
   const active = cycles.find((cycle) => cycle.status === "active") ?? null;
   const showActiveBanner = mode === "objectives" && active !== null;
+  // With no cached active cycle, wait for a confirmed absence before showing the three plans.
+  const showPlanGrid = mode !== "objectives" || (resolved && !loading && !stale);
   const needsConfiguration = Boolean(active && !active.started_at);
   const ready = Boolean(active?.started_at && !stale);
   const hasHistory = cycles.some((cycle) => cycle.status === "closed");
@@ -297,7 +299,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             </Menu.Root> : <Button className="networking-process-action" disabled={working || stale || loading} onClick={openCreate} tone="primary">Comenzar proceso</Button>}
           </div>
         </article>
-      ) : <div className="networking-plan-grid">
+      ) : showPlanGrid ? <div className="networking-plan-grid">
         <article className={`networking-plan ${active ? "is-active" : ""}`}>
           <div className="networking-plan-heading">
             <BriefcaseBusiness className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
@@ -337,8 +339,8 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de marca personal" /> : notices.has("PERSONAL_BRAND") ? "✓ Te avisaremos" : "Avísame"}
           </Button> : null}
         </article>
-      </div>}
-      {noticeError && !showActiveBanner ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
+      </div> : loading ? <ViewSkeleton kind="list" rows={1} label="Objetivo actual" /> : null}
+      {noticeError && !showActiveBanner && showPlanGrid ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
         <Button disabled={noticesLoading || noticeWorking} onClick={() => void loadNotices()}>Actualizar</Button>
       </div> : null}
       {noticeInformation ? (

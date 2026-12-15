@@ -43,8 +43,21 @@ let browser, page;
   page=await context.newPage(); const errors=[];
   page.on('pageerror', e => {errors.push(e.message); console.error(e.message);});
   page.setDefaultTimeout(9000);
+  for (const [scenario, result] of [['active','banner'],['empty','cards'],['failed','error']]) {
+    await page.goto(origin+'/?surface=objectives&case='+scenario+'&hold-cycle'+(scenario==='failed'?'&fail-cycle':''));
+    const panel=page.locator('.networking-cycle-panel');
+    await panel.getByRole('heading',{name:/Mis objetivos/}).waitFor();
+    assert.equal(await panel.locator('.networking-plan').count(),0,'no cards before the cycle read settles: '+scenario);
+    assert.equal(await panel.locator('.networking-active-banner').count(),0);
+    await panel.getByRole('status',{name:'Objetivo actual',exact:true}).waitFor();
+    await page.evaluate(()=>window.dispatchEvent(new Event('fixture:release-cycle')));
+    if(result==='banner') await panel.locator('.networking-active-banner').waitFor();
+    else if(result==='cards') await panel.locator('.networking-plan').last().waitFor();
+    else await panel.getByRole('button',{name:'Reintentar',exact:true}).waitFor();
+    assert.equal(await panel.locator('.networking-plan').count(),result==='cards'?3:0);
+  }
   await page.goto(origin+'/?surface=objectives&case=empty');
-  await page.getByRole('heading',{name:/Mis objetivos/}).waitFor();
+  await page.locator('.networking-plan').last().waitFor();
   assert.equal(await page.locator('.networking-plan').count(),3);
   assert.equal(await page.locator('.networking-plan-notice').filter({hasText:'Avísame'}).count(),2);
   await page.goto(origin+'/?surface=objectives&case=active');
