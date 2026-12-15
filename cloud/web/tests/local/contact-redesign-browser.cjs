@@ -34,7 +34,7 @@ export async function saveContactFromEditor(input){window.fixture.saves.push(inp
 export const deactivateContacts=async()=>{};export const updateContactFlags=async()=>{};export const updateContactNetworkingStatus=async()=>{};
 export const dismissReferrals=async()=>{};export const dismissInteraction=async()=>{};
 export async function saveInteractionFromEditor(input){window.fixture.interactions.push(input);}
-export const OBJECTIVE_TYPES=[{value:'industry',label:'Industria'}];export const objectivePriorityLabel=x=>x;export const objectiveTypeLabel=x=>'Industria';
+export const OBJECTIVE_TYPES=[{value:'INDUSTRY',label:'Industria'}];export const objectivePriorityLabel=x=>x;export const objectiveTypeLabel=x=>'Industria';
 export const readObjectives=async()=>{if(window.fixture.failRead)throw Error('simulated read');return window.fixture.choices;};
 export async function setContactObjectiveAssignments(input){if(window.fixture.failPriority)throw Error('simulated');window.fixture.assignments.push(input);}
 export default function Link({children,href,...props}){return <a href={href} {...props}>{children}</a>}
@@ -64,12 +64,12 @@ createRoot(document.getElementById('manager')).render(<MeetingManager savedConta
   else write('entry.tsx', `import React,{useState} from 'react';import{createRoot}from'react-dom/client';
 import{ContactEditorDialog}from ${imp('components/ContactEditorDialog.tsx')};
 import{ContactProfile}from ${imp('components/ContactProfile.tsx')};
-window.fixture={saves:[],interactions:[],assignments:[],choices:[{id:'p1',objective_name:'Prioridad de prueba',objective_type:'industry',priority_level:'MEDIUM'},{id:'p2',objective_name:'Una prioridad con un nombre extenso para comprobar el ajuste de los chips',objective_type:'industry',priority_level:'MEDIUM'}]};
+window.fixture={saves:[],interactions:[],assignments:[],choices:[{id:'p1',objective_name:'Prioridad de prueba',objective_type:'INDUSTRY',is_active:true,priority_level:'MEDIUM'},{id:'p2',objective_name:'Una prioridad con un nombre extenso para comprobar el ajuste de los chips',objective_type:'INDUSTRY',is_active:true,priority_level:'MEDIUM'}]};
 const contact={id:'synthetic',display_name:'Contacto de prueba',company:'Empresa de prueba',role:'Cargo de prueba',networking_status:'Pendiente',networking_focus:true,is_headhunter:false,contact_emails:[],contact_phones:[],contact_objective_assignments:[]};
 const profile={contact,interactions:[{id:'i1',interaction_type:'message',occurred_at:'2026-11-24T12:00:00Z',subject:'Título extenso que debe verse completo sin recortar información importante',user_notes_raw:'Una nota larga para comprobar que la historia contraída permite leer dos líneas completas en móvil sin perder acceso al resto del contenido. '.repeat(4)}],interactionParticipants:[],externalInteractionSources:[],referrals:[],todos:[]};
 const visual=new URLSearchParams(location.search).has('visual');
 if(visual){
-  window.fixture.choices=['Fintech','Retail','Gerencia de Operaciones','Consultoría'].map((name,i)=>({id:'v'+i,objective_name:name,objective_type:'industry',priority_level:'MEDIUM'}));
+  window.fixture.choices=['Fintech','Retail','Gerencia de Operaciones','Consultoría'].map((name,i)=>({id:'v'+i,objective_name:name,objective_type:'INDUSTRY',is_active:true,priority_level:'MEDIUM'}));
   const media=new URLSearchParams(location.search).get('media');
   Object.assign(contact,{display_name:'Ana de Prueba',company:'Empresa ejemplo',role:'Directora de producto',is_headhunter:!new URLSearchParams(location.search).has('person'),contact_emails:media==='none'?[]:media==='multi'?[{email:'ana@contacto.example'},{email:'otra@contacto.example'},{email:'ANA@contacto.example'},{email:'no-es-correo'}]:[{email:'ana@contacto.example'}],contact_phones:media==='none'?[]:media==='multi'?[{phone:'+56 9 1234 5678'},{phone:'+56 9 8765 4321'},{phone:'+56912345678'},{phone:'12'}]:[{phone:'+56 9 1234 5678'}]});
   if(!new URLSearchParams(location.search).has('empty'))contact.contact_objective_assignments=window.fixture.choices.slice(0,3).map(objective=>({objective_id:objective.id,objective}));
