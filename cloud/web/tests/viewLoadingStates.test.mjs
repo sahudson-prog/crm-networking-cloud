@@ -7,6 +7,7 @@ import React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import {renderToStaticMarkup} from 'react-dom/server';
 import * as Popover from '@radix-ui/react-popover';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as icons from 'lucide-react';
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((ok,no)=>{resolve=ok;reject=no;});return {promise,resolve,reject};};
@@ -26,6 +27,7 @@ const {ViewSkeleton}=load('components/ui/ViewSkeleton.tsx',{});
 const Button=({children,onClick,disabled,...props})=>React.createElement('button',{onClick,disabled,'aria-label':props['aria-label']},children);
 const {OperationStatus}=load('components/ui/OperationStatus.tsx',{react:React,'@radix-ui/react-popover':Popover,'lucide-react':icons,
   '../../lib/operationState':load('lib/operationState.ts',{}),'./Button':{Button}});
+const messages=load('lib/priorityMessages.ts',{'./readDiagnostics.ts':{reportReadFailure(){}}});
 const Panel=({title,children})=>React.createElement('section',null,React.createElement('h2',null,title),children);
 const Icon=()=>null;
 // Deterministic hook lifecycle: actual component effects and reads, controlled promises,
@@ -155,7 +157,7 @@ test('Tutorial priorities: no false deselection during first read; errors retry 
   const model=load('lib/onboardingPriorities.ts',{});
   const Component=load('components/OnboardingPriorities.tsx',{
     ...common(h),'./ui/Icon':{Icon},'../lib/indicatorReads':{peekSharedView:()=>null},
-    '../lib/onboardingPriorities':model,
+    '../lib/onboardingPriorities':model,'../lib/priorityMessages':messages,
     '../lib/cycleObjectiveActions':{readObjectives:()=>read.promise,saveObjective:async()=>{writes++;}}
   }).OnboardingPriorities;
   const props={onReadyChange(){},onBusyChange(){}};
@@ -228,7 +230,7 @@ test('Tutorial progress failure is retryable without replaying the contact move;
 test('Objectives: stable sections, no false empty priorities, read error and recovery',async()=>{
   const h=hooks();let priorities=deferred();const Cycle=()=>null;
   const Component=load('components/ObjectivesPage.tsx',{
-    ...common(h),'../lib/viewCycleRead':{peekViewCycle:()=>null},'../lib/indicatorReads':{peekSharedView:()=>null},
+    ...common(h),'@radix-ui/react-dropdown-menu':Menu,'../lib/priorityMessages':messages,'../lib/viewCycleRead':{peekViewCycle:()=>null},'../lib/indicatorReads':{peekSharedView:()=>null},
     '../lib/cycleObjectiveActions':{readObjectives:()=>priorities.promise,objectiveTypeLabel:t=>t},
     '../lib/cloudData':{},'../lib/format':{},'./ui/EmptyValue':{EmptyValue:({children})=>React.createElement('p',null,children)},
     './ui/Icon':{Icon},'./NetworkingCyclePanel':{NetworkingCyclePanel:Cycle},'./OpportunityBoard':{OpportunityBoard:()=>null},'./OpportunityEditor':{OpportunityEditor:()=>null}
@@ -237,15 +239,15 @@ test('Objectives: stable sections, no false empty priorities, read error and rec
   const cycle=find(tree,n=>n.type===Cycle);cycle.props.onReadyChange(true);cycle.props.onLoadingChange(false);
   tree=h.render(Component,{showOpportunities:false});assert.match(html(tree),/view-skeleton/);
   priorities.reject(Error('technical'));await tick();tree=h.render(Component,{showOpportunities:false});
-  assert.match(html(tree),/No pudimos leer Prioridades/);assert.doesNotMatch(html(tree),/sin prioridades/);
+  assert.match(html(tree),/No pudimos cargar las prioridades/);assert.doesNotMatch(html(tree),/Agregar prioridad en/);
   priorities=deferred();find(tree,n=>n.type===Button&&n.props['aria-label']==='Reintentar lectura de Prioridades').props.onClick();h.render(Component,{showOpportunities:false});
-  priorities.resolve([]);await tick();assert.match(html(h.render(Component,{showOpportunities:false})),/sin prioridades/);
+  priorities.resolve([]);await tick();const screen=html(h.render(Component,{showOpportunities:false}));assert.match(screen,/Agregar prioridad en/);assert.doesNotMatch(screen,/No pudimos cargar las prioridades|view-skeleton/);
 });
 
 test('Cycle cards: first read is not an inactive plan; slow notices do not block the real objective',async()=>{
   const h=hooks(),cycle=deferred(),notices=deferred();
   const Component=load('components/NetworkingCyclePanel.tsx',{
-    ...common(h),'lucide-react':{BriefcaseBusiness:Icon,Handshake:Icon,Megaphone:Icon},'./ui/Icon':{Icon},
+    ...common(h),'@radix-ui/react-dropdown-menu':Menu,'../lib/readDiagnostics':{reportReadFailure(){}},'lucide-react':{BriefcaseBusiness:Icon,Handshake:Icon,Megaphone:Icon},'./ui/Icon':{Icon},
     '../lib/networkingCycles':{localDateTimeValue:()=> '2026-11-18T12:00'},
     '../lib/networkingCycleModel':{NETWORKING_CYCLE_RESULTS:[]},'../lib/networkingCycleCloseFlow':{createCycleCloseFlow:()=>()=>{}},
     '../lib/networkingPlanNotice':{readMyNetworkingPlanNotices:()=>notices.promise},'../lib/networkingPlanNoticeFlow':{},

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeNetworkingDataRevision, getNetworkingDataRevision, getServerNetworkingDataRevision } from "../lib/networkingDataRevision";
-import { BriefcaseBusiness, Handshake, Megaphone } from "lucide-react";
+import { BriefcaseBusiness, EllipsisVertical, Handshake, Megaphone } from "lucide-react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   adoptConfirmedOwnClose, closeNetworkingCycle, localDateTimeValue,
   readNetworkingCycles, startNetworkingCycle, type NetworkingCycle
@@ -12,13 +13,14 @@ import { createCycleCloseFlow } from "../lib/networkingCycleCloseFlow";
 import { readMyNetworkingPlanNotices, requestNetworkingPlanNotice, withdrawNetworkingPlanNotice } from "../lib/networkingPlanNotice";
 import { reconcileNetworkingPlanNotice, type FutureNetworkingPlan } from "../lib/networkingPlanNoticeFlow";
 import { cycleDateError, cycleInputMax, cycleCloseInputMin, cycleStartFromDate, firstSelectableStartInstant, localDateTimeCandidates, localDateTimeToIso,
-  timezoneOffsetLabel, type RepeatedTimeChoice } from "../lib/networkingCycleTime";
+  cycleDay, timezoneOffsetLabel, type RepeatedTimeChoice } from "../lib/networkingCycleTime";
 import { Button } from "./ui/Button";
 import { Icon } from "./ui/Icon";
 import { readHistoryPolicy, type HistoryPolicy } from "../lib/historyPolicy";
 import { readViewCycle, peekViewCycle } from "../lib/viewCycleRead";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OperationStatus } from "./ui/OperationStatus";
+import { reportReadFailure } from "../lib/readDiagnostics";
 
 function suggestedName() {
   return `Búsqueda laboral · ${new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date())}`;
@@ -35,7 +37,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   onLoadingChange?: (loading: boolean) => void;
   title?: string;
   className?: string;
-  mode?: "standard" | "onboarding";
+  mode?: "standard" | "onboarding" | "objectives";
 }) {
   const dataRevision = useSyncExternalStore(subscribeNetworkingDataRevision, getNetworkingDataRevision, getServerNetworkingDataRevision);
   const loadVersion = useRef(0);
@@ -73,10 +75,16 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   const createDialog = useRef<HTMLDialogElement>(null);
   const closeDialog = useRef<HTMLDialogElement>(null);
   const active = cycles.find((cycle) => cycle.status === "active") ?? null;
+  const showActiveBanner = mode === "objectives" && active !== null;
+  // With no cached active cycle, wait for a confirmed absence before showing the three plans.
+  const showPlanGrid = mode !== "objectives" || (resolved && !loading && !stale);
   const needsConfiguration = Boolean(active && !active.started_at);
   const ready = Boolean(active?.started_at && !stale);
   const hasHistory = cycles.some((cycle) => cycle.status === "closed");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const displayName = active?.cycle_name || "Búsqueda laboral";
+  const activeStart = showActiveBanner && active?.started_at
+    ? cycleDay(active.started_at, active.timezone_name || "UTC") : null;
   const previousClosedAt = cycles.filter((cycle) => cycle.status === "closed" && cycle.closed_at)
     .reduce<string | null>((latest, cycle) => !latest || Date.parse(cycle.closed_at!) > Date.parse(latest)
       ? cycle.closed_at : latest, null);
@@ -104,7 +112,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
 
   function openCreate() {
     setPolicy(null);
-    void readHistoryPolicy(timezone).then(setPolicy).catch(e => setError(e.message));
+    void readHistoryPolicy(timezone).then(setPolicy).catch(cause => setError(messageFor(cause)));
     setStart(localDateTimeValue().slice(0, 10));
     setResetStatus(false);
     setClearFocus(false);
@@ -264,11 +272,34 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   }
 
   return (
-    <section className={`networking-cycle-panel ${className}`} aria-labelledby="my-cycle-title">
+    <section className={`networking-cycle-panel ${showActiveBanner ? "has-active-objective" : ""} ${className}`} aria-labelledby="my-cycle-title">
       <div className="panel-header">
         <h2 className="panel-title" id="my-cycle-title"><Icon name="target" /> {title}<OperationStatus label={title} resolved={resolved} busy={loading || working} confirming={working} error={error || (stale ? "El ciclo cambió. Revisa el estado antes de continuar." : "")} onRetry={() => void load()} /></h2>
       </div>
-      <div className="networking-plan-grid">
+      {showActiveBanner ? (
+        <article className="networking-active-banner">
+          <p className="networking-active-eyebrow">Encontrar tu próximo trabajo</p>
+          <h3 className="networking-active-title">{displayName}</h3>
+          <p className="networking-active-meta">{activeStart && active?.started_at ? (
+            <>Día {activeStart.day} · desde el <time dateTime={activeStart.date}>{activeStart.label}</time></>
+          ) : <>Inicio: {formatDate(active?.started_at ?? null, active?.timezone_name ?? null)}</>}</p>
+          <div className="networking-active-actions">
+            <span className="networking-active-badge">Activo</span>
+            {active?.started_at ? <Menu.Root modal={false}>
+              <Menu.Trigger asChild>
+                <Button square className="networking-active-trigger" aria-label="Acciones del proceso" disabled={working || stale}>
+                  <EllipsisVertical size={18} aria-hidden="true" />
+                </Button>
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Content className="priority-context-menu" align="end" sideOffset={6} collisionPadding={8}>
+                  <Menu.Item className="priority-context-item" onSelect={openClose}>Finalizar proceso</Menu.Item>
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root> : <Button className="networking-process-action" disabled={working || stale || loading} onClick={openCreate} tone="primary">Comenzar proceso</Button>}
+          </div>
+        </article>
+      ) : showPlanGrid ? <div className="networking-plan-grid">
         <article className={`networking-plan ${active ? "is-active" : ""}`}>
           <div className="networking-plan-heading">
             <BriefcaseBusiness className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
@@ -308,8 +339,8 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de marca personal" /> : notices.has("PERSONAL_BRAND") ? "✓ Te avisaremos" : "Avísame"}
           </Button> : null}
         </article>
-      </div>
-      {noticeError ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
+      </div> : loading ? <ViewSkeleton kind="list" rows={1} label="Objetivo actual" /> : null}
+      {noticeError && !showActiveBanner && showPlanGrid ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
         <Button disabled={noticesLoading || noticeWorking} onClick={() => void loadNotices()}>Actualizar</Button>
       </div> : null}
       {noticeInformation ? (
@@ -368,7 +399,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
         </dialog>
       ) : null}
       {closing && active ? (
-        <dialog ref={closeDialog} className="modal-card networking-process-dialog" aria-labelledby="close-process-title"
+        <dialog ref={closeDialog} className={showActiveBanner ? "modal-card networking-process-dialog objectives-close-dialog" : "modal-card networking-process-dialog"} aria-labelledby="close-process-title"
           onCancel={(event) => { if (closeSubmitPending.current) event.preventDefault(); }} onClose={() => setClosing(false)}>
           <header className="modal-head">
             <h2 id="close-process-title">Finalizar proceso</h2>
@@ -427,7 +458,8 @@ function messageFor(cause: unknown) {
   if (message.includes("cycle_end_invalid")) return "El fin debe ser posterior al inicio y no puede estar en el futuro.";
   if (message.includes("cycle_start_invalid")) return "El inicio no puede estar en el futuro.";
   if (message.includes("cycle_start_outside_policy")) return "El inicio supera el límite vigente o está en el futuro. Vuelve a abrir el formulario para actualizar el límite.";
-  return message;
+  reportReadFailure("networkingCycle.ui", cause);
+  return "No pudimos guardar el ciclo.";
 }
 
 function candidatesFor(value: string, timezone: string) {

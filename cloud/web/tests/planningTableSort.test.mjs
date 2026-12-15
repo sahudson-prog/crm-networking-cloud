@@ -8,19 +8,18 @@ function load(name,deps={}) {
  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/'+name+'.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,require:n=>deps[n]??{}});
  return module.exports;
 }
-const {NETWORKING_STATUSES}=load('contactActions');
-const {OBJECTIVE_PRIORITIES}=load('cycleObjectiveActions');
-const {sortPriorityRows,sortHeadhunterRows,planningDate}=load('planningTableSort',{'./contactActions':{NETWORKING_STATUSES},'./cycleObjectiveActions':{OBJECTIVE_PRIORITIES}});
+const {NETWORKING_STATUSES}=load('networkingStatuses');
+const {sortPriorityRows,sortHeadhunterRows,planningDate}=load('planningTableSort',{'./contactActions':{NETWORKING_STATUSES}});
 const p=(id,props={})=>({objectiveId:id,objectiveName:id,objectiveType:'INDUSTRY',priorityLevel:'HIGH',contactCount:2,focusContactCount:2,coffeeCount:1,lastInteractionAt:null,daysSinceLastInteraction:null,networkingStatus:'Pendiente',...props});
 const h=(id,props={})=>({domain:id,contactCount:2,contactIds:[],interactionIds:[],status:'Pendiente',lastInteractionAt:null,daysSince:null,type:'',subject:'',...props});
 const ids=rows=>Array.from(rows,r=>r.objectiveId??r.domain);
-test('BF07 initial order applies all successive ties and stable identity without mutation',()=>{
+test('initial order is alphabetical regardless of historic level or activity',()=>{
  const rows=[p('opp'),p('coffee',{coffeeCount:2}),p('count',{contactCount:10}),p('b'),p('a'),p('low',{priorityLevel:'LOW',contactCount:0,coffeeCount:0})];
  const before=JSON.stringify(rows);const counts=new Map([['opp',1]]);
- assert.deepEqual(ids(sortPriorityRows(rows,counts,null)),['a','b','count','coffee','opp','low']);assert.equal(JSON.stringify(rows),before);
+ assert.deepEqual(ids(sortPriorityRows(rows,counts,null)),['a','b','coffee','count','low','opp']);assert.equal(JSON.stringify(rows),before);
 });
-test('BF07 every manual column replaces initial priority ordering, ascending and descending',()=>{
- const columns={objectiveName:['Alfa','Zulu'],objectiveType:['COMPANY','ROLE'],priorityLevel:['LOW','HIGH'],contactCount:[2,10],coffeeCount:[2,10],lastInteractionAt:['2025-12-31T23:00:00Z','2026-01-01T00:00:00Z'],networkingStatus:['Contactado','Cita concretada']};
+test('every visible manual column replaces alphabetical ordering, ascending and descending',()=>{
+ const columns={objectiveName:['Alfa','Zulu'],objectiveType:['COMPANY','ROLE'],contactCount:[2,10],coffeeCount:[2,10],lastInteractionAt:['2025-12-31T23:00:00Z','2026-01-01T00:00:00Z'],networkingStatus:['Contactado','Cita concretada']};
  for(const [key,[low,high]] of Object.entries(columns)){
   const rows=[p('a',{priorityLevel:'LOW',[key]:high}),p('b',{priorityLevel:'HIGH',[key]:low})];
   assert.deepEqual(ids(sortPriorityRows(rows,undefined,{key,direction:'asc'})),['b','a'],key);assert.deepEqual(ids(sortPriorityRows(rows,undefined,{key,direction:'desc'})),['a','b'],key);

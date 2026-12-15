@@ -184,10 +184,10 @@ const DIAGNOSTIC_TABLES: DiagnosticTableConfig[] = [
     table: "contact_phones"
   },
   {
-    columns: ["id", "objective_name", "objective_type", "priority_level", "objective_description", "is_active", "created_at", "updated_at"],
+    columns: ["id", "objective_name", "objective_type", "objective_description", "is_active", "created_at", "updated_at"],
     defaultOrder: "objective_name",
     label: "Usuario · Objetivos",
-    searchColumns: ["objective_name", "objective_type", "priority_level", "objective_description"],
+    searchColumns: ["objective_name", "objective_type", "objective_description"],
     table: "objectives"
   },
   {
@@ -536,10 +536,15 @@ export function DataDiagnosticsPanel() {
 async function loadRows(config: DiagnosticTableConfig, query: string) {
   if (!supabase) return [];
   const search = sanitizeSearch(query);
+  const columns = config.columns.join(",");
+  const objectiveJoin = ",objective:objectives!inner(objective_type)";
   let request = supabase
     .from(config.table)
-    .select(config.columns.join(","))
+    .select(columns + (config.table === "contact_objective_assignments" ? objectiveJoin : ""))
     .limit(MAX_DIAGNOSTIC_ROWS);
+
+  if (config.table === "objectives") request = request.in("objective_type", ["INDUSTRY", "COMPANY", "ROLE"]);
+  if (config.table === "contact_objective_assignments") request = request.in("objective.objective_type", ["INDUSTRY", "COMPANY", "ROLE"]);
 
   if (config.defaultOrder) {
     request = request.order(config.defaultOrder, { ascending: false });
@@ -558,9 +563,11 @@ async function loadTableSummaries(tables: DiagnosticTableConfig[]): Promise<Diag
   if (!supabase) return [];
   const client = supabase;
   return Promise.all(tables.map(async (table) => {
-    const { count, error } = await client
-      .from(table.table)
-      .select("*", { count: "exact", head: true });
+    let request = client.from(table.table).select(table.table === "contact_objective_assignments"
+      ? "objective:objectives!inner(objective_type)" : "*", { count: "exact", head: true });
+    if (table.table === "objectives") request = request.in("objective_type", ["INDUSTRY", "COMPANY", "ROLE"]);
+    if (table.table === "contact_objective_assignments") request = request.in("objective.objective_type", ["INDUSTRY", "COMPANY", "ROLE"]);
+    const { count, error } = await request;
 
     return {
       error: error?.message ?? "",

@@ -128,6 +128,8 @@ prevalece sobre ambos y conserva detalle y reintento de lectura en un popover.
 No usa temporizadores para declarar exito. El control es un boton con nombre
 accesible, estado polite y aria-busy; respeta movimiento reducido.
 
+Excepcion de Prioridades: no muestra el check verde, porque ya comunica el resultado con la confirmacion propia de la accion. Conserva la espera y el indicador si falla la lectura.
+
 Lo reutilizan Contactos/Empresas/Referidos, Estados/Oportunidades/Interacciones,
 Prioridades/Headhunters, el ciclo de Objetivos y las tablas/tableros del tutorial.
 Los mensajes normales de espera o de movimientos guardados no ocupan una franja.
@@ -207,6 +209,8 @@ Objetivos usa bloques por tipo, filas seleccionables, acciones contextuales visi
 El diálogo de importación de contactos reutiliza `ContactImportDialog`. Mantiene hasta 720 px de ancho. En «Desde archivo» la altura sigue a la ayuda y al proveedor seleccionados hasta el alto del viewport menos 24 px; si no cabe, se desplazan las instrucciones y «Subir archivo» queda visible. Cancelar el selector conserva el modal. `VCardHelp` dispone las ayudas de proveedor en tabs secundarias. La superficie Warm White, el CTA Espresso y los bordes suaves mantienen la jerarquía. Para quién ve cada opción, ver [PRODUCT.md](PRODUCT.md#visibilidad-de-importaciones).
 
 El patrón modal compartido usa `.modal-backdrop` y `.modal-card`, con header, cuerpo y footer de acciones. Los diálogos se adaptan por clases específicas como editor de contacto, editor de interacción, preview de sync o fusión de contactos.
+
+Registrar y editar interacciones reutilizan un solo formulario y un solo selector de fecha y hora. Las pantallas que lo abren no duplican campos ni estilos. Edición conserva los valores guardados y sus acciones propias.
 
 Los botones principales suelen ir a la derecha del footer, con acción primaria oscura. Las acciones destructivas usan tono rojo cuando están implementadas como botón o texto de advertencia.
 

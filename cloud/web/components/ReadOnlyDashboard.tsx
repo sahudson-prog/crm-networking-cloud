@@ -92,7 +92,7 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
   const homeChartModel=useMemo(()=>{if(view!=="home"||modeled.failed)return null;if(homeHH==="all"&&!homeGrouped)return model;try{return snapshot?buildTracking(snapshot,{...defaultTrackingFilters,headhunters:homeHH,groupHeadhunters:homeGrouped}):null;}catch{return null;}},[view,model,modeled.failed,snapshot,homeHH,homeGrouped]);
-  const objectives = useMemo<ObjectiveRow[]>(() => (snapshot?.priorities ?? []).map(p => ({
+  const objectives = useMemo<ObjectiveRow[]>(() => (snapshot?.priorities ?? []).filter(p => p.objective_type !== "FUNCTION").map(p => ({
     ...p, objective_name_normalized: p.objective_name, objective_description: "", is_active: true, created_at: "", updated_at: ""
   })), [snapshot]);
   const contactFilterValues = useMemo<ContactFilters>(() => ({ ...DEFAULT_CONTACT_FILTERS,

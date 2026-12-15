@@ -111,11 +111,15 @@ function actionFixture({ changeVersion = false, changeVersionOnce = false, rpcEr
     result_note: null, company: null, application_url: null, voided_at: null, updated_at: '2026-01-01T00:00:00Z' }));
   const links = Array.from({ length: 1201 }, (_, i) => ({ user_id: 'synthetic-owner',
     opportunity_id: rows[0].id, contact_id: `contact-${String(i).padStart(4, '0')}` }));
-  const tables = { opportunities: rows, opportunity_contacts: links, opportunity_objectives: [], opportunity_interactions: [],
+  const tables = { opportunities: rows, opportunity_contacts: links, opportunity_objectives: [
+      { user_id: 'synthetic-owner', opportunity_id: rows[0].id, objective_id: 'priority-1', objective: {objective_type:'COMPANY'} },
+      { user_id: 'synthetic-owner', opportunity_id: rows[0].id, objective_id: 'historic', objective: {objective_type:'FUNCTION'} }
+    ], opportunity_interactions: [],
     contacts: [{ id: 'contact-1', user_id: 'synthetic-owner', display_name: 'One', is_active: true },
       { id: 'contact-2', user_id: 'synthetic-owner', display_name: 'Two', is_active: true }],
     objectives: [{ id: 'priority-1', user_id: 'synthetic-owner', cycle_id: 'cycle', objective_name: 'Priority',
-      objective_type: 'COMPANY', priority_level: 'HIGH', is_active: true }],
+      objective_type: 'COMPANY', priority_level: 'HIGH', is_active: true },
+      { id: 'historic', user_id: 'synthetic-owner', cycle_id: 'cycle', objective_name: 'Historic', objective_type: 'FUNCTION', is_active: true }],
     interaction_participants: [
       { id: 'participant-1', user_id: 'synthetic-owner', contact_id: 'contact-1', interaction_id: 'interaction-1' },
       { id: 'participant-2', user_id: 'synthetic-owner', contact_id: 'contact-2', interaction_id: 'interaction-1' },
@@ -146,7 +150,7 @@ function actionFixture({ changeVersion = false, changeVersionOnce = false, rpcEr
           const mismatch = columns === 'id,updated_at' && (changeVersion || (changeVersionOnce && versionReads++ === 0));
           const data = (tables[table] ?? []).filter((row) => predicates.every((predicate) => predicate(row)))
             .sort((a, b) => { for (const key of orders) { const result = String(a[key]).localeCompare(String(b[key])); if (result) return result; } return 0; })
-            .slice(from, to + 1).map((row) => Object.fromEntries(columns.split(',').map((key) => [key,
+            .slice(from, to + 1).map((row) => Object.fromEntries(columns.split(',').map((key) => key.startsWith('objective:objectives(') ? ['objective', row.objective] : [key,
               mismatch && key === 'updated_at' ? 'changed' : row[key]])));
           return Promise.resolve({ data: failTable === table ? null : data,
             count: (tables[table] ?? []).filter((row) => predicates.every((predicate) => predicate(row))).length,
@@ -172,6 +176,7 @@ function actionFixture({ changeVersion = false, changeVersionOnce = false, rpcEr
     if (name === './interactionState') return load('interactionState', () => { throw new Error('Unexpected visibility import'); });
     if (name === './supabaseClient') return { supabase: client };
     if (name === './opportunityModel') return model;
+    if (name === './readModel') return load('readModel', () => { throw new Error('Unexpected read model import'); });
     if (name === './opportunityDiagnostics') return diagnostics;
     if (name === './networkingCycles') return {
       expectedNetworkingContext: async () => ({ cycleId: noCycle ? null : 'cycle', token: 'synthetic-token' }),
@@ -212,6 +217,14 @@ test('real read action rejects fields/relations from different versions', async 
   await assert.rejects(actions.readOpportunities(), /opportunity_version_changed/);
 });
 
+test('opportunity snapshots retain historical links for saving without counting them in product', async () => {
+  const { actions } = actionFixture();
+  const row = (await actions.readOpportunities('opp-0000'))[0];
+  assert.deepEqual(Array.from(row.objective_ids).sort(), ['historic','priority-1']);
+  assert.deepEqual(Array.from(row.hidden_objective_ids), ['historic']);
+  assert.equal(row.visible_objective_count, 1);
+});
+
 test('relation reads isolate a failed source and never treat it as a successful empty list', async () => {
   const { actions } = actionFixture({ failTable: 'objectives' });
   const choices = await actions.readOpportunityChoices();
@@ -236,8 +249,9 @@ test('priority choices supply the fields used by the existing grouped selector',
   const choices = await actions.readOpportunityChoices();
   assert.equal(choices.objectives.status, 'fulfilled');
   assert.deepEqual(choices.objectives.value[0], {
-    id: 'priority-1', objective_name: 'Priority', objective_type: 'COMPANY', priority_level: 'HIGH'
+    id: 'priority-1', objective_name: 'Priority', objective_type: 'COMPANY'
   });
+  assert.equal(choices.objectives.value.length, 1);
 });
 
 test('interaction choices require a selected participant, deduplicate, and allow no contacts', async () => {

@@ -8,6 +8,7 @@ import { ObjectiveSelector } from "./ObjectiveSelector";
 import { Button } from "./ui/Button";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OpportunityFailure } from "../lib/opportunityDiagnostics";
+import type { ObjectiveRow } from "../lib/readModel";
 
 export type OpportunityEditorRequest = {
   opportunity?: Opportunity;
@@ -43,8 +44,7 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
   const interactionVersion = useRef(0);
   const [draft, setDraft] = useState<OpportunityInput>(() => initialDraft(request ?? {}));
   const [contacts, setContacts] = useState<{ id: string; display_name: string }[]>([]);
-  const [objectives, setObjectives] = useState<{ id: string; objective_name: string;
-    objective_type: "COMPANY" | "INDUSTRY" | "ROLE" | "FUNCTION"; priority_level: "HIGH" | "MEDIUM" | "LOW" }[]>([]);
+  const [objectives, setObjectives] = useState<Pick<ObjectiveRow, "id" | "objective_name" | "objective_type">[]>([]);
   const [contactQuery, setContactQuery] = useState("");
   const [contactRead, setContactRead] = useState<{ request: OpportunityEditorRequest; status: "ready" | "failed" } | null>(null);
   const [interactions, setInteractions] = useState<{ id: string; subject: string | null; interaction_type: string; occurred_at: string | null }[]>([]);
@@ -197,7 +197,7 @@ export function OpportunityEditor({ request, onClose, onSaved }: {
             failed={interactionFailed || interactionLoading} disabled={!draft.contactIds.length} />
         <ObjectiveSelector choices={objectives} choicesLoading={loading}
           choicesError={failedChoices.includes("Prioridades") ? "No pudimos cargar Prioridades. Reintenta abrir el editor." : ""}
-          selectedObjectiveIds={draft.objectiveIds} disabled={loading || failedChoices.includes("Prioridades")}
+          selectedObjectiveIds={draft.objectiveIds} hiddenObjectiveIds={request?.opportunity?.hidden_objective_ids} disabled={loading || failedChoices.includes("Prioridades")}
           onChange={(objectiveIds) => setDraft((current) => ({ ...current, objectiveIds }))} />
       </fieldset>
       {error ? <p role="alert" className="opportunity-editor-feedback danger-text">{error}</p> : null}

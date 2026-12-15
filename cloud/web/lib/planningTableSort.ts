@@ -1,10 +1,9 @@
 import { NETWORKING_STATUSES } from "./contactActions";
-import { OBJECTIVE_PRIORITIES } from "./cycleObjectiveActions";
 import type { ObjectiveMetricRow } from "./objectiveMetrics";
 import type { HeadhunterCompanyRow } from "./readModel";
 
 export type SortSelection<Key extends string> = { key: Key; direction: "asc" | "desc" };
-export type PrioritySortKey = "objectiveName" | "objectiveType" | "priorityLevel" | "opportunities" | "contactCount" | "coffeeCount" | "lastInteractionAt" | "networkingStatus";
+export type PrioritySortKey = "objectiveName" | "objectiveType" | "opportunities" | "contactCount" | "coffeeCount" | "lastInteractionAt" | "networkingStatus";
 export type HeadhunterSortKey = "domain" | "contactCount" | "status" | "lastInteractionAt" | "daysSince" | "type" | "subject";
 const stableId = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const text = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
@@ -18,17 +17,12 @@ function compare(a: string | number | null, b: string | number | null): number {
   if (b === null) return 1;
   return typeof a === "number" && typeof b === "number" ? a - b : text(String(a), String(b));
 }
-function priority(value: ObjectiveMetricRow["priorityLevel"]) {
-  const index = OBJECTIVE_PRIORITIES.findIndex(p => p.value === value);
-  return index < 0 ? 0 : OBJECTIVE_PRIORITIES.length - index;
-}
 const status = (value: string) => NETWORKING_STATUSES.indexOf(value as typeof NETWORKING_STATUSES[number]);
 
 export function sortPriorityRows(rows: readonly ObjectiveMetricRow[], opportunityCounts: ReadonlyMap<string, number> | undefined,
   selection: SortSelection<PrioritySortKey> | null, supplementalUnavailable = false): ObjectiveMetricRow[] {
   const opportunities = (row: ObjectiveMetricRow) => opportunityCounts?.get(row.objectiveId) ?? 0;
   const value = (row: ObjectiveMetricRow, key: PrioritySortKey): string | number | null => {
-    if (key === "priorityLevel") return priority(row.priorityLevel);
     if (key === "opportunities") return opportunities(row);
     if (key === "lastInteractionAt") return supplementalUnavailable ? null : planningDate(row.lastInteractionAt);
     if (key === "networkingStatus") return supplementalUnavailable ? null : status(row.networkingStatus);
@@ -37,8 +31,7 @@ export function sortPriorityRows(rows: readonly ObjectiveMetricRow[], opportunit
   return [...rows].sort((a, b) => {
     const order = selection
       ? compare(value(a, selection.key), value(b, selection.key)) * (selection.direction === "asc" ? 1 : -1)
-      : priority(b.priorityLevel) - priority(a.priorityLevel)
-        || opportunities(a) - opportunities(b) || a.coffeeCount - b.coffeeCount || a.contactCount - b.contactCount;
+      : text(a.objectiveName, b.objectiveName);
     return order || stableId(a.objectiveId, b.objectiveId);
   });
 }

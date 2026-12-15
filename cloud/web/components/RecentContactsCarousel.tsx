@@ -11,6 +11,7 @@ import type { InteractionRow } from "../lib/readModel";
 import { CoffeeWithoutAppointmentMark, useCoffeeHistory } from "./ContactCoffeeDate";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
+import { groupSourcesByInteraction, latestVisibleInteractionAt } from "./InteractionTimelineList";
 import { Button } from "./ui/Button";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 
@@ -138,6 +139,7 @@ function RecentContactHistory({ id }: { id: string }) {
       titleSuffix={<>{" "}<Link className="recent-contact-name-link" prefetch={false}
         href={`/contactos?contactId=${encodeURIComponent(id)}`}>{data.contact.display_name || "Sin nombre"}</Link></>} />
     <InteractionEditorDialog contact={data.contact} interaction={editing} open={Boolean(editing)}
+      lastInteractionAt={editing ? latestVisibleInteractionAt(data.interactions, groupSourcesByInteraction(data.sources)) : null}
       onClose={() => setEditing(null)} onSaved={() => setRetry(value => value + 1)} />
   </div>;
 }

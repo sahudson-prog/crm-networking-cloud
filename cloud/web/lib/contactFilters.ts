@@ -1,6 +1,6 @@
 import { NETWORKING_STATUSES } from "./contactActions";
 import { cleanContactCompany, cleanContactRole } from "./format";
-import type { ContactListRow, ContactRow, ObjectiveRow } from "./readModel";
+import { isProductObjectiveType, type ContactListRow, type ContactRow, type ObjectiveRow } from "./readModel";
 
 export type TriState = "all" | "true" | "false";
 
@@ -91,7 +91,7 @@ export function objectiveOptionsForContacts(contacts: ContactRow[]) {
 export function objectivesForContact(contact: ContactRow | ContactListRow) {
   return (contact.contact_objective_assignments ?? [])
     .map((assignment) => assignment.objective)
-    .filter((objective): objective is ObjectiveRow => Boolean(objective));
+    .filter((objective): objective is ObjectiveRow => !!objective && isProductObjectiveType(objective.objective_type));
 }
 
 export function headhunterDomainsForContact(contact: ContactRow | ContactListRow) {
@@ -138,6 +138,5 @@ function objectiveTypeOrder(type: string) {
   if (type === "COMPANY") return 0;
   if (type === "INDUSTRY") return 1;
   if (type === "ROLE") return 2;
-  if (type === "FUNCTION") return 3;
   return 4;
 }

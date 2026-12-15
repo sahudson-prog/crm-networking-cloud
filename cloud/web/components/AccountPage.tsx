@@ -46,6 +46,7 @@ import { MeetingManagerEntry } from "./MeetingManager";
 import { IcsImportPanel } from "./IcsImportPanel";
 import { useInteractionSyncPreferences } from "./InteractionSyncPreferencesProvider";
 import { StartingPointFields } from "./StartingPointFields";
+import { NetworkingCyclePanel } from "./NetworkingCyclePanel";
 import { useOnboarding } from "./OnboardingProvider";
 import { Button } from "./ui/Button";
 import { Icon, type IconName } from "./ui/Icon";
@@ -213,6 +214,7 @@ export function AccountPage({ view = "full" }: { view?: "full" | "google-onboard
         <StartingPointFields
           mode="account"
         />
+        <NetworkingCyclePanel title="Mis objetivos" />
       </section>
 
       {isOnboardingTestResetAvailable() ? (

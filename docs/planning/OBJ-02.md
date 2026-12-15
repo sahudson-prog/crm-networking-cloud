@@ -74,7 +74,7 @@ La primera versión no incluye panel, envíos, campañas, seguimiento de cambios
 ### Prioridades
 
 - El concepto actual visible como `Objetivos` pasa a llamarse `Prioridades`.
-- Conserva los tipos estructurados actuales: empresa, industria, cargo y función.
+- Alcance original: empresa, industria, cargo y función. Para la regla vigente de Prioridades y el tratamiento histórico de Función, ver [DOMAIN_MODEL.md](../DOMAIN_MODEL.md).
 - Conserva su rol como etiquetas operativas asociables a contactos.
 - Las Prioridades también podrán vincularse a Oportunidades.
 - Deben pertenecer al ciclo de objetivo correspondiente para no mezclar etapas históricas distintas.

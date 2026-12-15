@@ -6,7 +6,7 @@ import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { operationPhase, type OperationState } from "../../lib/operationState";
 import { Button } from "./Button";
 
-export function OperationStatus({ label, ...state }: OperationState & { label: string }) {
+export function OperationStatus({ label, showConfirmation = true, ...state }: OperationState & { label: string; showConfirmation?: boolean }) {
   const phase = operationPhase(state);
   const confirming = Boolean(state.confirming);
   const previousPhase = useRef(phase);
@@ -24,17 +24,17 @@ export function OperationStatus({ label, ...state }: OperationState & { label: s
       clearTimeout(timer.current);
       setConfirmed(false);
     }
-    if (!newlyConfirmed) return;
+    if (!showConfirmation || !newlyConfirmed) return;
     clearTimeout(timer.current);
     setConfirmed(true);
     timer.current = setTimeout(() => setConfirmed(false), 3000);
-  }, [phase, state.resolved, confirming]);
+  }, [phase, state.resolved, confirming, showConfirmation]);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const visible = phase !== "ready" || confirmed;
+  const visible = phase !== "ready" || (showConfirmation && confirmed);
   const text = phase === "error" ? state.error! : phase === "busy" ? "Verificando los datos." : "Datos confirmados.";
   const Glyph = phase === "error" ? CircleAlert : phase === "busy" ? LoaderCircle : CircleCheck;
   return <span className="operation-status" data-phase={visible ? phase : "idle"}>
-    <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{label}: {text}</span>
+    <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{showConfirmation || phase !== "ready" ? label + ": " + text : ""}</span>
     {/* Expiry removes the icon, not a focused control or an open detail. */}
     {visible || focused || open ? <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>

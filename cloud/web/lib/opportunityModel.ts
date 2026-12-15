@@ -50,6 +50,8 @@ export type Opportunity = {
   updated_at: string;
   contact_ids: string[];
   objective_ids: string[];
+  hidden_objective_ids?: string[];
+  visible_objective_count?: number;
   interaction_ids: string[];
   visible_interaction_count?: number;
 };

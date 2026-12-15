@@ -40,11 +40,14 @@
 .contact-priority-popover .objective-selector-group > span { text-transform: none; font-size: 12px; font-weight: 500; }
 .contact-priority-popover .objective-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 12px; padding: 5px 10px; }
 .contact-priority-popover .objective-chip.active, .contact-editor-priorities .objective-chip.active { background: var(--crm-status-agendado-soft); color: var(--crm-positive); border-color: var(--crm-border); font-weight: 500; }
-.contact-primary-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 8px; }
-.contact-primary-actions > .button { min-height: 40px; text-decoration: none; }
-.contact-secondary-actions { display: grid; width: min(100%, 360px); gap: 8px; }
-.contact-secondary-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.contact-secondary-actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 42px; height: 42px; padding: 0 8px; white-space: nowrap; text-decoration: none; font-size: 12px; }
+.contact-action-layout { container: contact-actions / inline-size; min-width: 0; }
+.contact-secondary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+/* Four tracks fit the phone fallback in two lines without splitting words. */
+@container contact-actions (min-width: 28.5rem) {
+  .contact-secondary-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.contact-secondary-actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 42px; height: auto; padding: 6px 8px; text-align: center; white-space: normal; text-decoration: none; font-size: 12px; }
+.contact-secondary-actions .button > span { min-width: 0; overflow-wrap: normal; word-break: normal; text-wrap: balance; }
 .contact-secondary-actions .icon { width: 17px; height: 17px; flex: none; }
 .contact-secondary-actions .icon.whatsapp { color: #25d366; fill: #25d366; stroke: none; }
 .contact-secondary-actions .button:disabled { color: var(--crm-muted); background: var(--crm-bg); opacity: .55; cursor: not-allowed; }
@@ -64,7 +67,10 @@
 .contact-profile-page .contact-method-actions { opacity: 0; }
 .contact-profile-page .contact-method-row:hover .contact-method-actions,
 .contact-profile-page .contact-method-row:focus-within .contact-method-actions { opacity: 1; }
-.contact-history-panel .toolbar .button { width: 28px; height: 28px; border: 0; background: transparent; }
+.contact-history-heading { gap: 8px; min-width: 0; }
+.contact-history-heading .panel-title { min-width: 0; }
+.contact-history-heading .button.contact-history-register { background: var(--brand-coffee); color: var(--brand-warm-white); border-color: var(--brand-coffee); height: 28px; min-height: 28px; padding: 0 4px; gap: 2px; border-radius: 999px; font-size: 12px; white-space: nowrap; flex: none; margin-inline-start: auto; }
+.contact-history-register .icon { width: 10px; height: 10px; flex: none; }
 .contact-profile-page .panel-header .toolbar { width: auto; flex: none; }
 .contact-profile-page .contact-referrals-panel .empty { font-size: 13px; color: var(--crm-muted); }
 .contact-timeline-expand-label { display: none; }
@@ -123,20 +129,12 @@
 .contact-discard-confirm { padding: 24px; }
 .contact-discard-confirm .modal-actions { padding: 16px 0 0; }
 .interaction-when { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; gap: 16px; }
-.interaction-date-shortcuts { display: flex; gap: 4px; }
 .interaction-editor-dialog { display: flex; flex-direction: column; }
 .interaction-editor-dialog .modal-head, .interaction-editor-dialog .modal-actions { flex: none; }
 .interaction-editor-dialog .interaction-editor-body { flex: 1 1 auto; }
-.interaction-date-shortcuts .button { padding: 5px 8px; min-width: 0; font-size: 12px; }
-.interaction-date-shortcuts .button span { text-transform: none; font-size: 12px; font-weight: 500; }
-.interaction-time-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; }
-.interaction-time-fields > span { padding-bottom: 10px; }
 @media (max-width: 760px) {
   .contact-profile-page .contact-profile-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "interactions" "side"; gap: 24px; }
   .contact-profile-page .contact-identity-head h1 { font-size: 24px; }
-  .contact-primary-actions { align-items: stretch; }
-  .contact-secondary-actions { width: 100%; }
-  .contact-secondary-actions .button { font-size: 12px; }
   .contact-profile-page .contact-method-actions { opacity: 1; }
   .contact-history-panel .contact-timeline-item summary { grid-template-columns: 50px 26px minmax(0, 1fr) 24px; gap: 7px; padding: 10px; }
   .contact-history-panel .contact-timeline-main { grid-column: 3; grid-row: 1 / span 2; }
@@ -155,4 +153,114 @@
   .contact-editor-native .modal-actions { padding: 14px 18px max(14px, env(safe-area-inset-bottom)); }
   .contact-editor-native .modal-actions > .button { flex: 1 1 auto; min-width: 0; }
   .interaction-when { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Layout shared by creation and editing. */
+.interaction-form-dialog { background: var(--brand-warm-white); }
+.interaction-form-dialog .modal-head p { overflow-wrap: anywhere; }
+.interaction-form-dialog .interaction-editor-body { gap: 16px; }
+.interaction-create-choice-row { display: grid; gap: 14px 12px; }
+@media (min-width: 800px) {
+  .interaction-create-choice-row { grid-template-columns: max-content minmax(0, 1fr); }
+}
+.interaction-field-label, .interaction-form-dialog .field > span {
+  display: block;
+  color: var(--crm-muted);
+  font-size: 12px;
+  letter-spacing: .045em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.interaction-field-label { margin-bottom: 7px; }
+.interaction-field-label small { margin-inline-start: 6px; font: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.interaction-type-pills, .interaction-direction-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.interaction-form-dialog .interaction-choice-pill {
+  background: var(--crm-surface);
+  color: var(--crm-text);
+  height: 34px;
+  gap: 4px;
+  padding-inline: 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.interaction-form-dialog .interaction-type-pills .interaction-choice-pill {
+  --interaction-chip-border: color-mix(in srgb, var(--interaction-kind-bg) 50%, var(--crm-text));
+  transition-property: border-color, transform;
+}
+.interaction-choice-pill > span { display: inline-flex; align-items: center; gap: 5px; }
+.interaction-choice-pill .icon { width: 15px; height: 15px; flex: none; }
+.interaction-choice-pill.message { --interaction-kind-bg: #dcfce7; }
+.interaction-choice-pill.call { --interaction-kind-bg: #fef3c7; }
+.interaction-choice-pill.calendar { --interaction-kind-bg: #e0f2fe; }
+.interaction-choice-pill.manual { --interaction-kind-bg: #edf8ee; }
+.interaction-choice-pill.email { --interaction-kind-bg: #eef2f7; }
+.interaction-form-dialog .interaction-choice-pill[aria-pressed="true"] {
+  border-color: var(--interaction-chip-border, var(--brand-coffee));
+  background: var(--interaction-kind-bg, var(--brand-coffee));
+  box-shadow: inset 0 0 0 1px var(--interaction-chip-border, var(--brand-coffee));
+}
+.interaction-form-dialog .interaction-choice-pill[aria-pressed="true"]:not(.message,.call,.manual,.email,.calendar) {
+  color: var(--brand-warm-white);
+}
+.interaction-form-dialog .interaction-choice-pill[aria-pressed="true"] > span { font-weight: 650; }
+.interaction-form-dialog .modal-actions { flex-wrap: wrap; }
+.interaction-save-actions, .interaction-existing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.interaction-save-actions { margin-inline-start: auto; }
+.interaction-existing-actions:empty { display: none; }
+@media (max-width: 760px) {
+  .interaction-existing-actions { flex-basis: 100%; }
+}
+.interaction-form-dialog .interaction-save-actions > .button.primary {
+  min-inline-size: 152px;
+  background: var(--brand-coffee); color: var(--brand-warm-white); border-color: var(--brand-coffee);
+}
+.interaction-create-when { display: flex; align-items: center; gap: 8px; }
+.interaction-when-control { flex: 1; min-width: 0; }
+.interaction-when-display {
+  width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--crm-field-soft); color: var(--crm-text); border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius); font: inherit; font-size: 14px; font-weight: 400; line-height: 1.35;
+  font-variant-numeric: tabular-nums; padding: 8px 12px; text-align: start; cursor: pointer;
+}
+.interaction-when-display > .icon { color: var(--crm-muted); height: 17px; width: 17px; flex: none; }
+.interaction-when-mobile { display: none; position: relative; }
+.interaction-when-mobile > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.interaction-when-mobile > input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.interaction-when-display:focus-visible, .interaction-when-mobile:focus-within, .interaction-choice-pill:focus-visible {
+  outline: 2px solid var(--brand-coffee); outline-offset: 2px;
+}
+.interaction-calendar {
+  z-index: 3000; background: var(--brand-warm-white); color: var(--crm-text);
+  border: 1px solid var(--crm-border); border-radius: 12px; padding: 10px; box-shadow: var(--crm-shadow-panel);
+  width: min(278px, calc(100vw - 20px)); max-height: var(--radix-popover-content-available-height); overflow-y: auto;
+}
+.interaction-calendar-head, .interaction-calendar-time { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.interaction-calendar-time { align-items: end; margin-top: 8px; }
+.interaction-calendar-time label { display: grid; gap: 3px; font-size: 12px; }
+.interaction-calendar-time select { min-height: 34px; }
+.interaction-calendar-days {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin-top: 8px;
+}
+.interaction-calendar-days > span { font-size: 12px; color: var(--crm-muted); }
+.interaction-calendar-days > button {
+  border-radius: 6px; min-height: 29px; font: inherit; padding: 0; border: 1px solid transparent;
+  background: none; color: inherit; cursor: pointer;
+}
+.interaction-calendar-days > button:hover { border-color: var(--brand-coffee); }
+.interaction-calendar-days > button[aria-pressed="true"] { background: var(--brand-coffee); color: var(--brand-warm-white); }
+@media (any-pointer: coarse) {
+  .interaction-when-mobile { display: flex; }
+  .interaction-when-desktop { display: none; }
+}
+@media (max-width: 600px) {
+  .interaction-form-dialog .interaction-type-pills { display: grid; grid-template-columns: repeat(3, max-content); }
+  .interaction-form-dialog .interaction-choice-pill { font-size: 12px; padding-inline: 7px; }
+  .interaction-form-dialog .interaction-choice-pill > span { gap: 3px; }
+  .interaction-form-dialog .interaction-choice-pill .icon { width: 13px; height: 13px; }
+  .interaction-create-when { flex-direction: column; align-items: start; }
+  .interaction-when-control { width: 100%; }
+}
+@media (max-width: 359px) {
+  .interaction-form-dialog .interaction-choice-pill { padding-inline: 4px; }
 }

@@ -96,7 +96,7 @@ El referido y el contacto vinculado mantienen identidad y datos propios. Los dat
 
 Un objetivo representa una prioridad profesional declarada por el usuario.
 
-Los tipos vigentes de objetivo son empresa, industria, cargo y función.
+Las prioridades vigentes de la app son industria, empresa y cargo. Función es una categoría histórica: no es seleccionable ni participa en filtros, orden o métricas. Se conservan sus registros y vínculos.
 
 Un objetivo no es un hashtag libre. Es una entidad estructurada que permite ordenar búsqueda, filtrar contactos y construir indicadores.
 
@@ -104,7 +104,7 @@ Un contacto puede estar asociado a cero, uno o varios objetivos. Un objetivo pue
 
 La asociación entre contacto y objetivo debe preservar la identidad del objetivo, aunque cambie su nombre visible.
 
-La prioridad de objetivo expresa importancia relativa para el usuario. Sus valores semánticos son baja, media y alta. La forma visual de representar esa prioridad pertenece al sistema de interfaz, no al dominio.
+El nivel histórico baja/media/alta ya no se muestra, ordena ni calcula. Se conserva en los datos existentes por compatibilidad; la app guarda un nivel neutro en las altas.
 
 ## Networking
 

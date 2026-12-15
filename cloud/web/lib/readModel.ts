@@ -7,7 +7,13 @@ export type ContactPhoneRow = {
   phone: string;
 };
 
-export type ObjectiveType = "COMPANY" | "INDUSTRY" | "ROLE" | "FUNCTION";
+export type ProductObjectiveType = "INDUSTRY" | "COMPANY" | "ROLE";
+export type ObjectiveType = ProductObjectiveType | "FUNCTION";
+
+// FUNCTION is retained for historical links, never for product choices or metrics.
+export function isProductObjectiveType(type: unknown): type is ProductObjectiveType {
+  return type === "INDUSTRY" || type === "COMPANY" || type === "ROLE";
+}
 
 export type ObjectivePriority = "HIGH" | "MEDIUM" | "LOW";
 

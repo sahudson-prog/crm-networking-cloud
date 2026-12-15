@@ -178,7 +178,7 @@ export function OpportunityBoard({ revision = 0, enabled = true, onInitialLoadCo
                 <div className="opportunity-counts" aria-label="Relaciones">
                   <span title="Contactos" aria-label={`${row.contact_ids.length} contactos`}><Users size={12} aria-hidden="true" />{row.contact_ids.length}</span>
                   <span title="Interacciones" aria-label={`${row.visible_interaction_count ?? row.interaction_ids.length} interacciones`}><MessageSquare size={12} aria-hidden="true" />{row.visible_interaction_count ?? row.interaction_ids.length}</span>
-                  <span title="Prioridades" aria-label={`${row.objective_ids.length} prioridades`}><Icon name="tag" />{row.objective_ids.length}</span>
+                  <span title="Prioridades" aria-label={`${row.visible_objective_count ?? row.objective_ids.length} prioridades`}><Icon name="tag" />{row.visible_objective_count ?? row.objective_ids.length}</span>
                 </div>
                 <div className="opportunity-card-actions">
                   {row.situation === "active" ? <Button icon="more" square disabled={busy || Boolean(editor)}

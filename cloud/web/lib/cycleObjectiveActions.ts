@@ -6,13 +6,12 @@ import {readSharedView} from "./indicatorReads";
 import {
   expectedNetworkingContext, networkingContextFromCycles, readNetworkingCycles
 } from "./networkingCycles";
-import type { ContactObjectiveAssignmentRow, ObjectivePriority, ObjectiveRow, ObjectiveType } from "./readModel";
+import { isProductObjectiveType, type ContactObjectiveAssignmentRow, type ObjectivePriority, type ObjectiveRow, type ObjectiveType, type ProductObjectiveType } from "./readModel";
 
-export const OBJECTIVE_TYPES: Array<{ label: string; value: ObjectiveType }> = [
-  { label: "Empresas", value: "COMPANY" },
+export const OBJECTIVE_TYPES: Array<{ label: string; value: ProductObjectiveType }> = [
   { label: "Industrias", value: "INDUSTRY" },
-  { label: "Cargos", value: "ROLE" },
-  { label: "Funciones", value: "FUNCTION" }
+  { label: "Empresas", value: "COMPANY" },
+  { label: "Cargos", value: "ROLE" }
 ];
 export const OBJECTIVE_PRIORITIES: Array<{ label: string; value: ObjectivePriority }> = [
   { label: "Alta", value: "HIGH" },
@@ -69,7 +68,7 @@ async function readObjectivesUncached(options: { activeOnly?: boolean }):Promise
   const userId = await requireUserId();
   let query = requireClient().from("objectives")
     .select("id,objective_name,objective_name_normalized,objective_type,priority_level,objective_description,is_active,created_at,updated_at")
-    .eq("user_id", userId).eq("cycle_id", cycleId)
+    .eq("user_id", userId).eq("cycle_id", cycleId).in("objective_type", OBJECTIVE_TYPES.map(({ value }) => value))
     .order("objective_type", { ascending: true }).order("objective_name", { ascending: true });
   if (options.activeOnly) query = query.eq("is_active", true);
   const { data, error } = await query;
@@ -86,10 +85,12 @@ export async function readObjectiveAssignmentsForContacts(contactIds: string[]):
   for (const batch of chunk(ids, 120)) {
     const { data, error } = await requireClient().from("contact_objective_assignments")
       .select("id,contact_id,objective_id,assigned_by_actor,assigned_at,objective:objectives!inner(id,cycle_id,objective_name,objective_name_normalized,objective_type,priority_level,objective_description,is_active,created_at,updated_at)")
-      .eq("user_id", userId).eq("objective.cycle_id", cycleId).in("contact_id", batch);
+      .eq("user_id", userId).eq("objective.cycle_id", cycleId)
+      .in("objective.objective_type", OBJECTIVE_TYPES.map(({ value }) => value)).in("contact_id", batch);
     if (error) throw error;
     for (const raw of (data ?? []) as unknown as Array<ContactObjectiveAssignmentRow & { objective?: ObjectiveRow | ObjectiveRow[] | null }>) {
       const objective = Array.isArray(raw.objective) ? raw.objective[0] ?? null : raw.objective ?? null;
+      if (!objective || !isProductObjectiveType(objective.objective_type)) continue;
       const row = { ...raw, objective };
       result.set(row.contact_id, [...(result.get(row.contact_id) ?? []), row]);
     }
@@ -115,6 +116,7 @@ export async function saveObjective(input: ObjectiveEditorInput) {
   const cycleId = context.cycleId;
   const name = input.objectiveName.trim();
   if (!name) throw new Error("La Prioridad necesita nombre.");
+  if (!isProductObjectiveType(input.objectiveType)) throw new Error("Esta categoría ya no está disponible.");
   const { data, error } = await Promise.resolve(requireClient().rpc("save_objective_r2b", {
     p_expected_cycle_id: cycleId,
     p_expected_context: context.token,
@@ -147,7 +149,7 @@ export async function setContactObjectiveAssignments(input: ContactObjectiveAssi
     if (objectiveIds.length) throw new Error("Comienza un ciclo antes de asociar Prioridades.");
     return { assignedObjectiveIds: [] };
   }
-  const { error } = await Promise.resolve(requireClient().rpc("replace_contact_objectives_r2b", {
+  const { error } = await Promise.resolve(requireClient().rpc("replace_visible_contact_objectives_r2b", {
     p_expected_cycle_id: cycleId, p_contact_id: input.contactId,
     p_expected_context: context.token,
     p_objective_ids: objectiveIds, p_actor: input.source ?? "user"
@@ -189,7 +191,7 @@ export function normalizeObjectiveName(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 }
 export function objectiveTypeLabel(type: ObjectiveType) {
-  return OBJECTIVE_TYPES.find((entry) => entry.value === type)?.label ?? type;
+  return OBJECTIVE_TYPES.find((entry) => entry.value === type)?.label ?? "";
 }
 export function objectivePriorityLabel(priority: ObjectivePriority) {
   return OBJECTIVE_PRIORITIES.find((entry) => entry.value === priority)?.label ?? priority;

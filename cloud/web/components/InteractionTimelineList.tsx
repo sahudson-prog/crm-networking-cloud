@@ -14,6 +14,15 @@ import { Button } from "./ui/Button";
 import { Icon, type IconName } from "./ui/Icon";
 import { ProviderIcon } from "./ui/ProviderIcon";
 
+export function latestVisibleInteractionAt(interactions: InteractionRow[], sourcesByInteraction: Map<string, ExternalInteractionSourceRow[]>) {
+  const now = Date.now();
+  return interactions.reduce<string | null>((last, item) => {
+    if (!item.occurred_at || isCalendarDeletedAtSource(sourcesByInteraction.get(item.id) ?? [])) return last;
+    const when = Date.parse(item.occurred_at);
+    return when <= now && (!last || when > Date.parse(last)) ? item.occurred_at : last;
+  }, null);
+}
+
 type InteractionTimelineListProps = {
   contactsById?: Map<string, ContactRow>;
   emptyMessage?: string; coffeeDateInteractionId?: string;
@@ -97,9 +106,11 @@ function InteractionTimelineItem({
   sources: ExternalInteractionSourceRow[];
 }) {
   const icon = interactionIcon(interaction.interaction_type);
-  const title = interaction.subject || interactionLabelShort(interaction);
+  const subject = interaction.subject?.trim();
   const detail = interaction.user_notes_raw?.trim() || "";
-  const preview = detail.replace(/\s+/g, " ");
+  const firstLine = detail.split(/\r?\n/, 1)[0];
+  const title = subject || (!showContactContext && firstLine) || interactionLabelShort(interaction);
+  const preview = (subject || showContactContext ? detail : detail.slice(firstLine.length)).trim().replace(/\s+/g, " ");
   const sharedTooltip = sharedInteractionTooltip(participants);
   const contacts = contactsForParticipants(participants, contactsById);
 
