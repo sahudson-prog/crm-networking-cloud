@@ -40,9 +40,14 @@
 .contact-priority-popover .objective-selector-group > span { text-transform: none; font-size: 12px; font-weight: 500; }
 .contact-priority-popover .objective-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 12px; padding: 5px 10px; }
 .contact-priority-popover .objective-chip.active, .contact-editor-priorities .objective-chip.active { background: var(--crm-status-agendado-soft); color: var(--crm-positive); border-color: var(--crm-border); font-weight: 500; }
-.contact-secondary-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.contact-action-layout { container: contact-actions / inline-size; min-width: 0; }
+.contact-secondary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+/* Four tracks fit the phone fallback in two lines without splitting words. */
+@container contact-actions (min-width: 28.5rem) {
+  .contact-secondary-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .contact-secondary-actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 42px; height: auto; padding: 6px 8px; text-align: center; white-space: normal; text-decoration: none; font-size: 12px; }
-.contact-secondary-actions .button > span { min-width: 0; overflow-wrap: anywhere; }
+.contact-secondary-actions .button > span { min-width: 0; overflow-wrap: normal; word-break: normal; text-wrap: balance; }
 .contact-secondary-actions .icon { width: 17px; height: 17px; flex: none; }
 .contact-secondary-actions .icon.whatsapp { color: #25d366; fill: #25d366; stroke: none; }
 .contact-secondary-actions .button:disabled { color: var(--crm-muted); background: var(--crm-bg); opacity: .55; cursor: not-allowed; }
@@ -130,7 +135,6 @@
 @media (max-width: 760px) {
   .contact-profile-page .contact-profile-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "identity" "interactions" "side"; gap: 24px; }
   .contact-profile-page .contact-identity-head h1 { font-size: 24px; }
-  .contact-secondary-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contact-profile-page .contact-method-actions { opacity: 1; }
   .contact-history-panel .contact-timeline-item summary { grid-template-columns: 50px 26px minmax(0, 1fr) 24px; gap: 7px; padding: 10px; }
   .contact-history-panel .contact-timeline-main { grid-column: 3; grid-row: 1 / span 2; }

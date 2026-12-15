@@ -220,15 +220,17 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
             <span className="contact-mini-label">Prioridades</span>
             <ContactPrioritiesEditor contactId={contact.id} objectives={objectives} onSaved={onReload} />
           </div>
-          <div className="contact-secondary-actions">
-            <ContactMediumAction label="Citar café" missingLabel="Sin email registrado" icon="coffee" media={usableEmails}
-              href={(email) => "https://calendar.google.com/calendar/render?action=TEMPLATE&add=" + encodeURIComponent(email)} external />
-            <ContactMediumAction label="Enviar email" missingLabel="Sin email registrado" icon="mail" media={usableEmails}
-              href={(email) => "mailto:" + encodeURIComponent(email)} />
-            <ContactMediumAction label="Enviar WhatsApp" missingLabel="Sin teléfono registrado" icon="whatsapp" media={usableWhatsAppPhones}
-              href={(phone) => "https://wa.me/" + whatsappPhoneForLink(phone)} external />
-            <ContactMediumAction label="Llamar" missingLabel="Sin teléfono registrado" icon="phone" media={usableCallPhones}
-              href={(phone) => "tel:" + normalizePhoneForLink(phone)} />
+          <div className="contact-action-layout">
+            <div className="contact-secondary-actions">
+              <ContactMediumAction label="Citar café" missingLabel="Sin email registrado" icon="coffee" media={usableEmails}
+                href={(email) => "https://calendar.google.com/calendar/render?action=TEMPLATE&add=" + encodeURIComponent(email)} external />
+              <ContactMediumAction label="Enviar email" missingLabel="Sin email registrado" icon="mail" media={usableEmails}
+                href={(email) => "mailto:" + encodeURIComponent(email)} />
+              <ContactMediumAction label="Enviar WhatsApp" missingLabel="Sin teléfono registrado" icon="whatsapp" media={usableWhatsAppPhones}
+                href={(phone) => "https://wa.me/" + whatsappPhoneForLink(phone)} external />
+              <ContactMediumAction label="Llamar" missingLabel="Sin teléfono registrado" icon="phone" media={usableCallPhones}
+                href={(phone) => "tel:" + normalizePhoneForLink(phone)} />
+            </div>
           </div>
           <h2 className="panel-title contact-data-title">Datos de contacto</h2>
           <div className="contact-method-grid">

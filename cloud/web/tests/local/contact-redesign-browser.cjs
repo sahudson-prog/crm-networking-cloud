@@ -269,7 +269,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
   }
   if(process.env.CONTACT_MEDIA_ONLY==='1'){
     const names=['Citar café','Enviar email','Enviar WhatsApp','Llamar'];
-    for(const width of [1280,390,320]){
+    for(const width of [1280,920,780,760,550,390,320]){
       await page.setViewportSize({width,height:900});
       for(const kind of ['none','one','multi']){
         await page.goto(url+'?visual=1&media='+kind);
@@ -285,7 +285,29 @@ createRoot(document.getElementById('root')).render(<App/>);`);
         assert.equal(await page.locator('.contact-method-card a[href^="https://wa.me/"]').count(),0);
         const boxes=await group.locator('.button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height,el.offsetTop]}));
         for(const box of boxes.slice(1))assert.ok(Math.abs(box[0]-boxes[0][0])<1,'equal widths');
-        assert.equal(new Set(boxes.map(box=>Math.round(box[2]))).size,width>760?1:2);
+        const measureWrap=()=>group.evaluate(el=>{
+          const available=el.clientWidth, rootFont=parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const labels=[...el.querySelectorAll('.button > span')].map(span=>{
+            const text=span.firstChild;const range=document.createRange();range.selectNodeContents(span);
+            const lines=new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;
+            const words=[...span.textContent.matchAll(/\S+/g)];
+            const split=words.some(word=>{range.setStart(text,word.index);range.setEnd(text,word.index+word[0].length);return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size>1;});
+            return {text:span.textContent,lines,split};
+          });return {available,rootFont,labels};
+        });
+        const wrap=await measureWrap();
+        assert.equal(new Set(boxes.map(box=>box[2])).size,wrap.available>=28.5*wrap.rootFont?1:2,JSON.stringify({width,kind,wrap}));
+        assert.ok(wrap.labels.every(label=>label.lines<=2&&!label.split),JSON.stringify({width,kind,wrap}));
+        if(width===1280&&kind==='none'){
+          const shell=page.locator('.contact-action-layout');
+          for(const [size,rows] of [['28.4rem',2],['28.5rem',1],['28.4rem',2]]){
+            await shell.evaluate((el,size)=>{el.style.width=size;},size);
+            assert.equal(await group.locator('.button').evaluateAll(els=>new Set(els.map(el=>el.offsetTop)).size),rows);
+            const nearBreakpoint=await measureWrap();
+            assert.ok(nearBreakpoint.labels.every(label=>label.lines<=2&&!label.split),JSON.stringify({size,nearBreakpoint}));
+          }
+          await shell.evaluate(el=>{el.style.removeProperty('width');});
+        }
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         if(kind==='none'){
           for(const name of ['Sin email registrado','Sin teléfono registrado']){
@@ -323,7 +345,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
         }
       }
     }
-    assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',mode:'media',viewports:[1280,390,320],screenshots:out}));return;
+    assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',mode:'media',viewports:[1280,920,780,760,550,390,320],screenshots:out}));return;
   }
   if(process.argv.includes('--interaction-parity')) {
     await require('./interaction-editor-parity.cjs')({browser,url});
@@ -561,7 +583,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       assert.equal(await page.getByRole('button',{name:'Cambiar a Persona'}).getAttribute('aria-pressed'),'true');
       assert.equal(await page.getByRole('button',{name:'En foco: activo'}).getAttribute('aria-pressed'),'true');
       const actionBoxes=await page.locator('.contact-secondary-actions > .button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [Math.round(r.width),el.offsetTop];}));
-      assert.equal(actionBoxes.length,4);assert.equal(new Set(actionBoxes.map(box=>box[0])).size,1);assert.equal(new Set(actionBoxes.map(box=>box[1])).size,width>760?1:2);
+      assert.equal(actionBoxes.length,4);assert.equal(new Set(actionBoxes.map(box=>box[0])).size,1);const available=await page.locator('.contact-secondary-actions').evaluate(el=>el.clientWidth/parseFloat(getComputedStyle(document.documentElement).fontSize));assert.equal(new Set(actionBoxes.map(box=>box[1])).size,available>=28.5?1:2);
       assert.equal(await whatsapp.locator('svg').evaluate(el=>getComputedStyle(el).fill),'rgb(37, 211, 102)');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await shot('focal-actions-'+width);
