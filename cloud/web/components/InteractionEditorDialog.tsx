@@ -5,7 +5,7 @@ import { dismissInteraction, saveInteractionFromEditor } from "../lib/interactio
 import {lifecycleEnabled,lifecycleAvailable} from "../lib/calendarSourceLifecycle";
 import {manualRequest} from "../lib/sharedCalendarClient";
 import {notifyNetworkingDataChanged} from "../lib/networkingDataRevision";
-import { cleanContactCompany, cleanContactRole, interactionLabel, joinCompact } from "../lib/format";
+import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
 import { Icon, type IconName } from "./ui/Icon";
 import { InteractionWhenPicker } from "./InteractionWhenPicker";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
@@ -31,23 +31,21 @@ const INTERACTION_TYPES: Array<{ value: InteractionRow["interaction_type"]; labe
 const DIRECTIONS: Array<{ value: NonNullable<InteractionRow["direction"]>; label: string }> = [
   { value: "outbound", label: "Saliente" },
   { value: "inbound", label: "Entrante" },
-  { value: "internal", label: "Interno / nota" },
-  { value: "unknown", label: "Sin definir" }
+  { value: "internal", label: "Interno / nota" }
 ];
 
-const NEW_INTERACTION_ICONS: Record<InteractionRow["interaction_type"], IconName> = {
+const INTERACTION_ICONS: Record<InteractionRow["interaction_type"], IconName> = {
   message: "chat", call: "phone", manual: "plus", email: "mail", calendar: "calendar"
 };
-const NEW_INTERACTION_ORDER = ["message", "call", "manual", "email", "calendar"] as const;
+const INTERACTION_ORDER = ["message", "call", "manual", "email", "calendar"] as const;
 
 export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, open, onClose, onSaved }: InteractionEditorDialogProps) {
   const [interactionType, setInteractionType] = useState<InteractionRow["interaction_type"]>("message");
   const [direction, setDirection] = useState<NonNullable<InteractionRow["direction"]>>("unknown");
   const [occurredAt, setOccurredAt] = useState("");
-  const [useNow, setUseNow] = useState(!interaction);
-  const [dateText, setDateText] = useState("");
-  const [dateTouched, setDateTouched] = useState(false);
-  const dateInput = useRef<HTMLInputElement>(null);
+  const modeKey = interaction?.id ?? "new";
+  const [nowFor, setNowFor] = useState<string | null>(null);
+  const useNow = nowFor === modeKey;
   const [subject, setSubject] = useState("");
   const [notes, setNotes] = useState("");
   const [preventReimport, setPreventReimport] = useState(false);
@@ -75,24 +73,22 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
   const line=synced && guest!==""?scope?.lines[Number(guest)]:null;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setNowFor(null); return; }
     setInteractionType(interaction?.interaction_type || (coffeePreset?"calendar":"message"));
     setDirection((interaction?.direction as NonNullable<InteractionRow["direction"]>) || "unknown");
     const localTimestamp = formatDateTimeLocal(interaction?.occurred_at) || formatDateTimeLocal(new Date().toISOString());
     setOccurredAt(localTimestamp);
-    setUseNow(!interaction);
-    setDateText(displayCivilDate(localTimestamp.slice(0, 10)));
-    setDateTouched(false);
+    setNowFor(interaction ? null : modeKey);
     setSubject(interaction?.subject || (coffeePreset?"Café con "+contact.display_name:""));
     setNotes(interaction?.user_notes_raw || "");
     setPreventReimport(Boolean(interaction?.metadata?.prevent_reimport));
     setConfirmingDelete(false);
     setDeleting(false);
     setMessage("");
-  }, [interaction, open, coffeePreset, contact.display_name]);
+  }, [interaction, open, coffeePreset, contact.display_name, modeKey]);
 
   useEffect(() => {
-    if (!open || interaction || !useNow) return;
+    if (!open || !useNow) return;
     const refresh = () => setOccurredAt(formatDateTimeLocal(new Date().toISOString()).slice(0, 16));
     refresh();
     const timer = window.setInterval(refresh, 1000);
@@ -106,8 +102,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
     contactRole && contactCompany ? contactRole + " en " + contactCompany : contactRole || contactCompany,
     relativeInteraction(lastInteractionAt)
   ], "");
-  const validDate = parseCivilDate(dateText);
-  const canSave = Boolean(occurredAt && (!interaction || validDate)) && !saving && !deleting;
+  const canSave = Boolean(occurredAt) && !saving && !deleting;
 
   if (!open) return null;
 
@@ -121,7 +116,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
         contactId: contact.id,
         interactionType,
         direction,
-        occurredAt: !interaction && useNow ? new Date().toISOString()
+        occurredAt: useNow ? new Date().toISOString()
           : interaction?.occurred_at && occurredAt === formatDateTimeLocal(interaction.occurred_at) ? interaction.occurred_at : occurredAt,
         subject,
         userNotesRaw: notes,
@@ -171,118 +166,57 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <section className={`modal-card interaction-editor-dialog${interaction ? "" : " interaction-create-dialog"}`} role="dialog" aria-modal="true" aria-labelledby="interaction-editor-title">
+      <section className="modal-card interaction-editor-dialog interaction-form-dialog" role="dialog" aria-modal="true" aria-labelledby="interaction-editor-title">
         <header className="modal-head">
           <div>
             <h2 id="interaction-editor-title">{title}</h2>
-            <p>{interaction ? interactionLabel(interaction.interaction_type, interaction.direction) : contactContext}</p>
+            <p>{contactContext}</p>
           </div>
           <Button icon="close" square aria-label="Cerrar editor de interaccion" onClick={onClose} />
         </header>
 
         <div className="interaction-editor-body">
-          {!interaction ? <>
-            <div className="interaction-create-choice-row">
-              <div role="group" aria-labelledby="interaction-type-label">
-                <span id="interaction-type-label" className="interaction-field-label">Tipo</span>
-                <div className="interaction-type-pills">
-                  {NEW_INTERACTION_ORDER.map(value => <Button key={value} className={`interaction-choice-pill ${value}`}
-                    aria-pressed={interactionType === value} disabled={saving} onClick={() => setInteractionType(value)}>
-                    <Icon name={NEW_INTERACTION_ICONS[value]} />
-                    {INTERACTION_TYPES.find(type => type.value === value)?.label}
-                  </Button>)}
-                </div>
-              </div>
-              <div role="group" aria-labelledby="interaction-direction-label">
-                <span id="interaction-direction-label" className="interaction-field-label">Sentido <small>opcional</small></span>
-                <div className="interaction-direction-pills">
-                  {[DIRECTIONS[1], DIRECTIONS[0]].map(({ value, label }) => <Button key={value} className="interaction-choice-pill"
-                    aria-pressed={direction === value} disabled={saving}
-                    onClick={() => setDirection(previous => previous === value ? "unknown" : value)}>
-                    {label}
-                  </Button>)}
-                </div>
+          <div className="interaction-create-choice-row">
+            <div role="group" aria-labelledby="interaction-type-label">
+              <span id="interaction-type-label" className="interaction-field-label">Tipo</span>
+              <div className="interaction-type-pills">
+                {INTERACTION_ORDER.map(value => <Button key={value} className={`interaction-choice-pill ${value}`}
+                  aria-pressed={interactionType === value} disabled={saving} onClick={() => setInteractionType(value)}>
+                  <Icon name={INTERACTION_ICONS[value]} />
+                  {INTERACTION_TYPES.find(type => type.value === value)?.label}
+                </Button>)}
               </div>
             </div>
-            <div>
-              <span id="interaction-when-label" className="interaction-field-label">Cuándo</span>
-              <div className="interaction-create-when">
-                <InteractionWhenPicker value={occurredAt} disabled={saving || !occurredAt}
-                  onChange={value => { setUseNow(false); setOccurredAt(value); }} />
-                <Button className="interaction-choice-pill" aria-pressed={useNow} disabled={saving} onClick={() => {
-                  setOccurredAt(formatDateTimeLocal(new Date().toISOString()));
-                  setUseNow(true);
-                }}>Ahora</Button>
+            <div role="group" aria-labelledby="interaction-direction-label">
+              <span id="interaction-direction-label" className="interaction-field-label">Sentido <small>opcional</small></span>
+              <div className="interaction-direction-pills">
+                {(interaction ? [DIRECTIONS[1], DIRECTIONS[0], DIRECTIONS[2]] : [DIRECTIONS[1], DIRECTIONS[0]]).map(({ value, label }) => <Button key={value} className="interaction-choice-pill"
+                  aria-pressed={direction === value} disabled={saving}
+                  onClick={() => setDirection(previous => previous === value ? "unknown" : value)}>
+                  {label}
+                </Button>)}
               </div>
-            </div>
-          </> : <>
-          <div className="field-row">
-            <label className="field">
-              <span>Tipo</span>
-              <select
-                value={interactionType}
-                onChange={(event) => {
-                  const nextType = event.target.value as InteractionRow["interaction_type"];
-                  setInteractionType(nextType);
-                  if (!interaction) setDirection("unknown");
-                }}
-              >
-                {INTERACTION_TYPES.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Sentido</span>
-              <select value={direction} onChange={(event) => setDirection(event.target.value as NonNullable<InteractionRow["direction"]>)}>
-                {DIRECTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="interaction-when">
-            <div className="field">
-              <span id="interaction-date-label">Fecha</span>
-              <div className="interaction-date-shortcuts">
-                {[{ label: "Hoy", days: 0 }, { label: "Ayer", days: 1 }].map(({ label, days }) => <Button key={label} onClick={() => {
-                  const day = new Date(); day.setDate(day.getDate() - days);
-                  const date = formatDateTimeLocal(day.toISOString()).slice(0, 10);
-                  setDateText(displayCivilDate(date));
-                  setDateTouched(false);
-                  setOccurredAt(`${date}T${occurredAt.slice(11) || formatDateTimeLocal(new Date().toISOString()).slice(11)}`);
-                }}>{label}</Button>)}
-                <Button onClick={() => dateInput.current?.focus()}>Otra fecha</Button>
-              </div>
-              <input ref={dateInput} aria-labelledby="interaction-date-label" type="text" inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={dateText}
-                aria-invalid={dateTouched && !validDate} aria-describedby={dateTouched && !validDate ? "interaction-date-error" : undefined}
-                onBlur={() => setDateTouched(true)} onChange={(event) => {
-                setDateText(event.target.value);
-                const date = parseCivilDate(event.target.value);
-                if (date) setOccurredAt(`${date}T${occurredAt.slice(11)}`);
-              }} />
-              {dateTouched && !validDate ? <small id="interaction-date-error" className="danger-text">Ingresa una fecha válida en formato dd/mm/aaaa.</small> : null}
-            </div>
-            <div className="interaction-time-fields">
-              <label className="field"><span>Hora</span><select aria-label="Hora" value={occurredAt.slice(11, 13)} onChange={event => setOccurredAt(`${occurredAt.slice(0, 11)}${event.target.value}${occurredAt.slice(13)}`)}>
-                {Array.from({ length: 24 }, (_, n) => String(n).padStart(2, "0")).map(hour => <option key={hour} value={hour}>{hour}</option>)}
-              </select></label>
-              <span aria-hidden="true">:</span>
-              <label className="field"><span>Minutos</span><select aria-label="Minutos" value={occurredAt.slice(14, 16)} onChange={event => setOccurredAt(`${occurredAt.slice(0, 14)}${event.target.value}${occurredAt.slice(16)}`)}>
-                {Array.from({ length: 60 }, (_, n) => String(n).padStart(2, "0")).map(minute => <option key={minute} value={minute}>{minute}</option>)}
-              </select></label>
             </div>
           </div>
-          </>}
-            <label className="field">
-              <span>Título</span>
-              <input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder={interaction ? "Resumen breve" : "Café con Alex en Falabella"} />
-            </label>
+          <div>
+            <span id="interaction-when-label" className="interaction-field-label">Cuándo</span>
+            <div className="interaction-create-when">
+              <InteractionWhenPicker value={occurredAt} disabled={saving || !occurredAt}
+                onChange={value => {
+                  setNowFor(null);
+                  // Minute-level input preserves the stored seconds of an existing interaction.
+                  setOccurredAt(value + (interaction && !useNow ? occurredAt.slice(16) : ""));
+                }} />
+              <Button className="interaction-choice-pill" aria-pressed={useNow} disabled={saving} onClick={() => {
+                setOccurredAt(formatDateTimeLocal(new Date().toISOString()));
+                setNowFor(modeKey);
+              }}>Ahora</Button>
+            </div>
+          </div>
+          <label className="field">
+            <span>Título</span>
+            <input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Café con Alex en Falabella" />
+          </label>
 
           <label className="field">
             <span>Notas de la interacción</span>
@@ -360,15 +294,4 @@ function formatDateTimeLocal(value: string | null | undefined) {
   if (Number.isNaN(date.getTime())) return "";
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, -1);
-}
-
-function displayCivilDate(value: string) {
-  return value.split("-").reverse().join("/");
-}
-
-function parseCivilDate(value: string) {
-  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return "";
-  const iso = value.split("/").reverse().join("-");
-  const date = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : "";
 }
