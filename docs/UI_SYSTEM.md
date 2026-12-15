@@ -128,6 +128,8 @@ prevalece sobre ambos y conserva detalle y reintento de lectura en un popover.
 No usa temporizadores para declarar exito. El control es un boton con nombre
 accesible, estado polite y aria-busy; respeta movimiento reducido.
 
+Excepcion de Prioridades: no muestra el check verde, porque ya comunica el resultado con la confirmacion propia de la accion. Conserva la espera y el indicador si falla la lectura.
+
 Lo reutilizan Contactos/Empresas/Referidos, Estados/Oportunidades/Interacciones,
 Prioridades/Headhunters, el ciclo de Objetivos y las tablas/tableros del tutorial.
 Los mensajes normales de espera o de movimientos guardados no ocupan una franja.

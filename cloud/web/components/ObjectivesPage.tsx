@@ -174,18 +174,18 @@ export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpport
         title={showOpportunities ? "Mi objetivo" : "Mis objetivos"} className={showOpportunities ? "" : "panel functional-block"}
         onCycleChange={() => { void loadObjectives(); setOpportunityRevision((value) => value + 1); }} />
       {cycleLoading && !cycleReady ? <section className="panel functional-block">
-        <h2 className="panel-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={false} busy={loading || cycleLoading} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
+        <h2 className="panel-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" showConfirmation={false} resolved={false} busy={loading || cycleLoading} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
         <ViewSkeleton kind="board" columns={4} label="Prioridades" />
       </section> : null}
       {!cycleLoading && !cycleReady && !showOpportunities ? <section className="panel functional-block" aria-labelledby="priorities-unavailable-title">
-        <h2 className="panel-title" id="priorities-unavailable-title"><Icon name="tag" />Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
+        <h2 className="panel-title" id="priorities-unavailable-title"><Icon name="tag" />Prioridades<OperationStatus label="Prioridades" showConfirmation={false} resolved={prioritiesLoaded} busy={loading} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
         <p className="priority-chip-intro">Estas prioridades guiarán tu proceso actual. Podrás etiquetar contactos y oportunidades y darles seguimiento.</p>
         <p className="empty-value">Las prioridades requieren un proceso activo con inicio confirmado.</p>
       </section> : null}
       {cycleReady ? <>
       <section className={`objectives-priorities ${showOpportunities ? "" : "panel structural-priorities functional-block"}`} aria-labelledby="priorities-title">
         <div className="panel-header">
-          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
+          <h2 className="panel-title" id="priorities-title"><Icon name="tag" /> Prioridades<OperationStatus label="Prioridades" showConfirmation={false} resolved={prioritiesLoaded} busy={loading || saving} confirming={saving} error={priorityReadError} onRetry={() => void loadObjectives()} /></h2>
         </div>
         <p className="priority-chip-intro">Estas prioridades guiarán tu proceso actual. Podrás etiquetar contactos y oportunidades y darles seguimiento.</p>
         <div className="contacts-status-toolbar objectives-status-toolbar">
