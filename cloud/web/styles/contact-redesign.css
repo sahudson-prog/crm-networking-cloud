@@ -67,9 +67,13 @@
 .contact-profile-page .contact-method-actions { opacity: 0; }
 .contact-profile-page .contact-method-row:hover .contact-method-actions,
 .contact-profile-page .contact-method-row:focus-within .contact-method-actions { opacity: 1; }
-.contact-history-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
-.contact-history-heading .button.contact-history-register { background: var(--brand-coffee); color: var(--brand-warm-white); border-color: var(--brand-coffee); min-height: 30px; padding: 4px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
-.contact-history-register .icon { width: 14px; height: 14px; }
+.contact-history-heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.contact-history-header-actions { flex-wrap: wrap; gap: 6px 8px; }
+.contact-history-header-actions .contact-history-heading { flex: 0 0 auto; max-width: 100%; }
+.contact-history-header-actions .contact-history-heading .panel-title { white-space: nowrap; }
+.contact-history-header-actions > .toolbar { margin-inline-start: auto; }
+.contact-history-heading .button.contact-history-register { background: var(--brand-coffee); color: var(--brand-warm-white); border-color: var(--brand-coffee); height: 28px; min-height: 28px; padding: 0 4px; gap: 2px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.contact-history-register .icon { width: 10px; height: 10px; flex: none; }
 .contact-history-panel .toolbar .button { width: 28px; height: 28px; border: 0; background: transparent; }
 .contact-profile-page .panel-header .toolbar { width: auto; flex: none; }
 .contact-profile-page .contact-referrals-panel .empty { font-size: 13px; color: var(--crm-muted); }

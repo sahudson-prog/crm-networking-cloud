@@ -282,6 +282,18 @@ createRoot(document.getElementById('root')).render(<App/>);`);
         assert.equal(await page.locator('.contact-identity-panel .contact-history-register').count(),0);
         const color=await register.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color,getComputedStyle(el).borderRadius]);
         assert.deepEqual(color,['rgb(139, 90, 60)','rgb(255, 253, 251)','999px']);
+        const historyHeader=page.locator('.contact-history-header-actions');
+        const measureHeader=()=>historyHeader.evaluate(el=>{
+          const r=selector=>el.querySelector(selector).getBoundingClientRect();
+          const h=r('h2'),b=r('.contact-history-register'),t=r('.toolbar'),p=el.getBoundingClientRect();
+          return {sameRow:h.right<=b.left&&h.top<b.bottom&&b.top<h.bottom,inside:b.right<=p.right+1&&t.right<=p.right+1,height:b.height,width:b.width,toolbarBelow:t.top>=b.bottom};
+        });
+        const layout=await measureHeader();assert.ok(layout.sameRow&&layout.inside&&layout.height===28&&layout.width<142,JSON.stringify({width,layout}));
+        if(width===320&&kind==='none'){
+          await historyHeader.evaluate(el=>{el.style.width='205px';});
+          const narrow=await measureHeader();assert.ok(narrow.sameRow&&narrow.inside&&narrow.toolbarBelow,JSON.stringify(narrow));
+          await historyHeader.evaluate(el=>{el.style.removeProperty('width');});
+        }
         assert.equal(await page.locator('.contact-method-card a[href^="https://wa.me/"]').count(),0);
         const boxes=await group.locator('.button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height,el.offsetTop]}));
         for(const box of boxes.slice(1))assert.ok(Math.abs(box[0]-boxes[0][0])<1,'equal widths');

@@ -18,7 +18,7 @@ export function ContactHistoryPanel({ interactions, participants, sources, expan
   const participantsByInteraction = useMemo(() => groupParticipantsByInteraction(participants), [participants]);
   const sourcesByInteraction = useMemo(() => groupSourcesByInteraction(sources), [sources]);
   return <section className="panel contact-interactions-panel contact-history-panel">
-    <div className="panel-header">
+    <div className={onRegister ? "panel-header contact-history-header-actions" : "panel-header"}>
       <div className="contact-history-heading">
         <h2 className="panel-title">Historia{titleSuffix}</h2>
         {onRegister ? <Button className="contact-history-register" tone="primary" icon="plus" onClick={onRegister}>Registrar interacción</Button> : null}
