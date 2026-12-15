@@ -21,8 +21,7 @@ import { ContactDataSyncButton, type ContactDataSyncNotice } from "./ContactData
 import { ContactEditorDialog } from "./ContactEditorDialog";
 import { ContactCoffeeDate, useCoffeeHistory } from "./ContactCoffeeDate";
 import { coffeeDateStates, contactCoffeeChoices } from "../lib/trackingModel";
-import { isCalendarDeletedAtSource } from "../lib/interactionState";
-import { groupSourcesByInteraction } from "./InteractionTimelineList";
+import { groupSourcesByInteraction, latestVisibleInteractionAt } from "./InteractionTimelineList";
 import { ContactHistoryPanel } from "./ContactHistoryPanel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ContactPrioritiesEditor } from "./ContactPrioritiesEditor";
@@ -253,11 +252,7 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
       <InteractionEditorDialog
         contact={contact}
         interaction={editingInteraction}
-        lastInteractionAt={interactionEditorOpen && !editingInteraction ? interactions.reduce<string | null>((last, item) => {
-          if (!item.occurred_at || isCalendarDeletedAtSource(sourcesByInteraction.get(item.id) ?? [])) return last;
-          const when = Date.parse(item.occurred_at);
-          return when <= Date.now() && (!last || when > Date.parse(last)) ? item.occurred_at : last;
-        }, null) : null}
+        lastInteractionAt={interactionEditorOpen ? latestVisibleInteractionAt(interactions, sourcesByInteraction) : null}
         open={interactionEditorOpen}
         onClose={() => setInteractionEditorOpen(false)}
         onSaved={onReload}

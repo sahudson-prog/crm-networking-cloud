@@ -317,6 +317,11 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     }
     assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',mode:'media',viewports:[1280,390,320],screenshots:out}));return;
   }
+  if(process.argv.includes('--interaction-parity')) {
+    await require('./interaction-editor-parity.cjs')({browser,url});
+    console.log('PASS paridad de los controles a 1280, 1024, 390 y 320 px.');
+    return;
+  }
   if(process.argv.includes('--interaction-create')) {
     const fixed=new Date('2026-12-02T22:45:00Z');
     const trigger=target=>target.getByRole('button',{name:'Registrar interacción',exact:true});

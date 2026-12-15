@@ -14,6 +14,15 @@ import { Button } from "./ui/Button";
 import { Icon, type IconName } from "./ui/Icon";
 import { ProviderIcon } from "./ui/ProviderIcon";
 
+export function latestVisibleInteractionAt(interactions: InteractionRow[], sourcesByInteraction: Map<string, ExternalInteractionSourceRow[]>) {
+  const now = Date.now();
+  return interactions.reduce<string | null>((last, item) => {
+    if (!item.occurred_at || isCalendarDeletedAtSource(sourcesByInteraction.get(item.id) ?? [])) return last;
+    const when = Date.parse(item.occurred_at);
+    return when <= now && (!last || when > Date.parse(last)) ? item.occurred_at : last;
+  }, null);
+}
+
 type InteractionTimelineListProps = {
   contactsById?: Map<string, ContactRow>;
   emptyMessage?: string; coffeeDateInteractionId?: string;

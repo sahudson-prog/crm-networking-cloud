@@ -210,6 +210,8 @@ El diálogo de importación de contactos reutiliza `ContactImportDialog`. Mantie
 
 El patrón modal compartido usa `.modal-backdrop` y `.modal-card`, con header, cuerpo y footer de acciones. Los diálogos se adaptan por clases específicas como editor de contacto, editor de interacción, preview de sync o fusión de contactos.
 
+Registrar y editar interacciones reutilizan un solo formulario y un solo selector de fecha y hora. Las pantallas que lo abren no duplican campos ni estilos. Edición conserva los valores guardados y sus acciones propias.
+
 Los botones principales suelen ir a la derecha del footer, con acción primaria oscura. Las acciones destructivas usan tono rojo cuando están implementadas como botón o texto de advertencia.
 
 Algunas confirmaciones usan `window.confirm`; otras usan modal propio. No hay una primitive única para confirmación destructiva.

@@ -252,23 +252,25 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
         {message ? <div className="modal-message danger-text">{message}</div> : null}
 
         <footer className="modal-actions">
+          {interaction && <div className="interaction-existing-actions">
           {interaction && unknown && readFailed && <Button onClick={()=>setRetry(n=>n+1)}>Reintentar lectura</Button>}
           {interaction && !unknown && (!synced || !!scope?.lines.length) ? (
             <Button disabled={saving || deleting || (!!synced && confirmingDelete && !line)} onClick={remove} tone="danger">
               {synced?"Omitir cita":deleting ? "Eliminando..." : confirmingDelete ? "Eliminar de la app" : "Eliminar"}
             </Button>
           ) : null}
+          </div>}
           {confirmingDelete ? (
             <Button disabled={deleting} onClick={() => setConfirmingDelete(false)}>
               {synced?"Cancelar":"Cancelar eliminacion"}
             </Button>
           ) : (
-            <>
+            <div className="interaction-save-actions">
               <Button disabled={saving || deleting} onClick={onClose}>Cancelar</Button>
               <Button disabled={!canSave} onClick={save} tone="primary">
                 {saving ? "Guardando..." : interaction ? "Guardar cambios" : "Registrar interacción"}
               </Button>
-            </>
+            </div>
           )}
         </footer>
       </section>

@@ -152,11 +152,14 @@
   .interaction-when { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* New interaction only; edits retain the existing controls and historical values. */
+/* Layout shared by creation and editing. */
 .interaction-form-dialog { background: var(--brand-warm-white); }
 .interaction-form-dialog .modal-head p { overflow-wrap: anywhere; }
 .interaction-form-dialog .interaction-editor-body { gap: 16px; }
-.interaction-create-choice-row { display: flex; flex-wrap: wrap; gap: 14px 20px; }
+.interaction-create-choice-row { display: grid; gap: 14px 12px; }
+@media (min-width: 800px) {
+  .interaction-create-choice-row { grid-template-columns: max-content minmax(0, 1fr); }
+}
 .interaction-field-label, .interaction-form-dialog .field > span {
   display: block;
   color: var(--crm-muted);
@@ -198,7 +201,15 @@
   color: var(--brand-warm-white);
 }
 .interaction-form-dialog .interaction-choice-pill[aria-pressed="true"] > span { font-weight: 650; }
-.interaction-form-dialog .modal-actions > .button.primary {
+.interaction-form-dialog .modal-actions { flex-wrap: wrap; }
+.interaction-save-actions, .interaction-existing-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.interaction-save-actions { margin-inline-start: auto; }
+.interaction-existing-actions:empty { display: none; }
+@media (max-width: 760px) {
+  .interaction-existing-actions { flex-basis: 100%; }
+}
+.interaction-form-dialog .interaction-save-actions > .button.primary {
+  min-inline-size: 152px;
   background: var(--brand-coffee); color: var(--brand-warm-white); border-color: var(--brand-coffee);
 }
 .interaction-create-when { display: flex; align-items: center; gap: 8px; }
