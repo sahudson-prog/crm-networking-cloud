@@ -5,20 +5,24 @@ import { groupParticipantsByInteraction, groupSourcesByInteraction, InteractionT
 import { Button } from "./ui/Button";
 import { useMemo, type ReactNode } from "react";
 
-export function ContactHistoryPanel({ interactions, participants, sources, expanded, setExpanded, onEdit, titleSuffix, coffeeDateInteractionId }: {
+export function ContactHistoryPanel({ interactions, participants, sources, expanded, setExpanded, onEdit, onRegister, titleSuffix, coffeeDateInteractionId }: {
   interactions: InteractionRow[];
   participants: InteractionParticipantRow[];
   sources: ExternalInteractionSourceRow[];
   expanded: Set<string>;
   setExpanded: (update: Set<string> | ((previous: Set<string>) => Set<string>)) => void;
   onEdit: (interaction: InteractionRow) => void;
+  onRegister?: () => void;
   titleSuffix?: ReactNode; coffeeDateInteractionId?: string;
 }) {
   const participantsByInteraction = useMemo(() => groupParticipantsByInteraction(participants), [participants]);
   const sourcesByInteraction = useMemo(() => groupSourcesByInteraction(sources), [sources]);
   return <section className="panel contact-interactions-panel contact-history-panel">
     <div className="panel-header">
-      <h2 className="panel-title">Historia{titleSuffix}</h2>
+      <div className="contact-history-heading">
+        <h2 className="panel-title">Historia{titleSuffix}</h2>
+        {onRegister ? <Button className="contact-history-register" tone="primary" icon="plus" onClick={onRegister}>Registrar interacción</Button> : null}
+      </div>
       <div className="toolbar">
         <Button aria-label="Expandir todas" icon="expand" onClick={() => setExpanded(new Set(interactions.map(item => item.id)))} square />
         <Button aria-label="Contraer todas" icon="collapse" onClick={() => setExpanded(new Set())} square />

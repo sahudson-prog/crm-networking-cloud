@@ -75,7 +75,7 @@ if(visual){
   if(!new URLSearchParams(location.search).has('empty'))contact.contact_objective_assignments=window.fixture.choices.slice(0,3).map(objective=>({objective_id:objective.id,objective}));
   profile.interactions=[{id:'v1',interaction_type:'calendar',occurred_at:'2026-11-20T15:37:28.123Z',subject:'Café para conocer su experiencia',user_notes_raw:'Conversamos sobre su experiencia y los próximos pasos del equipo. Acordamos compartir algunas ideas y retomar la conversación la próxima semana.'},{id:'v2',interaction_type:'message',occurred_at:'2026-11-14T12:00:00Z',subject:'Mensaje inicial para coordinar un café',user_notes_raw:'Le escribí para presentarme y proponer una conversación.'}];
 }
-function App(){React.useEffect(()=>{if(new URLSearchParams(location.search).has('interaction'))document.querySelector('.contact-primary-actions > button')?.click();},[]);const[open,setOpen]=useState(false);return <main style={{maxWidth:1180,margin:'24px auto',padding:16}}><button id="create" onClick={()=>setOpen(true)}>Nuevo contacto</button><ContactProfile profile={profile} onReload={()=>{}}/><ContactEditorDialog initialValues={visual?{displayName:contact.display_name,company:contact.company,role:contact.role,emails:['ana@contacto.example']}:undefined} open={open} onClose={()=>setOpen(false)} onSaved={()=>{}}/></main>};
+function App(){React.useEffect(()=>{if(new URLSearchParams(location.search).has('interaction'))document.querySelector('.contact-history-register')?.click();},[]);const[open,setOpen]=useState(false);return <main style={{maxWidth:1180,margin:'24px auto',padding:16}}><button id="create" onClick={()=>setOpen(true)}>Nuevo contacto</button><ContactProfile profile={profile} onReload={()=>{}}/><ContactEditorDialog initialValues={visual?{displayName:contact.display_name,company:contact.company,role:contact.role,emails:['ana@contacto.example']}:undefined} open={open} onClose={()=>setOpen(false)} onSaved={()=>{}}/></main>};
 const historyCase=new URLSearchParams(location.search).get('history');
 if(historyCase){profile.interactions=[{id:'history-test',interaction_type:'calendar',occurred_at:'2026-11-20T15:37:28.123Z',subject:'Café para conocer su experiencia',user_notes_raw:historyCase==='empty'?'':historyCase==='short'?'Sin descripción en el evento de calendario':'Conversamos sobre su experiencia y los próximos pasos del equipo. '.repeat(8)}];}
 if(historyCase==='edit')profile.interactions[0].direction='internal';
@@ -178,9 +178,9 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       assert.equal(await methods.locator('.contact-method-actions, .contact-method-icon, a[href*="calendar.google.com"], a[href*="wa.me"]').count(),0);
       assert.equal(await methods.locator('a[href^="mailto:"]').count(),1);
       const actions=page.locator('.contact-secondary-actions');
-      assert.equal(await actions.getByRole('link',{name:'Café',exact:true}).getAttribute('href'),'https://calendar.google.com/calendar/render?action=TEMPLATE&add=ana%40contacto.example');
-      assert.equal(await actions.getByRole('link',{name:'Correo',exact:true}).count(),1);
-      assert.equal(await actions.getByRole('link',{name:'WhatsApp',exact:true}).count(),1);
+      assert.equal(await actions.getByRole('link',{name:'Citar café',exact:true}).getAttribute('href'),'https://calendar.google.com/calendar/render?action=TEMPLATE&add=ana%40contacto.example');
+      assert.equal(await actions.getByRole('link',{name:'Enviar email',exact:true}).count(),1);
+      assert.equal(await actions.getByRole('link',{name:'Enviar WhatsApp',exact:true}).count(),1);
       const panel=page.locator('.contact-interactions-panel'), item=panel.locator('details').first(), summary=item.locator('summary');
       const geometry=()=>summary.evaluate(el=>{const base=el.getBoundingClientRect();return ['.contact-timeline-main strong','.contact-timeline-preview','.contact-timeline-expand-label'].map(selector=>{const n=el.querySelector(selector);if(!n)return null;const r=n.getBoundingClientRect();return [r.top-base.top,r.height,getComputedStyle(n).display];});});
       const before=await geometry();const color=await item.evaluate(el=>getComputedStyle(el).backgroundColor);
@@ -190,7 +190,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       assert.deepEqual(await geometry(),before,'stable title, preview and toggle '+width+' '+kind);
       assert.equal(await item.evaluate(el=>getComputedStyle(el).backgroundColor),color);
       assert.equal(await item.getByRole('button',{name:'Editar minuta'}).count(),1);
-      if(kind!=='empty')assert.equal(await item.locator('.contact-timeline-expand-label').textContent(),'Ver menos');
+      if(kind!=='empty')await item.getByText('Ver menos',{exact:true}).waitFor({state:'visible',timeout:4000});
       if(kind==='short')assert.equal(await item.locator('.contact-timeline-preview').textContent(),'Sin descripción en el evento de calendario');
       if(kind==='empty')assert.equal(await item.locator('.contact-timeline-detail').innerText(),'Sin minuta editable.');
       if(kind==='long')await panel.screenshot({path:path.join(out,'history-'+width+'-open.png')});
@@ -261,32 +261,40 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       await first.fill('');await dialog.getByRole('button',{name:'Crear contacto'}).click();await dialog.waitFor({state:'hidden'});
       assert.deepEqual(await page.evaluate(()=>window.fixture.saves.at(-1).phones),['912345678']);
       await page.goto(url+'?visual=1&media=multi');
-      assert.equal(await page.locator('.contact-secondary-actions').getByRole('button',{name:'Elegir medio para WhatsApp'}).count(),1);
-      await page.locator('.contact-secondary-actions').getByRole('button',{name:'Elegir medio para WhatsApp'}).click();
+      assert.equal(await page.locator('.contact-secondary-actions').getByRole('button',{name:'Elegir medio para Enviar WhatsApp'}).count(),1);
+      await page.locator('.contact-secondary-actions').getByRole('button',{name:'Elegir medio para Enviar WhatsApp'}).click();
       assert.equal(await page.locator('.contact-medium-popover').getByRole('link').count(),2);
     }
     assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',mode:'phone',viewports:[1280,390,320],screenshots:out}));return;
   }
   if(process.env.CONTACT_MEDIA_ONLY==='1'){
-    const names=['Café','Correo','WhatsApp'];
+    const names=['Citar café','Enviar email','Enviar WhatsApp','Llamar'];
     for(const width of [1280,390,320]){
       await page.setViewportSize({width,height:900});
       for(const kind of ['none','one','multi']){
         await page.goto(url+'?visual=1&media='+kind);
         await page.getByRole('heading',{name:'Historia',exact:true}).waitFor();
-        await page.evaluate(()=>{window.selectedHrefs=[];document.addEventListener('click',event=>{const a=event.target.closest('a[href]');if(a&&/^(mailto:|https:\/\/(calendar\.google\.com|wa\.me))/.test(a.href)){window.selectedHrefs.push(a.getAttribute('href'));event.preventDefault();}},true);});
+        await page.evaluate(()=>{window.selectedHrefs=[];document.addEventListener('click',event=>{const a=event.target.closest('a[href]');if(a&&/^(mailto:|tel:|https:\/\/(calendar\.google\.com|wa\.me))/.test(a.href)){window.selectedHrefs.push(a.getAttribute('href'));event.preventDefault();}},true);});
         const group=page.locator('.contact-secondary-actions');
-        assert.equal(await group.locator('.button').count(),3);
+        assert.equal(await group.locator('.button').count(),4);
+        const register=page.locator('.contact-history-heading .contact-history-register');
+        assert.equal(await register.count(),1);
+        assert.equal(await page.locator('.contact-identity-panel .contact-history-register').count(),0);
+        const color=await register.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color,getComputedStyle(el).borderRadius]);
+        assert.deepEqual(color,['rgb(139, 90, 60)','rgb(255, 253, 251)','999px']);
         assert.equal(await page.locator('.contact-method-card a[href^="https://wa.me/"]').count(),0);
-        const boxes=await group.locator('.button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height,r.top]}));
-        for(const box of boxes.slice(1))boxes[0].forEach((size,i)=>assert.ok(Math.abs(size-box[i])<1,'equal geometry '+kind+' '+width));
+        const boxes=await group.locator('.button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height,el.offsetTop]}));
+        for(const box of boxes.slice(1))assert.ok(Math.abs(box[0]-boxes[0][0])<1,'equal widths');
+        assert.equal(new Set(boxes.map(box=>Math.round(box[2]))).size,width>760?1:2);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         if(kind==='none'){
-          for(const name of names){const button=group.getByRole('button',{name,exact:true});assert.ok(await button.isDisabled());}
+          for(const name of ['Sin email registrado','Sin teléfono registrado']){
+            const buttons=await group.getByRole('button',{name,exact:true}).all();assert.equal(buttons.length,2);for(const button of buttons)assert.ok(await button.isDisabled());
+          }
           await shot('media-disabled-'+width);
         }else if(kind==='one'){
-          const expected=['https://calendar.google.com/calendar/render?action=TEMPLATE&add=ana%40contacto.example','mailto:ana%40contacto.example','https://wa.me/56912345678'];
-          for(let i=0;i<3;i++){
+          const expected=['https://calendar.google.com/calendar/render?action=TEMPLATE&add=ana%40contacto.example','mailto:ana%40contacto.example','https://wa.me/56912345678','tel:+56912345678'];
+          for(let i=0;i<names.length;i++){
             const link=group.getByRole('link',{name:names[i],exact:true});assert.equal(await link.getAttribute('href'),expected[i]);
             await link.click();assert.equal(await page.evaluate(()=>window.selectedHrefs.at(-1)),expected[i]);
           }
@@ -300,16 +308,16 @@ createRoot(document.getElementById('root')).render(<App/>);`);
               await page.keyboard.press(key);
               assert.ok(await page.evaluate(()=>Boolean(document.activeElement.closest('.contact-medium-popover'))),'focus trapped');
             }
-            if(name==='Café')await shot('media-popover-coffee-'+width);
-            if(name==='Correo')await shot('media-popover-mail-'+width);
-            if(name==='WhatsApp')await shot('media-popover-whatsapp-'+width);
+            if(name==='Citar café')await shot('media-popover-coffee-'+width);
+            if(name==='Enviar email')await shot('media-popover-mail-'+width);
+            if(name==='Enviar WhatsApp')await shot('media-popover-whatsapp-'+width);
             await page.keyboard.press('Escape');await popover.waitFor({state:'hidden'});
             assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Escape restores focus');
             await trigger.click();await page.locator('.contact-medium-popover').getByRole('link').nth(1).click();
             await popover.waitFor({state:'hidden'});
           }
-          assert.deepEqual(await page.evaluate(()=>window.selectedHrefs.slice(-3)),['https://calendar.google.com/calendar/render?action=TEMPLATE&add=otra%40contacto.example','mailto:otra%40contacto.example','https://wa.me/56987654321']);
-          await group.getByRole('button',{name:'Elegir medio para Café'}).click();
+          assert.deepEqual(await page.evaluate(()=>window.selectedHrefs.slice(-4)),['https://calendar.google.com/calendar/render?action=TEMPLATE&add=otra%40contacto.example','mailto:otra%40contacto.example','https://wa.me/56987654321','tel:+56987654321']);
+          await group.getByRole('button',{name:'Elegir medio para Citar café'}).click();
           await page.mouse.click(5,5);
           await page.locator('.contact-medium-popover').waitFor({state:'hidden'});
         }
@@ -544,15 +552,16 @@ createRoot(document.getElementById('root')).render(<App/>);`);
     for(const width of [1280,390,320]){
       await page.setViewportSize({width,height:900});await page.goto(url+'?visual=1');
       await page.getByRole('heading',{name:'Historia',exact:true}).waitFor();
-      const whatsapp=page.locator('.contact-secondary-actions').getByRole('link',{name:'WhatsApp'});
+      const whatsapp=page.locator('.contact-secondary-actions').getByRole('link',{name:'Enviar WhatsApp'});
       assert.equal(await whatsapp.count(),1);
       assert.equal(await whatsapp.getAttribute('href'),'https://wa.me/56912345678');
-      assert.equal(await page.locator('.contact-secondary-actions').getByRole('link',{name:'Correo'}).count(),1);
-      assert.equal(await page.locator('.contact-secondary-actions').getByRole('link',{name:'Café'}).count(),1);
+      assert.equal(await page.locator('.contact-secondary-actions').getByRole('link',{name:'Enviar email'}).count(),1);
+      assert.equal(await page.locator('.contact-secondary-actions').getByRole('link',{name:'Citar café'}).count(),1);
       assert.equal(await page.locator('.contact-method-card a[href^="https://wa.me/"]').count(),0);
       assert.equal(await page.getByRole('button',{name:'Cambiar a Persona'}).getAttribute('aria-pressed'),'true');
       assert.equal(await page.getByRole('button',{name:'En foco: activo'}).getAttribute('aria-pressed'),'true');
-      assert.deepEqual(await page.locator('.contact-secondary-actions > .button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),Math.round(r.top)]})).then(rows=>rows.map(row=>row.join(','))),Array(3).fill((await page.locator('.contact-secondary-actions > .button').first().evaluate(el=>{const r=el.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),Math.round(r.top)]})).join(',')));
+      const actionBoxes=await page.locator('.contact-secondary-actions > .button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [Math.round(r.width),el.offsetTop];}));
+      assert.equal(actionBoxes.length,4);assert.equal(new Set(actionBoxes.map(box=>box[0])).size,1);assert.equal(new Set(actionBoxes.map(box=>box[1])).size,width>760?1:2);
       assert.equal(await whatsapp.locator('svg').evaluate(el=>getComputedStyle(el).fill),'rgb(37, 211, 102)');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await shot('focal-actions-'+width);
@@ -581,7 +590,7 @@ createRoot(document.getElementById('root')).render(<App/>);`);
       await page.keyboard.press('Escape');
       await dialog.getByRole('button',{name:'Descartar contacto'}).click();
       await page.goto(url);
-      assert.equal(await page.getByRole('link',{name:'WhatsApp'}).count(),0);
+      assert.equal(await page.getByRole('link',{name:'Enviar WhatsApp'}).count(),0);
       assert.equal(await page.getByRole('button',{name:'Cambiar a Headhunter'}).getAttribute('aria-pressed'),'false');
     }
     assert.deepEqual(errors,[]);console.log(JSON.stringify({result:'PASS',mode:'actions',viewports:[1280,390,320],screenshots:out}));return;

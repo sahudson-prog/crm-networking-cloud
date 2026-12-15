@@ -8,7 +8,7 @@ import { readAllActiveContacts } from "../lib/cloudData";
 import { cleanContactCompany, cleanContactRole, joinCompact, statusClass } from "../lib/format";
 import { dismissReferrals } from "../lib/referralActions";
 import { readGoogleOAuthOperationEligibility } from "../lib/googleSyncAuthorization";
-import { whatsappPhoneForLink } from "../lib/phoneValidation";
+import { isValidPhone, whatsappPhoneForLink } from "../lib/phoneValidation";
 import type {
   ContactProfileData,
   ContactReferralRow,
@@ -53,7 +53,9 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
   const emails = contact.contact_emails ?? [];
   const phones = contact.contact_phones ?? [];
   const usableEmails = uniqueMedia(emails.map((item) => item.email), (value) => value.trim().toLowerCase(), isValidEmail);
-  const usablePhones = uniqueMedia(phones.map((item) => item.phone), whatsappPhoneForLink, (value) => Boolean(whatsappPhoneForLink(value)));
+  const phoneValues = phones.map((item) => item.phone);
+  const usableWhatsAppPhones = uniqueMedia(phoneValues, whatsappPhoneForLink, isValidPhone);
+  const usableCallPhones = uniqueMedia(phoneValues, value => whatsappPhoneForLink(value) || normalizePhoneForLink(value), isValidPhone);
   const objectives = (contact.contact_objective_assignments ?? [])
     .map((assignment) => assignment.objective)
     .filter((objective): objective is NonNullable<typeof objective> => Boolean(objective));
@@ -218,16 +220,15 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
             <span className="contact-mini-label">Prioridades</span>
             <ContactPrioritiesEditor contactId={contact.id} objectives={objectives} onSaved={onReload} />
           </div>
-          <div className="contact-primary-actions">
-            <Button tone="primary" icon="plus" onClick={() => openInteractionEditor(null)}>Registrar interacción</Button>
-            <div className="contact-secondary-actions">
-              <ContactMediumAction label="Café" icon="coffee" media={usableEmails}
-                href={(email) => `https://calendar.google.com/calendar/render?action=TEMPLATE&add=${encodeURIComponent(email)}`} external />
-              <ContactMediumAction label="Correo" icon="mail" media={usableEmails}
-                href={(email) => `mailto:${encodeURIComponent(email)}`} />
-              <ContactMediumAction label="WhatsApp" icon="whatsapp" media={usablePhones}
-                href={(phone) => `https://wa.me/${whatsappPhoneForLink(phone)}`} external />
-            </div>
+          <div className="contact-secondary-actions">
+            <ContactMediumAction label="Citar café" missingLabel="Sin email registrado" icon="coffee" media={usableEmails}
+              href={(email) => "https://calendar.google.com/calendar/render?action=TEMPLATE&add=" + encodeURIComponent(email)} external />
+            <ContactMediumAction label="Enviar email" missingLabel="Sin email registrado" icon="mail" media={usableEmails}
+              href={(email) => "mailto:" + encodeURIComponent(email)} />
+            <ContactMediumAction label="Enviar WhatsApp" missingLabel="Sin teléfono registrado" icon="whatsapp" media={usableWhatsAppPhones}
+              href={(phone) => "https://wa.me/" + whatsappPhoneForLink(phone)} external />
+            <ContactMediumAction label="Llamar" missingLabel="Sin teléfono registrado" icon="phone" media={usableCallPhones}
+              href={(phone) => "tel:" + normalizePhoneForLink(phone)} />
           </div>
           <h2 className="panel-title contact-data-title">Datos de contacto</h2>
           <div className="contact-method-grid">
@@ -241,7 +242,7 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
         </aside>
 
         <ContactHistoryPanel interactions={interactions} participants={interactionParticipants} sources={externalInteractionSources}
-          expanded={expandedInteractions} setExpanded={setExpandedInteractions} onEdit={openInteractionEditor} coffeeDateInteractionId={coffeeId} />
+          expanded={expandedInteractions} setExpanded={setExpandedInteractions} onEdit={openInteractionEditor} onRegister={() => openInteractionEditor(null)} coffeeDateInteractionId={coffeeId} />
       </div>
       <ContactEditorDialog
         contact={contact}
@@ -261,17 +262,17 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
   );
 }
 
-function ContactMediumAction({ label, icon, media, href, external = false }: {
-  label: string; icon: IconName; media: string[]; href: (value: string) => string; external?: boolean;
+function ContactMediumAction({ label, missingLabel, icon, media, href, external = false }: {
+  label: string; missingLabel: string; icon: IconName; media: string[]; href: (value: string) => string; external?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const symbol = <Icon name={icon} className={icon === "whatsapp" ? "whatsapp" : ""} />;
   const linkProps = external ? { target: "_blank", rel: "noreferrer" } : {};
-  if (!media.length) return <button className="button secondary" type="button" disabled>{symbol}{label}</button>;
-  if (media.length === 1) return <a className="button secondary" href={href(media[0])} {...linkProps}>{symbol}{label}</a>;
+  if (!media.length) return <button className="button secondary" type="button" title={label} disabled>{symbol}<span>{missingLabel}</span></button>;
+  if (media.length === 1) return <a className="button secondary" href={href(media[0])} {...linkProps}>{symbol}<span>{label}</span></a>;
   return <Popover.Root open={open} onOpenChange={setOpen} modal>
     <Popover.Trigger asChild><button className="button secondary" type="button" aria-label={`Elegir medio para ${label}`}>
-      {symbol}{label}
+      {symbol}<span>{label}</span>
     </button></Popover.Trigger>
     <Popover.Portal><Popover.Content className="contact-medium-popover" align="start" sideOffset={6} collisionPadding={12} aria-label={`Elegir medio para ${label}`}>
       {media.map((value) => <a key={value.toLowerCase()} href={href(value)} {...linkProps} onClick={() => setOpen(false)}>{value}</a>)}
