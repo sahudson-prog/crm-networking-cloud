@@ -16,12 +16,25 @@ export function ImportDialogFrame({ title, children, onClose, busy = false, comp
     // Existing previews render inside this top-layer dialog, without changing their engines.
     // Keep focus on the innermost review/merge surface and restore it on return.
     let activeSurface: HTMLElement = node;
-    const returnFocus = new Map<HTMLElement, HTMLElement>();
+    const returnFocus = new WeakMap<HTMLElement, HTMLElement>();
+    // Reading can disable or remount the trigger before the preview opens.
+    let trigger: string | undefined;
+    function rememberTrigger(event: MouseEvent) {
+      if (activeSurface !== node || !(event.target instanceof Element)) return;
+      const button = event.target.closest("button");
+      if (button) trigger = button.dataset.importTrigger;
+    }
+    node.addEventListener("click", rememberTrigger, true);
     const observer = new MutationObserver(() => {
       const surface = Array.from(node.querySelectorAll<HTMLElement>('[role="dialog"]')).at(-1) ?? node;
       if (surface === activeSurface) return;
       if (node.contains(activeSurface)) {
-        if (document.activeElement instanceof HTMLElement) returnFocus.set(surface, document.activeElement);
+        const opener = trigger && activeSurface === node
+          ? Array.from(node.querySelectorAll<HTMLButtonElement>("button[data-import-trigger]")).find(button => button.dataset.importTrigger === trigger)
+          : null;
+        trigger = undefined;
+        const previous = opener ?? document.activeElement;
+        if (previous instanceof HTMLElement && activeSurface.contains(previous)) returnFocus.set(surface, previous);
         surface.querySelector<HTMLElement>('button:not([disabled])')?.focus();
       } else {
         const previous = returnFocus.get(activeSurface);
@@ -31,14 +44,25 @@ export function ImportDialogFrame({ title, children, onClose, busy = false, comp
       activeSurface = surface;
     });
     observer.observe(node, { childList: true, subtree: true });
-    return () => { observer.disconnect(); node.close(); };
+    return () => {
+      node.removeEventListener("click", rememberTrigger, true);
+      observer.disconnect();
+      node.close();
+    };
   }, []);
 
   function dismiss() {
     if (busy) return;
     const nested = Array.from(dialog.current?.querySelectorAll<HTMLElement>('[role="dialog"]') ?? []).at(-1);
-    if (nested) nested.querySelector<HTMLButtonElement>(':scope > .modal-head button[aria-label^="Cerrar"]:not([disabled])')?.click();
-    else { dialog.current?.close(); onClose(); }
+    if (nested) {
+      const selector = nested.matches(".sync-preview-dialog")
+        ? "button[data-sync-preview-close]:enabled"
+        : ':scope > .modal-head button[aria-label^="Cerrar"]:not([disabled])';
+      nested.querySelector<HTMLButtonElement>(selector)?.click();
+      return;
+    }
+    dialog.current?.close();
+    onClose();
   }
 
   return createPortal(<dialog ref={dialog} className={`modal-card contact-import-dialog${compact ? " calendar-dialog" : ""}`} aria-labelledby={`${id}-title`} onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); dismiss(); }} onKeyDown={event => {

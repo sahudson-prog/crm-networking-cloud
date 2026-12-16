@@ -219,6 +219,30 @@ if(process.argv.includes('--picker')){
   await review.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(()=>window.saves.map(x=>x.source)),[source]);
  }
+ for(const [width,height,source] of [[320,300,'picker'],[390,340,'vcard'],[320,360,'csv']]){
+  await page.setViewportSize({width,height});
+  await open('contacts&google','ok');
+  const opener=source==='picker'?choose():modal().getByRole('button',{name:'Subir archivo'});
+  const review=modal().locator('.sync-preview-dialog');
+  for(const exit of ['Cancelar','Escape']){
+   if(source==='picker')await opener.click();
+   else await upload(source==='vcard'?fixture:{name:'focus.csv',mimeType:'text/csv',buffer:Buffer.from('Nombre,Correo\nPrueba CSV,prueba@qa.invalid')});
+   await review.getByRole('checkbox').first().waitFor();
+   await geometryCheck(review,width,height);
+   assert.ok(await review.evaluate(d=>d.contains(document.activeElement)));
+   if(exit==='Escape')await page.keyboard.press('Escape');
+   else await review.getByRole('button',{name:'Cancelar'}).click();
+   await review.waitFor({state:'hidden'});
+   assert.ok(await modal().isVisible());
+   assert.ok(await opener.evaluate(b=>b===document.activeElement),source+' focus after '+exit);
+   assert.equal(await page.evaluate(()=>window.saves.length),0);
+  }
+  await page.keyboard.press('Escape');
+  await modal().waitFor({state:'hidden'});
+  assert.ok(await trigger().evaluate(b=>b===document.activeElement));
+  assert.equal(await page.evaluate(()=>window.saves.length),0);
+  console.log('PASS: Cancel/Escape and focus, '+source+' '+width+'x'+height);
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('PASS picker: shared preview, roles, files, cancellation, duplicates, selection, confirmation and three entries. '+out);
  await browser.close();browser=null;server.close();return;

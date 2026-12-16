@@ -84,7 +84,7 @@ function ContactImportDialog({ google: suppliedGoogle, onClose, contactsDestinat
     {picker ? (
       <div role="group" aria-label="Método de importación" className="vcard-help-tabs contact-picker-methods">
         <Button id={`${id}-file`} disabled={busy} aria-pressed={!googleOpen} onClick={() => setMethod("file")}>Desde archivo</Button>
-        <Button disabled={busy} aria-haspopup="dialog" onClick={() => {
+        <Button data-import-trigger="picker" disabled={busy} aria-haspopup="dialog" onClick={() => {
           setMethod("file");
           pickRef.current?.(picker);
         }}>Desde el celular</Button>

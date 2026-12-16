@@ -223,7 +223,7 @@ export function SyncPreviewDialog({
               <h2 id="sync-preview-title">{title}</h2>
               <p>{description}</p>
             </div>
-            <Button disabled={applying} icon="close" square aria-label="Cerrar preview de sincronizacion" onClick={handleClose} />
+            <Button data-sync-preview-close disabled={applying} icon="close" square aria-label="Cerrar preview de sincronizacion" onClick={handleClose} />
           </header>
 
           <div className="sync-preview-tabs" role="tablist" aria-label="Tipos de cambios detectados">

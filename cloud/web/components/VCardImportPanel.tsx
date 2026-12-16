@@ -173,7 +173,7 @@ export function VCardImportPanel({
         <input accept={contactFileAccept} aria-label="Seleccionar archivo vCard o CSV" hidden onChange={(event) => void handleFileSelection(event)} ref={inputRef} type="file" />
         <div className="contact-import-instructions">{formats}{sourceHelp}{feedback}</div>
         <footer className="modal-actions contact-import-file-actions">
-          <Button disabled={loading || applying} onClick={() => inputRef.current?.click()} tone="primary">{loading ? "Leyendo..." : "Subir archivo"}</Button>
+          <Button data-import-trigger="file" disabled={loading || applying} onClick={() => inputRef.current?.click()} tone="primary">{loading ? "Leyendo..." : "Subir archivo"}</Button>
         </footer>
       </div> : <div className="account-source-row">
         <div className="account-source-main">
