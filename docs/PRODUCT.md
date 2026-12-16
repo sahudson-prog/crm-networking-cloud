@@ -43,7 +43,7 @@ La experiencia privada integrada se organiza en cinco vistas: Inicio (`/`), Prod
 
 El shell ofrece búsqueda global para abrir fichas de contactos y un solo panel visual de filtros. La búsqueda global no modifica indicadores. Los filtros conservan efectos distintos: en Contactos afectan personas y Empresas, no Referidos; en Producir afectan Estados de networking, no Oportunidades ni Últimas interacciones; en Planificar Foco=Sí es obligatorio, Headhunter/Prioridades afectan los resúmenes y el texto solo empresas. En las demás vistas el panel explica que no se aplican. BF-06B tiene selector Headhunter propio. No hay una semántica única de filtro para todos los bloques.
 
-La aplicación funciona como producto cloud con autenticación y control de acceso. Google login usa scopes de identidad y no conecta datos Google; Connected Account requiere consentimiento separado. El usuario conserva el control de operaciones de importación o actualización según los gates de cada flujo.
+La aplicación funciona como producto cloud con autenticación y control de acceso. Google login usa scopes de identidad y no conecta datos Google. El usuario conserva el control de operaciones de importación o actualización según los gates de cada flujo.
 
 ## Gestión de contactos
 
@@ -99,11 +99,11 @@ Las interacciones representan actividad relevante con contactos: correos, citas,
 
 En Producir, Contactos recientes muestra un contacto por tarjeta, ordenado por su interacción más reciente (de lo más futuro a lo más pasado), solo para los contactos que aparecen en el tablero de estados con sus filtros vigentes. La ventana usa la fecha de Santiago: hasta dos días hábiles hacia adelante y 28 días calendario hacia atrás, sin limitar por inicio de ciclo. Al seleccionar una tarjeta se carga la Historia del contacto, con los mismos controles y edición de minutas que en la ficha. El nombre en el encabezado abre la ficha.
 
-En Cuenta, Citas permite importar archivos ICS con revisión y confirmación o conectar un calendario compartido por enlace, sin OAuth. La conexión requiere acceso al motor; un calendario pausado sigue ocupando el único cupo y los archivos no lo ocupan. El gestor permite revisar las asociaciones con contactos. Gmail conserva su gate independiente.
+En Cuenta, Citas permite importar archivos ICS con revisión y confirmación o conectar un calendario compartido por enlace, sin OAuth. La conexión requiere acceso al motor; un calendario pausado sigue ocupando el único cupo y los archivos no lo ocupan. El gestor permite revisar las asociaciones con contactos.
 
 La importación histórica usa el inicio del ciclo en Objetivos. Los ciclos nuevos admiten el horizonte histórico configurado (default 6 meses, administrable entre 1 y 12); un ciclo legacy sin fecha permite completar su inicio real una vez. La importación histórica requiere ciclo activo e inicio conocido. El sync periódico conserva su contrato independiente.
 
-Las citas del calendario compartido se pueden actualizar desde Sync. La lectura al ingresar respeta la pausa y la ventana de actualización; no hay scheduler. Calendar V2 ya no sincroniza citas, tampoco para administradores. Login Google y las acciones de Google Contacts no dependen de este motor.
+Las citas del calendario compartido se pueden actualizar desde Sync. La lectura al ingresar respeta la pausa y la ventana de actualización; no hay scheduler. Calendar V2 ya no sincroniza citas, tampoco para administradores. El login Google no depende de este motor.
 
 ## Referidos
 
@@ -133,7 +133,7 @@ Desde Cuenta el usuario puede:
 
 - ver su perfil y plan;
 - revisar servicios conectados;
-- gestionar los servicios conectados que correspondan a su perfil y permisos, según [Visibilidad de importaciones](#visibilidad-de-importaciones); el inicio de sesión con Google es independiente;
+- gestionar calendarios compartidos y archivos según [Visibilidad de importaciones](#visibilidad-de-importaciones);
 - editar nombre y situación profesional; el inicio del proceso se establece en Objetivos, no en Cuenta;
 - acceder a las importaciones según el perfil y la superficie definidos abajo;
 - reiniciar sus datos personales dentro de la aplicación.
@@ -142,13 +142,10 @@ Desde Cuenta el usuario puede:
 
 | Perfil y superficie | Contrato de producto |
 | --- | --- |
-| Usuario beta · Contactos, Cuenta y tutorial | Importar contactos por vCard (`.vcf`) o CSV (`.csv`). En el tutorial, esta es la única importación. |
-| Usuario beta · Cuenta | Además de Contactos, Citas ofrece iCalendar (`.ics`) cuando el importador está habilitado, o calendario compartido por enlace cuando el propietario tiene acceso al motor. Citas se importa solo desde Cuenta. No se muestra Correos en Cuenta ni en el tutorial. |
-| Admin | Además de lo anterior, puede usar la importación por Google API cuando la capacidad y sus permisos la habilitan. Es una excepción administrativa, no un requisito para el usuario beta. |
+| Todos los perfiles · Contactos, Cuenta y tutorial | vCard (`.vcf`), CSV (`.csv`) o selección desde el celular en Chrome Android compatible. |
+| Todos los perfiles · Cuenta | Citas desde iCalendar (`.ics`) si está habilitado o por enlace si el propietario tiene acceso al motor. Sync solo actualiza calendarios compartidos. |
 
-**Diferencias observadas en el código actual:** Google Contacts puede aparecer en el modal común a usuarios no administradores si cumplen sus permisos y gates. Cuenta admin aún puede mostrar la sección Correos y controles Google condicionados; Gmail permanece deshabilitado por política. Este contrato no habilita esos controles ni decide retirar OAuth. Google login sigue siendo independiente y la entrada por calendario compartido no usa OAuth.
-
-En Cuenta, Correos y la sincronización Google se muestran solo tras confirmar una asignación vigente y activa de `system_admin` y que el rol está activo en el catálogo. En carga, error o ausencia de rol no se muestran. Esta regla de visibilidad no habilita gates, permisos ni importadores.
+En el candidato DEV, ni los administradores ni los testers tienen una excepción para OAuth de datos de Google. No hay importación de correos. El cambio no revoca permisos externos ni borra datos históricos.
 
 La desvinculación de un servicio conectado corta la conexión en la aplicación. No implica por sí sola borrar los datos ya importados.
 
@@ -156,7 +153,7 @@ El reinicio de datos personales borra el espacio de trabajo del usuario dentro d
 
 La pestaña de archivo del modal abre el selector nativo desde «Subir archivo»; un archivo válido pasa al preview, selección y confirmación antes de aplicar contactos. Cancelar el selector no cambia datos. Importar manualmente contactos y actualizar mediante Sync son acciones distintas; el modal no ejecuta Sync global.
 
-El login Google sirve para autenticar identidad con scopes mínimos. La conexión Google para datos requiere consentimiento explícito posterior y scopes de lectura de Contacts, Gmail o Calendar.
+«Desde el celular» selecciona el método. Solo «Abrir contactos» abre la agenda. Se solicitan nombres, correos y teléfonos de las personas elegidas. La revisión y confirmación son las mismas que desde archivo.
 
 ## Administración restringida
 
@@ -187,7 +184,7 @@ El producto vigente tiene límites funcionales importantes:
 
 - Distinguir Google Connected Account de los calendarios compartidos por enlace: estos no requieren OAuth y están sujetos a la elegibilidad de [Citas](#visibilidad-de-importaciones).
 - Google login no equivale a Google Connected Account.
-- La aplicación lee e importa datos desde Google; no escribe cambios hacia contactos, Gmail o Calendar.
+- Los archivos exportados desde Google y el enlace iCalendar no requieren OAuth de datos.
 - Los cambios importados se revisan antes de guardarse cuando afectan datos relevantes.
 - La exportación masiva o sincronización saliente hacia proveedores externos no está habilitada.
 - No hay un conector de cuenta OAuth para Apple o Microsoft; sus calendarios compartidos por enlace son un canal distinto.

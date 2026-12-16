@@ -1,6 +1,6 @@
 "use client";
 
-import { useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type ReactNode, type Ref } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { chooseContacts, type Picker } from "../lib/contactPicker";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { saveContactFromEditor } from "../lib/contactActions";
@@ -39,12 +39,12 @@ export function VCardImportPanel({
   description = "Compatible con exportaciones de Google, Apple Contacts, Outlook y otros servicios.",
   sourceLabel = "Importar contactos desde archivo vCard o CSV",
   sourceHelp,
-  pickRef,
+  picker,
   onBusy, onResult,
   presentation = "source"
 }: {
   onBusy?: (busy: boolean) => void;
-  pickRef?: Ref<(picker: Picker) => void>;
+  picker?: Picker | null;
   onResult?: (receipt: ImportReceipt) => void;
   actionLabel?: string;
   compactAction?: boolean;
@@ -54,7 +54,6 @@ export function VCardImportPanel({
   presentation?: "source" | "dialog";
 } = {}) {
   const locked = useRef(false);
-  useImperativeHandle(pickRef, () => picker => void preparePreview(picker));
   const [phase, setPhase] = useState("");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
@@ -170,10 +169,17 @@ export function VCardImportPanel({
   return (
     <>
       {presentation === "dialog" ? <div className="contact-import-file">
-        <input accept={contactFileAccept} aria-label="Seleccionar archivo vCard o CSV" hidden onChange={(event) => void handleFileSelection(event)} ref={inputRef} type="file" />
-        <div className="contact-import-instructions">{formats}{sourceHelp}{feedback}</div>
+        {!picker && <input accept={contactFileAccept} aria-label="Seleccionar archivo vCard o CSV" hidden onChange={(event) => void handleFileSelection(event)} ref={inputRef} type="file" />}
+        <div className="contact-import-instructions">
+          {picker ? <p className="meta">Elige uno o más contactos de tu agenda. Podrás revisarlos antes de importarlos a Coffeecito.</p>
+            : <>{formats}{sourceHelp}</>}
+          {feedback}
+        </div>
         <footer className="modal-actions contact-import-file-actions">
-          <Button data-import-trigger="file" disabled={loading || applying} onClick={() => inputRef.current?.click()} tone="primary">{loading ? "Leyendo..." : "Subir archivo"}</Button>
+          <Button data-import-trigger={picker ? "picker" : "file"} disabled={loading || applying}
+            onClick={() => picker ? void preparePreview(picker) : inputRef.current?.click()} tone="primary">
+            {picker ? "Abrir contactos" : "Subir archivo"}
+          </Button>
         </footer>
       </div> : <div className="account-source-row">
         <div className="account-source-main">

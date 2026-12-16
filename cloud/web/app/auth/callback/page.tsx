@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  cleanAuthCallbackUrl,
   clearAuthCallbackReturnTo,
   consumeAuthCallbackReturnTo,
   createSingleAuthCallbackCompletion,
@@ -17,6 +18,8 @@ import {
   isGoogleDataConnectionCallback
 } from "../../../lib/googleAuthSession";
 import { GOOGLE_DATA_PRINCIPAL_MISMATCH_MESSAGE } from "../../../lib/googleDataSessionGuard";
+import { GOOGLE_DATA_OAUTH_ENABLED } from "../../../lib/googleProductPolicy";
+import { readGoogleDataConnectionReturn } from "../../../lib/googleAuthLoginConfig";
 import { supabase } from "../../../lib/supabaseClient";
 
 export default function AuthCallbackPage() {
@@ -33,6 +36,14 @@ export default function AuthCallbackPage() {
 
     async function completeCallback() {
       const returnTo = consumeAuthCallbackReturnTo(window.location.origin);
+      if (!GOOGLE_DATA_OAUTH_ENABLED && (isGoogleDataConnectionCallback(returnTo)
+        || readGoogleDataConnectionReturn(window.location.href).status !== "none")) {
+        window.history.replaceState(window.history.state, "", cleanAuthCallbackUrl(window.location.href));
+        clearPendingGoogleDataConnection();
+        clearPendingGoogleDataAction();
+        clearPendingActivitySyncAuthorization();
+        return { completed: false, failureMessage: "", returnTo: "/" };
+      }
       const exchange = prepareAuthCallbackExchange(window.location.href, supabase?.auth ?? null);
       window.history.replaceState(window.history.state, "", exchange.cleanedUrl);
       const completed = await exchange.completion;

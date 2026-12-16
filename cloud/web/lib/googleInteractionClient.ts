@@ -1,6 +1,6 @@
 import type { GoogleCalendarEvent, GoogleGmailMessage } from "./googleInteractionAdapter.ts";
 import { GMAIL_QUOTA_UNITS_PER_MINUTE_USER } from "./usageLimitCatalog.ts";
-import { GOOGLE_CALENDAR_OWNED_SCOPE as GOOGLE_CALENDAR_READONLY_SCOPE } from "./googleProductPolicy.ts";
+import { googleDataFetch, GOOGLE_CALENDAR_OWNED_SCOPE as GOOGLE_CALENDAR_READONLY_SCOPE } from "./googleProductPolicy.ts";
 
 export const GOOGLE_GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export { GOOGLE_CALENDAR_READONLY_SCOPE };
@@ -332,7 +332,7 @@ export async function readGoogleCalendarEvents(input: GoogleCalendarReadInput): 
   const accessToken = clean(input.accessToken);
   if (!accessToken) throw new GoogleInteractionClientError("GOOGLE_INTERACTIONS_HTTP_ERROR", "Falta token de acceso Google.");
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = input.fetchImpl ?? googleDataFetch;
   const maxEvents = clamp(input.maxEvents ?? DEFAULT_MAX_EVENTS, 1, CALENDAR_MAX_RESULTS_PER_PAGE);
   const maxPages = clamp(input.maxPages ?? DEFAULT_MAX_PAGES, 1, 10);
   const events: GoogleCalendarEvent[] = [];
@@ -441,7 +441,7 @@ async function readGmailProfileHistoryId(input: GoogleGmailReadInput) {
 }
 
 async function fetchGmailJson(input: GoogleGmailReadInput, url: string, quotaCost: number) {
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = input.fetchImpl ?? googleDataFetch;
   const requestGovernor = input.requestGovernor ?? createGoogleGmailRequestGovernor();
 
   for (let attempt = 0; ; attempt += 1) {

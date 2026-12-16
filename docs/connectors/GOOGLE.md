@@ -1,5 +1,7 @@
 # Conector Google
 
+**Candidato DEV.** El login mantiene `openid email profile`. La política común `googleProductPolicy.ts` deniega OAuth de datos para todos los roles, incluido el inicio, retorno, finalización (HTTP 403) y sincronización. No se revocan grants ni se modifican RPC. El bloqueo de esta versión no acredita el bloqueo de clientes anteriores contra RPC existentes. Las referencias posteriores a esos conectores describen el contrato anterior; no afectan al calendario compartido ni a archivos exportados.
+
 ## Calendar V2 independiente: histórico retirado
 
 La sincronización vigente de un calendario Google compartido usa iCalendar por HTTPS, no el consentimiento Calendar V2. El escritor V2 está denegado incluso a clientes antiguos; no reotorgar EXECUTE. La finalización OAuth compartida conserva su frontera server-side para las operaciones no Calendar. El detalle que sigue describe el escritor anterior y sus verificadores históricos, no una ruta habilitada ni instrucciones para reactivarla.
