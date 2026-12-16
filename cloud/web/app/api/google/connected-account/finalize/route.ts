@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { parseAppAccessRpcResponse } from "../../../../../lib/appAccess";
-import { calendarScopeGranted, googleProductOperationEnabled, GOOGLE_CALENDAR_OWNED_SCOPE } from "../../../../../lib/googleProductPolicy";
+import { GOOGLE_DATA_OAUTH_ENABLED, calendarScopeGranted, googleProductOperationEnabled, GOOGLE_CALENDAR_OWNED_SCOPE } from "../../../../../lib/googleProductPolicy";
 import {
   verifyGoogleAuthorizationEvidence,
   type GoogleTokenInfo,
@@ -26,6 +26,9 @@ const GOOGLE_OPERATION_SCOPES: Record<GoogleSyncOperation, string> = {
 };
 
 export async function POST(request: NextRequest) {
+  if (!GOOGLE_DATA_OAUTH_ENABLED) {
+    return jsonError("google_operation_disabled", "Esta fuente no está disponible en esta versión.", 403);
+  }
   const config = readServerConfig();
   if (!config.ok) {
     return jsonError("server_not_configured", "No pudimos verificar Google.", 500);

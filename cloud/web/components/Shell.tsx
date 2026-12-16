@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
 import { ApplicationShellContent } from "./ApplicationShellContent";
-import { InteractionSyncPreferencesProvider } from "./InteractionSyncPreferencesProvider";
 import { OnboardingProvider } from "./OnboardingProvider";
 import { SystemAccessProvider } from "./SystemAccess";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -14,9 +13,9 @@ const ShellActionsContext = createContext<{ onSignOut?: () => void }>({});
 export function useShellActions() { return useContext(ShellActionsContext); }
 
 export function Shell({ children, onSignOut }: { children: ReactNode; onSignOut?: () => void }) {
-  return <SystemAccessProvider><InteractionSyncPreferencesProvider><OnboardingProvider>
+  return <SystemAccessProvider><OnboardingProvider>
     <ShellActionsContext.Provider value={{ onSignOut }}><ShellContent>{children}</ShellContent></ShellActionsContext.Provider>
-  </OnboardingProvider></InteractionSyncPreferencesProvider></SystemAccessProvider>;
+  </OnboardingProvider></SystemAccessProvider>;
 }
 
 function ShellContent({ children }: { children: ReactNode }) {

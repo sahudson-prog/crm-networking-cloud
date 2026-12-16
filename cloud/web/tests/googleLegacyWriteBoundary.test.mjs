@@ -6,13 +6,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-test('real shared writer preserves Gmail/context/diagnostics but never dispatches legacy Calendar', async () => {
+for (const retired of [true, false]) test(retired
+  ? 'current policy blocks Gmail periodic, history and Calendar before RPC'
+  : 'legacy adapter unit fixture preserves diagnostics and denies Calendar', async () => {
   const dir=mkdtempSync(join(tmpdir(),'google-legacy-boundary-'));
   try {
-    for(const name of ['externalInteractionSync','syncItemDiagnostics']) {
+    for(const name of ['externalInteractionSync','syncItemDiagnostics','googleProductPolicy']) {
       const src=readFileSync(new URL(`../lib/${name}.ts`,import.meta.url),'utf8');
       const js=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-        .replaceAll('./supabaseClient','./supabase.mjs').replaceAll('./syncItemDiagnostics.ts','./syncItemDiagnostics.mjs');
+        .replaceAll('./googleProductPolicy.ts','./googleProductPolicy.mjs').replaceAll('./supabaseClient','./supabase.mjs').replaceAll('./syncItemDiagnostics.ts','./syncItemDiagnostics.mjs');
       writeFileSync(join(dir,`${name}.mjs`),js);
     }
     writeFileSync(join(dir,'supabase.mjs'),`export const state={calls:[],mode:'ok'};
@@ -22,9 +24,18 @@ test('real shared writer preserves Gmail/context/diagnostics but never dispatche
         if(state.mode==='bad')return {status:200,data:{status:'invalid'}};
         return {status:200,data:{status:'created',interaction_id:'synthetic',participants_inserted:1}};
       }};`);
+    // Exercise the historical diagnostics separately with a stub, never a runtime setting.
+    if (!retired) writeFileSync(join(dir,'googleProductPolicy.mjs'),'export function requireGoogleDataAccess() {}');
     const {syncExternalInteraction}=await import(pathToFileURL(join(dir,'externalInteractionSync.mjs')));
     const {state}=await import(pathToFileURL(join(dir,'supabase.mjs')));
     const gmail={provider:'google',sourceService:'gmail',externalObjectType:'email_message',externalId:'GMAIL_OriginalCase',interactionType:'email',connectedAccountId:'synthetic-account'};
+    if (retired) {
+      for (const item of [gmail, {...gmail,historyWindow:{cycle_id:'test'}}, {...gmail,provider:' Google ',sourceService:'calendar',interactionType:'calendar'}]) {
+        await assert.rejects(syncExternalInteraction(item), /no está disponible/);
+      }
+      assert.equal(state.calls.length,0);
+      return;
+    }
     await assert.rejects(syncExternalInteraction({...gmail,connectedAccountId:null}),e=>e.code==='SYNC_ACCOUNT_REQUIRED');
     for(const sourceService of ['calendar',' Calendar ']) await assert.rejects(syncExternalInteraction({...gmail,sourceService,interactionType:'calendar'}),e=>e.code==='GOOGLE_LEGACY_CALENDAR_DENIED');
     assert.equal(state.calls.length,0);

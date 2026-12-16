@@ -6,16 +6,32 @@ const imp=p=>JSON.stringify(path.join(root,p).replaceAll('\\','/'));
 const write=(p,s)=>fs.writeFileSync(path.join(out,p),s);
 const serveCalendar=process.argv.includes('--serve-calendar');
 const pickerDemo=process.argv.includes('--picker-demo');
+const demoPort=pickerDemo?Number(process.env.CONTACT_DEMO_PORT||0):0;
+const pickerTest=process.argv.includes('--picker');
 function simulatePicker(mode){
   window.calls=[];
+  window.activations=[];
+  const observer=new MutationObserver(()=>{
+   const dialog=document.querySelector('dialog.contact-import-dialog[open]');
+   if(dialog){
+    window.firstMethods=[...dialog.querySelectorAll(':scope > [role=tablist] button')].map(b=>b.textContent);
+    observer.disconnect();
+   }
+  });
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
   Object.defineProperty(navigator,'userAgentData',{value:undefined});
   Object.defineProperty(navigator,'userAgent',{value:mode==='desktop'?'Chrome/130':mode==='ios'?'iPhone CriOS/130':
    'Android 15 Chrome/130 Mobile'+(mode==='samsung'?' SamsungBrowser/26':'')});
   if(mode==='missing')return;
   Object.defineProperty(navigator,'contacts',{value:{
-   getProperties:async()=>mode==='partial'?['name','email']:['email','name','address','icon','tel'],
+   getProperties:async()=>{
+    if(mode==='timeout'||mode==='delayed')await new Promise(resolve=>{window.resolvePicker=resolve});
+    if(mode==='error')throw Error('synthetic');
+    return mode==='partial'?['name','email']:['email','name','address','icon','tel'];
+   },
    select:async(fields,options)=>{
     window.calls.push([fields,options]);
+    window.activations.push(navigator.userActivation.isActive);
     if(window.intent==='abort')throw new DOMException('','AbortError');
     if(window.intent==='empty')return [];
     if(window.intent==='unnamed')return [{tel:['123']}];
@@ -32,7 +48,7 @@ const calendarLayout=process.argv.includes('--calendar-layout');
 const meetingHost=process.argv.includes('--meeting-account-bundle');
 const releasePreview=process.argv.includes('--release-preview');
 const releaseSmoke=process.argv.includes('--release-smoke');
-const cycle=releaseSmoke || releasePreview || process.argv.includes('--import-cycle');
+const cycle=pickerDemo || pickerTest || releaseSmoke || releasePreview || process.argv.includes('--import-cycle');
 const calendarMode=cycle || meetingHost || serveCalendar || calendarLayout || process.argv.includes('--calendar');
 let server,browser;
 async function main(){
@@ -54,15 +70,16 @@ export function CalendarImportButton(props){
 }`);
 write('ics-read.ts',`import {buildIcsImportReviewSnapshot} from ${imp('lib/icsImportReview.ts')};export const buildIcsImportReviewFromPersistedData=input=>buildIcsImportReviewSnapshot({...input,existingIcsSources:[],calendarInteractions:[],focusContactIdsByEmail:new Map([['guest@example.invalid','fixture']])});`);
 write('manual.ts',`export const manualRequest=async body=>{window.ops=(window.ops||[]).concat(body.operation);switch(body.operation){case 'manager_status':return {available:true,matching:true,pending:(window.meetings||[]).length};case 'manager_list':return {rows:window.meetings||[],matching:true};case 'availability':case 'lifecycle_status':return {available:true};case 'source_list':return {calendars:window.feeds||[],files:[],unattributed:false};case 'connect':return {id:'fixture-feed'};case 'read':return window.feedRead();case 'sync_source':return window.syncRead();default:throw Error('Unexpected test operation')}};`);
-write('entry.tsx',`import React from 'react';import {createRoot} from 'react-dom/client';${meetingHost ? `import { SyncPreview } from ${imp('tests/local/shared-meetings/PreviewEntries.tsx')};` : ''}import {AccountPage} from ${imp('components/AccountPage.tsx')};import {ContactTable} from ${imp('components/ContactTable.tsx')};${cycle ? `import {MeetingManagerHost} from ${imp('components/MeetingManager.tsx')};import {CalendarSyncSection} from ${imp('components/CalendarSyncSection.tsx')};`:''}const query=new URLSearchParams(location.search);window.eligible=query.has('google');window.granted=!query.has('no-grant');window.sessionAllowed=!query.has('otp');window.failGate=query.has('gate-error');window.resume=query.has('resume');window.reads=0;window.saves=[];window.authorizations=[];window.googlePreviews=0;const entry=query.get('entry');
-${pickerDemo ? `(${simulatePicker.toString()})('ok');
+write('entry.tsx',`import React from 'react';import {createRoot} from 'react-dom/client';${meetingHost ? `import { SyncPreview } from ${imp('tests/local/shared-meetings/PreviewEntries.tsx')};` : ''}import {AccountPage} from ${imp('components/AccountPage.tsx')};import {ContactTable} from ${imp('components/ContactTable.tsx')};${cycle ? `import {MeetingManagerHost} from ${imp('components/MeetingManager.tsx')};import {ActivitySyncButton} from ${imp('components/ActivitySyncButton.tsx')};import {CalendarSyncSection} from ${imp('components/CalendarSyncSection.tsx')};`:''}const query=new URLSearchParams(location.search);window.eligible=query.has('google');window.granted=!query.has('no-grant');window.sessionAllowed=!query.has('otp');window.failGate=query.has('gate-error');window.resume=query.has('resume');window.reads=0;window.saves=[];window.authorizations=[];window.googlePreviews=0;const entry=query.get('entry');
+${pickerDemo || pickerTest ? `(${simulatePicker.toString()})(query.get('mode')||'ok');
 window.intent=query.get('intent');
+if(entry==='sync-button'){window.feeds=[{id:'qa',paused:false,disconnected:false}];window.syncRead=async()=>({changes:1,changedEvents:['qa']});}
 if(query.has('duplicate'))window.csvExisting=[{is_active:true,contact_emails:[{email:'two@qa.invalid'}],contact_phones:[]}];` : ''}
 ${releasePreview||releaseSmoke?`window.feedRead=async()=>{
   await new Promise(r=>setTimeout(r,1500));
   window.meetings=[{import_order:1,event_id:'qa-1',guest_key:'invitado@qa.example',guest_name:'Invitado QA',contact_id:null,links:[],revision:1,evidence:'fixture',omitted:false,series:false,title:'Revisión iCloud QA',starts_at:'2026-12-04T12:00:00Z',sources:[{id:'fixture-feed',name:'Agenda QA',provider:'Apple'}]}];
   return {status:'read',revision:1,name:'Agenda QA',individualEvents:1,identifiedGuests:1,changes:1,excludedSeries:0};
-};`:''}${meetingHost?"window.sessionAllowed=false;":""}createRoot(document.getElementById('root')).render(<main className="structural-view" style={{padding:14}}>${meetingHost?'<SyncPreview/>':''}${cycle?'<MeetingManagerHost/>':''}{${cycle?"entry==='sync'?<CalendarSyncSection onOpen={()=>{}}/>:":""}(entry==='contacts'||entry==='tutorial-list')?<ContactTable tutorial={entry==='tutorial-list'?'list':undefined} contacts={[]} onReload={()=>{window.reloadCount=(window.reloadCount||0)+1}} view="contacts"/>:<AccountPage view={entry==='tutorial'?'google-onboarding':'full'}/>}</main>);`);
+};`:''}${meetingHost?"window.sessionAllowed=false;":""}createRoot(document.getElementById('root')).render(<main className="structural-view" style={{padding:14}}>${meetingHost?'<SyncPreview/>':''}${cycle?'<MeetingManagerHost/>':''}{${cycle?"entry==='sync-button'?<ActivitySyncButton/>:entry==='sync'?<CalendarSyncSection onOpen={()=>{}}/>:":""}(entry==='contacts'||entry==='tutorial-list')?<ContactTable tutorial={entry==='tutorial-list'?'list':undefined} contacts={[]} onReload={()=>{window.reloadCount=(window.reloadCount||0)+1}} view="contacts"/>:<AccountPage view={entry==='tutorial'?'google-onboarding':'full'}/>}</main>);`);
 await new Promise((resolve,reject)=>{const compiler=webpack({mode:'development',devtool:false,context:root,entry:path.join(out,'entry.tsx'),output:{path:out,filename:'bundle.js'},resolve:{extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules')]},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[path.join(out,'loader.cjs')]}]},plugins:[
  ...(cycle?[new webpack.NormalModuleReplacementPlugin(/sharedCalendarClient$/,path.join(out,'manual.ts'))]:[]),
  ...(calendarMode?[new webpack.NormalModuleReplacementPlugin(/^\.\/CalendarImportDialog$/,path.join(out,'calendar-entry.tsx')),new webpack.NormalModuleReplacementPlugin(/icsImportData$/,path.join(out,'ics-read.ts'))]:[]),
@@ -75,27 +92,49 @@ await new Promise((resolve,reject)=>{const compiler=webpack({mode:'development',
 ]});compiler.run((error,stats)=>compiler.close(()=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));});
 if(meetingHost || (pickerDemo && process.argv.includes('--bundle-only'))){console.log(path.join(out,'bundle.js'));return;}
 server=http.createServer((req,res)=>{const name=req.url.split('?')[0];let file=name==='/bundle.js'?path.join(out,'bundle.js'):name==='/app/globals.css'?path.join(root,name):/^\/styles\/[a-z0-9-]+\.css$/.test(name)?path.join(root,name):null;if(file&&fs.existsSync(file)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(file));return}res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'");res.end('<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app/globals.css"><div id="root"></div><script src="/bundle.js"></script></html>')});
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url=`http://127.0.0.1:${server.address().port}`;
-if(pickerDemo){console.log('Demo local ficticia: '+url+'/?entry=contacts&google');return;}
+await new Promise(resolve=>server.listen(demoPort,'127.0.0.1',resolve));const url=`http://127.0.0.1:${server.address().port}`;
+if(pickerDemo){console.log('Demo local ficticia: '+url+'/?entry=contacts');return;}
 if(releasePreview){
  console.log('QA aislado: '+url+'/?entry=account');
  process.stdin.resume();process.stdin.once('data',()=>{server.close();process.stdin.pause()});return;
 }
 if(serveCalendar){console.log('Preview sintético: '+url+'/?entry=account');return;}
-const {chromium}=require(process.env.VCARD_PLAYWRIGHT_MODULE||require('node:path').join(require('node:os').homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));browser=await chromium.launch({channel:process.argv.includes('--picker')?'chrome':'msedge',headless:true});const context=await browser.newContext();const page=await context.newPage();page.setDefaultTimeout(5000);const errors=[],external=[];page.on('pageerror',e=>{errors.push(e.message);console.error('BROWSER',e.message)});await context.route('**/*',r=>{if(new URL(r.request().url()).origin!==url){external.push(r.request().url());return r.abort()}return r.continue()});
+const {chromium}=require(process.env.VCARD_PLAYWRIGHT_MODULE||require('node:path').join(require('node:os').homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));browser=await chromium.launch({channel:process.env.CONTACT_BROWSER||'chrome',headless:true});const context=await browser.newContext();const page=await context.newPage();page.setDefaultTimeout(5000);const errors=[],external=[];page.on('pageerror',e=>{errors.push(e.message);console.error('BROWSER',e.message)});await context.route('**/*',r=>{if(new URL(r.request().url()).origin!==url){external.push(r.request().url());return r.abort()}return r.continue()});
 const modal=()=>page.locator('dialog.contact-import-dialog');const trigger=()=>page.getByRole('button',{name:'Importar contactos',exact:true});
 const geometry=()=>modal().evaluate(dialog=>{const box=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)};return {modal:box(dialog),cta:box(dialog.querySelector('.contact-import-file-actions button'))}});
 const fixture={name:'contactos-sinteticos.vcf',mimeType:'text/vcard',buffer:Buffer.from('BEGIN:VCARD\nVERSION:3.0\nFN:Persona Sintética\nEND:VCARD')};
 const upload=async files=>{const [chooser]=await Promise.all([page.waitForEvent('filechooser'),modal().getByRole('button',{name:'Subir archivo',exact:true}).click()]);await chooser.setFiles(files)};
 if(process.argv.includes('--picker')){
- const choose=()=>modal().getByRole('button',{name:'Desde el celular',exact:true});
+ const phone=()=>modal().getByRole('tab',{name:'Desde el celular',exact:true});
+ const choose=()=>modal().getByRole('button',{name:'Abrir contactos',exact:true});
+ const methods=['Desde archivo','Desde el celular'];
  const open=async(entry,mode)=>{
-  await page.goto(url+'/?entry='+entry);
-  await page.evaluate(simulatePicker,mode);
-  await trigger().click();
+  await page.goto(url+'/?entry='+entry+'&mode='+mode);
+  await (entry.startsWith('tutorial-list')?page.getByRole('button',{name:'Importar',exact:true}):trigger()).click();
+  if(mode==='delayed'){
+   await page.waitForFunction(()=>!!window.resolvePicker);
+   assert.equal(await modal().count(),0);
+   await page.evaluate(()=>window.resolvePicker());
+  }
   await modal().getByRole('button',{name:'Subir archivo'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.firstMethods),['ok','delayed'].includes(mode)?methods:methods.slice(0,1));
+  assert.equal(await page.getByText(/Desde Google|Importar contactos de Google|Conectar Google/).count(),0);
  };
- for(const mode of ['missing','partial','ios','desktop','samsung']){
+ const activate=async()=>{
+  const before=await geometry();
+  await phone().click();
+  assert.equal(await phone().getAttribute('aria-selected'),'true');
+  await phone().evaluate(b=>Promise.all(b.getAnimations().map(a=>a.finished)));
+  assert.ok(await phone().evaluate(b=>b.classList.contains('primary')&&getComputedStyle(b).backgroundColor===getComputedStyle(document.querySelector('.contact-import-file-actions button')).backgroundColor));
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
+  assert.equal(await modal().getByText('Elige uno o más contactos de tu agenda. Podrás revisarlos antes de importarlos a Coffeecito.',{exact:true}).count(),1);
+  await choose().waitFor();
+  const after=await geometry();
+  assert.deepEqual(after.modal,before.modal);
+  assert.equal(after.cta[1],before.cta[1]);
+  assert.ok(after.cta[1]+after.cta[3]<=page.viewportSize().height);
+ };
+ for(const mode of ['missing','partial','ios','desktop','samsung','timeout','error']){
   await open('contacts',mode);
   await upload(fixture);
   await modal().getByRole('dialog',{name:'Importar contactos desde archivo'}).waitFor();
@@ -107,27 +146,39 @@ if(process.argv.includes('--picker')){
    assert.equal(await page.evaluate(()=>window.saves[0].source),'vcard_import');
   }
  }
- for(const width of [320,390]){
-  await page.setViewportSize({width,height:700});
-  for(const role of ['system_admin','beta_tester']){
-   await open('contacts&google&role='+role,'ok');
-   await choose().waitFor();
-   const group=modal().getByRole('group',{name:'Método de importación'});
-   const methods=group.getByRole('button');
-   const expected=['Desde archivo','Desde el celular','Desde Google'];
-   await group.getByRole('button',{name:'Desde Google'}).waitFor();
-   assert.deepEqual(await methods.allTextContents(),expected);
-   assert.ok(await methods.evaluateAll(items=>items.every(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1 &&
-     b.getBoundingClientRect().top===items[0].getBoundingClientRect().top && b.getBoundingClientRect().right<=innerWidth)));
-   assert.equal(await modal().evaluate(d=>d.scrollWidth>d.clientWidth),false);
-   assert.equal(await modal().locator('footer').getByText(/Elegir contacto|Desde el celular/).count(),0);
-   await page.screenshot({path:path.join(out,role+'-'+width+'.png')});
-   await open('contacts&google&role='+role,'samsung');
-   await modal().getByRole('tab',{name:'Desde Google'}).waitFor();
-   assert.equal(await choose().count(),0);
+ for(const [width,height] of [[320,330],[390,640],[1280,800]]){
+  await page.setViewportSize({width,height});
+  for(const role of ['system_admin','beta_tester','user']){
+   const entry='account&resume&role='+role+(role==='user'?'':'&google');
+   await open(entry,'delayed');
+   assert.equal(await page.locator('.account-section').getByText(/^(Google|Correos|Gmail)$/).count(),0);
+   const stable=await geometry();
+   await modal().locator('summary').click();
+   for(const provider of ['Google','iCloud','iPhone','Samsung']){
+    await modal().getByRole('tab',{name:provider,exact:true}).click();
+    assert.deepEqual(await geometry(),stable);
+   }
+   await modal().locator('summary').click();
+   assert.deepEqual(await geometry(),stable);
+   await activate();
+   assert.ok(await modal().evaluate(d=>d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight+1));
+   assert.deepEqual(await page.evaluate(()=>[window.authorizations.length,window.googlePreviews]),[0,0]);
+   if(role==='system_admin')await page.screenshot({path:path.join(out,'methods-'+width+'.png')});
+   await open(entry,'samsung');
+   assert.equal(await phone().count(),0);
   }
  }
+ await page.goto(url+'/?entry=sync-button&resume&google');
+
+ await page.getByRole('button',{name:'Sincronización',exact:true}).click();
+ await page.getByRole('button',{name:'Actualizar citas'}).click();
+ await page.getByText(/Citas incorporadas o actualizadas: 1/).waitFor();
+ assert.equal(await page.getByText(/Gmail|Correos|Google/).count(),0);
+ assert.equal(await page.evaluate(()=>window.ops.filter(op=>op==='sync_source').length),1);
+ console.log('PASS: delayed first frame, unavailable, roles, stable height, shared-only Sync');
  const geometryCheck=async(review,width,height)=>{
+  await page.mouse.move(0,0);
+  await review.locator('footer button.primary').evaluate(b=>Promise.all(b.getAnimations().map(a=>a.finished)));
   const bounds=await review.evaluate(dialog=>{
    const cta=dialog.querySelector('footer button.primary').getBoundingClientRect();
    const panes=[...dialog.querySelectorAll('.sync-preview-body,.sync-preview-scroll')];
@@ -142,11 +193,10 @@ if(process.argv.includes('--picker')){
   return bounds;
  };
  for(const [entry,width,height,intent] of [['contacts',320,520,'multi'],['account',390,640,'single'],
-  ['tutorial',390,300,'multi'],['contacts',320,240,'many'],['contacts',1280,800,'multi'],['contacts',320,680,'single']]){
+  ['tutorial-list',390,300,'multi'],['contacts',320,240,'many'],['contacts',1280,800,'multi'],['contacts',320,680,'single']]){
   await page.setViewportSize({width,height});
   await open(entry,'ok');
-  await choose().waitFor();
-  assert.deepEqual(await modal().locator('.contact-picker-methods button').allTextContents(),['Desde archivo','Desde el celular']);
+  await activate();
   assert.ok(await modal().evaluate(d=>d.scrollWidth<=d.clientWidth));
   for(const cancel of ['abort','empty','unnamed']){
    await page.evaluate(i=>{window.intent=i},cancel);
@@ -175,6 +225,7 @@ if(process.argv.includes('--picker')){
   await page.screenshot({path:path.join(out,'review-'+width+'-'+height+'.png')});
   assert.equal(await page.evaluate(()=>window.saves.length),0);
   assert.deepEqual(await page.evaluate(()=>window.calls),Array(6).fill([['name','email','tel'],{multiple:true}]));
+  assert.ok(await page.evaluate(()=>window.activations.every(Boolean)));
   if(intent==='many'){
    assert.ok(bounds.innerOverflow);
    await review.getByRole('checkbox').last().uncheck();
@@ -201,6 +252,7 @@ if(process.argv.includes('--picker')){
  }
  await page.setViewportSize({width:320,height:480});
  await open('contacts&google','ok');
+ await activate();
  await page.evaluate(()=>{window.csvExisting=[{is_active:true,contact_emails:[{email:'two@qa.invalid'}],contact_phones:[]}]});
  await choose().click();
  await modal().getByRole('tab',{name:/Posibles duplicados.*1/}).click();
@@ -222,6 +274,7 @@ if(process.argv.includes('--picker')){
  for(const [width,height,source] of [[320,300,'picker'],[390,340,'vcard'],[320,360,'csv']]){
   await page.setViewportSize({width,height});
   await open('contacts&google','ok');
+  if(source==='picker')await activate();
   const opener=source==='picker'?choose():modal().getByRole('button',{name:'Subir archivo'});
   const review=modal().locator('.sync-preview-dialog');
   for(const exit of ['Cancelar','Escape']){
@@ -288,11 +341,8 @@ if(process.argv.includes('--contact-help-layout')){
   assert.equal(closed.overflow,0);await summary.click();
   for(const provider of ['Google','iCloud','iPhone','Samsung']){
    await modal().getByRole('tab',{name:provider,exact:true}).click();
-   await page.setViewportSize({width,height:1200});const natural=await measure();assert.equal(natural.overflow,0);
-   await page.setViewportSize({width,height});const actual=await measure();
-   assert.ok(Math.abs(actual.height-Math.min(natural.height,height-24))<=1,JSON.stringify({entry,provider,width,height,natural,actual}));
-   assert.ok(actual.footer && !actual.wide && actual.height>closed.height);
-   assert.equal(actual.overflow>1,natural.height>height-23);
+   const actual=await measure();
+   assert.ok(actual.footer && !actual.wide && actual.height===closed.height);
    const panel=modal().locator('details [role=tabpanel]');
    assert.equal(await panel.locator('li').count(),4);
    const last=panel.locator('li, p, a').last();
@@ -443,13 +493,12 @@ for(const width of [1440,768,390,375,320]){
  await page.setViewportSize({width,height:width===320?568:width<768?812:900});
  for(const entry of ['contacts','account','tutorial'])for(const googleEnabled of [false,true]){
   await page.goto(`${url}/?entry=${entry}${googleEnabled?'&google':''}`);await trigger().click();await modal().waitFor();
-  if(googleEnabled)await modal().getByRole('tab',{name:'Desde Google'}).waitFor();
+  assert.equal(await modal().getByRole('tab',{name:'Desde Google'}).count(),0);
   const cta=modal().getByRole('button',{name:'Subir archivo',exact:true});assert.ok(await cta.isEnabled());assert.equal(await modal().locator('input[type=file]').count(),1);assert.equal(await modal().locator('.contact-import-file-row').count(),0);assert.equal(await modal().getByRole('button',{name:'Elegir archivo'}).count(),0);assert.equal(await modal().locator('details').getAttribute('open'),null);
   const stable=await geometry();assert.equal(stable.modal[2],Math.min(720,width-24));assert.ok(stable.modal[3]<=page.viewportSize().height-24);
   await upload([]);await modal().locator('input[type=file]').dispatchEvent('cancel');assert.equal(await modal().getByRole('alert').count(),0);assert.equal(await page.evaluate(()=>window.reads),0);assert.equal(await page.evaluate(()=>window.saves.length),0);assert.deepEqual(await geometry(),stable);
-  await modal().locator('summary').click();for(const provider of ['Google','iCloud','iPhone','Samsung']){await modal().getByRole('tab',{name:provider,exact:true}).click();assert.equal(await modal().locator('li').count(),4);assert.ok((await geometry()).modal[3]>stable.modal[3])}
+  await modal().locator('summary').click();for(const provider of ['Google','iCloud','iPhone','Samsung']){await modal().getByRole('tab',{name:provider,exact:true}).click();assert.equal(await modal().locator('li').count(),4);assert.ok((await geometry()).modal[3]===stable.modal[3])}
   await page.screenshot({path:path.join(out,`${entry}-${width}-${googleEnabled?'two':'one'}-upload.png`)});await modal().locator('summary').click();
-  if(googleEnabled){await modal().getByRole('tab',{name:'Desde Google'}).click();await modal().getByRole('button',{name:'Importar contactos de Google'}).waitFor();await modal().getByRole('tab',{name:'Desde archivo'}).click();assert.deepEqual(await geometry(),stable)}
   await upload(fixture);const preview=modal().getByRole('dialog',{name:'Importar contactos desde archivo'});await preview.waitFor();await preview.getByText('Persona Sintética',{exact:true}).first().waitFor();assert.equal(await page.evaluate(()=>window.saves.length),0);
   await page.keyboard.press('Escape');await preview.waitFor({state:'hidden'});assert.ok(await cta.isEnabled());assert.deepEqual(await geometry(),stable);await page.keyboard.press('Escape');await modal().waitFor({state:'hidden'});assert.ok(await trigger().evaluate(e=>e===document.activeElement));
  }

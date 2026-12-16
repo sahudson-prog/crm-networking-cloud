@@ -30,44 +30,37 @@ export function accountHarness({ ics = false } = {}) {
     '../lib/onboarding': { isOnboardingTestResetAvailable: () => false },
     './OnboardingProvider': { useOnboarding: () => ({}) },
     './HistoryImportNotice': { useHistoryImportAvailability: () => ({status: 'ready'}), HistoryImportAvailabilityFeedback: () => null },
-    './InteractionSyncPreferencesProvider': {useInteractionSyncPreferences: () => ({loading: false, preferences: {}})},
+    './NetworkingCyclePanel': { NetworkingCyclePanel: () => null },
     './StartingPointFields': {StartingPointFields: () => React.createElement('input', {'aria-label': 'Nombre'})},
     './ContactDuplicateReviewPanel': {ContactDuplicateReviewPanel: ({embedded}) => React.createElement('div', {'data-embedded': embedded})},
     './ui/Icon': {Icon: () => null}, './ui/ProviderIcon': {ProviderIcon: () => null},
     './ui/Button': {Button: ({children, icon, tone, square, ...props}) => React.createElement('button', props, children)},
-    './ContactImportDialog': {ContactImportButton: ({google}) => React.createElement('button', {'data-google': google.enabled}, 'Importar contactos')},
+    './ContactImportDialog': {ContactImportButton: () => React.createElement('button', null, 'Importar contactos')},
     './CalendarImportDialog': {CalendarImportButton: ({fileEnabled}) => React.createElement('button', {disabled: !fileEnabled}, 'Importar y sincronizar citas')},
     './IcsImportPanel': {IcsImportPanel: () => React.createElement('button', null, 'Importar ICS')},
     './GoogleInteractionsSyncPanel': {GoogleInteractionsSyncPanel: () => React.createElement('button', null, 'Seleccionar correos')}
   });
-  return load('components/AccountPage.tsx', deps, '\nexport {GoogleImportSection, createInitialAccountState};');
+  return load('components/AccountPage.tsx', deps);
 }
 
-test('normal/admin/loading visibility is fail closed; import gates remain independent', () => {
-  const h = accountHarness({ics: true});
-  for (const adminVisible of [undefined, false, true]) {
-    const account = {...h.createInitialAccountState(false), googleSyncEligibilityKnown: true,
-      googleSyncEligibility: {contacts: true, email: true, calendar: true}};
-    const html = renderToStaticMarkup(React.createElement(h.GoogleImportSection, {
-      account, adminVisible, includeOtherSources: true, redirectPath: '/cuenta', setAccount() {}
-    }));
-    assert.match(html, /Importar contactos/); assert.match(html, /Importar y sincronizar citas/);
-    assert.equal(html.includes('data-google="true"'), adminVisible === true);
-    assert.equal(html.includes('Seleccionar correos'), adminVisible === true);
-    assert.equal(html.includes('Citas de Google Calendar'), adminVisible === true);
-    assert.doesNotMatch(html, /Incluir al actualizar|Fuentes desde|account-import-data-title/);
+test('Cuenta keeps ICS independent and does not mount Google data controls', () => {
+  for (const ics of [false, true]) {
+    const h = accountHarness({ics});
+    const html = renderToStaticMarkup(React.createElement(h.AccountPage));
+    assert.match(html, /Importar contactos/);
+    assert.match(html, /Importar y sincronizar citas/);
+    assert.equal(html.includes('disabled=""'), !ics);
+    assert.doesNotMatch(html, /Google|Correos|Gmail|Fuentes desde|account-import-data-title/);
     assert.equal((html.match(/>Importación y sincronización</g) ?? []).length, 1);
   }
 });
 
-test('onboarding keeps its existing presentation and no sync controls', () => {
+test('previous onboarding entry no longer mounts Google data controls', () => {
   const h = accountHarness();
-  const html = renderToStaticMarkup(React.createElement(h.GoogleImportSection, {
-    account: h.createInitialAccountState(true), includeOtherSources: false,
-    redirectPath: '/onboarding/google', setAccount() {}
-  }));
-  assert.match(html, /Importación y sincronización/); assert.match(html, /Correos/);
-  assert.match(html, /iCalendar/); assert.doesNotMatch(html, /account-import-grid|Citas de Google Calendar/);
+  const html = renderToStaticMarkup(React.createElement(h.AccountPage, {view:'google-onboarding'}));
+  assert.match(html, /Importar contactos/);
+  assert.match(html, /iCalendar/);
+  assert.doesNotMatch(html, /account-import-grid|Google|Correos|Gmail/);
 });
 
 test('account removes placeholders and duplicate frame, keeps reset and contact request', () => {
@@ -97,7 +90,7 @@ test('admin reader accepts only active, currently valid system admin role; error
   assert.ok(filters.some(([key,value]) => key === 'user_id' && value === 'synthetic-owner'));
 });
 
-test('advanced import sections accept a current Admin or Tester profile only', async () => {
+test('legacy visibility reader recognizes a current Admin or Tester profile only', async () => {
   let roleFilter;
   const q = { select() { return this; }, eq() { return this; },
     in(key, values) { assert.equal(key, 'role_code'); roleFilter = Array.from(values); return this; },
@@ -119,7 +112,7 @@ test('file-only contact import renders Desde archivo and never renders Desde Goo
     './VCardImportPanel': { VCardImportPanel: () => React.createElement('div', null, 'vCard y CSV') },
     './VCardHelp': { VCardHelp: () => null }
   }, '\nexport { ContactImportDialog };');
-  const html = renderToStaticMarkup(React.createElement(h.ContactImportDialog, { google: { enabled: false }, onClose() {} }));
+  const html = renderToStaticMarkup(React.createElement(h.ContactImportDialog, { picker: null, onClose() {} }));
   assert.match(html, /Desde archivo/);
   assert.match(html, /vCard y CSV/);
   assert.doesNotMatch(html, /Desde Google/);

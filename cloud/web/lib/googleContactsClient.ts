@@ -1,3 +1,4 @@
+import { googleDataFetch } from "./googleProductPolicy.ts";
 import {
   mapGooglePeopleToExternalContacts,
   type GooglePerson
@@ -60,7 +61,7 @@ export async function readGoogleContacts(input: GoogleContactsReadInput): Promis
     throw new GoogleContactsClientError("GOOGLE_CONTACTS_HTTP_ERROR", "Falta token de acceso Google.");
   }
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = input.fetchImpl ?? googleDataFetch;
   const maxPages = Math.max(1, input.maxPages ?? DEFAULT_MAX_PAGES);
   const contacts: ExternalContactInput[] = [];
   const warnings: string[] = [];
@@ -133,7 +134,7 @@ export async function readGoogleContact(input: GoogleContactsReadInput & { resou
     throw new GoogleContactsClientError("GOOGLE_CONTACTS_HTTP_ERROR", "El contacto no tiene un ID Google valido.");
   }
 
-  const fetchImpl = input.fetchImpl ?? fetch;
+  const fetchImpl = input.fetchImpl ?? googleDataFetch;
   const url = googleContactUrl({
     personFields: input.personFields ?? DEFAULT_PERSON_FIELDS,
     resourceName

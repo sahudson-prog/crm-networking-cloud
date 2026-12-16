@@ -1,3 +1,4 @@
+import { requireGoogleDataAccess } from "./googleProductPolicy.ts";
 import { upsertSyncCursor } from "./syncCursorStore.ts";
 import { supabase } from "./supabaseClient.ts";
 import { notifyNetworkingDataChanged } from "./networkingDataRevision.ts";
@@ -229,6 +230,7 @@ async function applyContactSyncChange(change: SyncPreviewChange, context: ApplyC
 }
 
 async function applyGoogleContactSyncChange(change: SyncPreviewChange, context: ApplyContactSyncContext) {
+  requireGoogleDataAccess();
   if (!context.connectedAccountId) throw new Error("La sincronizacion Google requiere una cuenta conectada.");
   const db = requireSupabase();
   const expected = context.networkingContext;
@@ -710,6 +712,7 @@ function isContactMergeSource(value: unknown): value is ContactMergeSource {
 }
 
 async function createActionInvocation(input: ApplyContactSyncPreviewInput) {
+  if (input.provider === "google") requireGoogleDataAccess();
   const db = requireSupabase();
   const userId = await currentUserId();
   const { data, error } = await db

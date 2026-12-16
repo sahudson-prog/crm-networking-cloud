@@ -395,8 +395,8 @@ test("importación usa el modal canónico, parser y Review/Apply existentes", ()
  assert.match(table,/<ContactImportButton label="Importar" onClosed=/);
  const dialog=source("../components/ContactImportDialog.tsx");
  assert.match(dialog,/<VCardImportPanel/);
- assert.match(dialog,/<GoogleContactsSyncPanel/);
- assert.match(dialog,/readGoogleOAuthOperationEligibility\("contacts"\)/);
+ assert.match(dialog,/availableContactPicker/);
+ assert.doesNotMatch(dialog,/GoogleContactsSyncPanel|readGoogleOAuthOperationEligibility/);
 });
 
 test("Coach explicativo y navegación exterior única", () => {

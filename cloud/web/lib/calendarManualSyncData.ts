@@ -1,3 +1,4 @@
+import { googleProductOperationEnabled } from "./googleProductPolicy.ts";
 import { supabase } from "./supabaseClient.ts";
 import { CalendarV2Error, runCalendarManualSync, type CalendarV2Progress } from "./calendarManualSync.ts";
 
@@ -5,7 +6,7 @@ export async function updateCalendarV2(input: {
   accessToken: string; connectedAccountId: string; timeMin: string; timeMax: string;
   progress?: (value: CalendarV2Progress) => void; signal?: AbortSignal;
 }) {
-  if (!supabase) throw new CalendarV2Error("CALENDAR_CONFIG", "begin");
+  if (!googleProductOperationEnabled("calendar") || !supabase) throw new CalendarV2Error("CALENDAR_CONFIG", "begin");
   const db = supabase, run = crypto.randomUUID();
   return runCalendarManualSync(input, {
     // Native browser fetch requires Window as its receiver, not the dependencies object.

@@ -1,5 +1,7 @@
 # Ingestión y sincronización
 
+**Candidato DEV, sin cambio de persistencia.** Rige [Visibilidad de importaciones](PRODUCT.md#visibilidad-de-importaciones) para todos los perfiles. La selección desde el celular usa la revisión de archivos y conserva el origen `contact_picker`. Las referencias a conectores de datos OAuth describen el comportamiento previo, no una vía activa del candidato.
+
 **Contrato vigente en PROD.** CAL-SHARED reemplazó al escritor Calendar V2 para todos los roles y clientes antiguos. Para operar el motor y el gestor, el propietario necesita admisión en la cohorte privada, acceso efectivo y capability; la admisión no otorga permisos ni lee un feed. Las citas se incorporan desde ICS o un calendario compartido (Google, Outlook o iCloud); no hay scheduler. Login Google, Gmail y Contacts conservan sus controles. Véanse los [contratos PROD](PROD_CONTRACTS.md).
 
 ## Calendar V2 independiente: histórico retirado

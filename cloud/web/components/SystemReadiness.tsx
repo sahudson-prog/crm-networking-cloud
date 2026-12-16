@@ -55,7 +55,7 @@ export function SystemReadiness() {
         </div>
         <div className="compact-row">
           <strong>App</strong>
-          <span>Version cloud beta. Contactos ya puede probar sync Google con confirmacion previa.</span>
+          <span>Version cloud beta.</span>
         </div>
         <div className="compact-row">
           <strong>Costos</strong>

@@ -381,21 +381,11 @@ test("runtime Google deja capabilities legacy solo como tipos compatibles", () =
   assert.match(runtimeSources, /requireGoogleConnectedSync/);
 });
 
-test("AccountPage no selecciona cualquier Google activa como cuenta actual", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.equal(source.includes("googleConnection?.account ?? null"), true);
-  assert.equal(source.includes("connectedAccount.status === \"active\""), false);
-});
-
-test("AccountPage finaliza retorno OAuth y refresca estado sin reload manual", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /readGoogleDataConnectionReturn\(window\.location\.href\)/);
-  assert.match(source, /refreshAccountState\(\{ preserveKnownGoogleState: false, registerRememberedScopes: true \}\)/);
-  assert.match(source, /readCurrentGoogleConnectionState\(\{[\s\S]*registerRememberedScopes: options\.registerRememberedScopes/);
-  assert.match(source, /Verificando autorización/);
-  assert.equal(source.includes("router.refresh"), false);
+test("Cuenta, ficha y diálogo de contactos no montan conectores de datos ni reanudan OAuth", () => {
+  for (const component of ["AccountPage", "ContactProfile", "ContactImportDialog", "Shell", "ShellChrome"]) {
+    const source = readFileSync(new URL(`../components/${component}.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /ContactDataSyncButton|GoogleContactsSyncPanel|GoogleInteractionsSyncPanel|Desde Google|InteractionSyncPreferencesProvider|readCurrentGoogleConnectionState|resumeImport|resumeMailImport|reconnectGoogle|googleAccessToken/, component);
+  }
 });
 
 test("Cuenta concentra integraciones en importacion y elimina el resumen de acceso", () => {
@@ -406,31 +396,6 @@ test("Cuenta concentra integraciones en importacion y elimina el resumen de acce
   assert.match(source, /Importación y sincronización/);
   assert.match(source, /<ContactImportButton/);
   assert.match(source, /Próximamente/);
-});
-
-test("Cuenta muestra Próximamente para Google no elegible y conserva controles para operaciones habilitadas", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /readGoogleOAuthOperationEligibility\("contacts"\)/);
-  assert.match(source, /readGoogleOAuthOperationEligibility\("email"\)/);
-  assert.match(source, /readGoogleOAuthOperationEligibility\("calendar"\)/);
-  assert.match(source, /<ContactImportButton[\s\S]*enabled: contactsEligibility === "enabled"/);
-  assert.match(source, /emailEligibility === "enabled"[\s\S]*GoogleInteractionsSyncPanel[\s\S]*SourcePlaceholder[\s\S]*provider="gmail"[\s\S]*title="Gmail"/);
-  assert.match(source, /calendarEligibility === "enabled"[\s\S]*InteractionSyncPreferenceToggle[\s\S]*SourcePlaceholder[\s\S]*provider="googleCalendar"[\s\S]*title="Google Calendar"/);
-  assert.match(source, /status = "Próximamente"/);
-  assert.match(source, /availability === "loading" \? "Revisando\.\.\."/);
-  assert.doesNotMatch(source, /capability_code|contacts\.sync_external|interactions\.sync_(email|calendar)/);
-});
-
-test("Cuenta usa autorizacion por accion sin CTA Google global ni copy tecnico", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /Autorizado/);
-  assert.match(source, /Requiere autorización/);
-  assert.doesNotMatch(source, /Vincular Google|Autorizar Google|Renovar autorización|Actualizar autorización/);
-  assert.equal(source.includes("permissionActive"), true);
-  assert.equal(source.includes("permiso activo"), false);
-  assert.equal(source.includes("Vinculado"), false);
 });
 
 test("revalidacion silenciosa conserva estado Google conocido sin loading visible", () => {
@@ -460,44 +425,15 @@ test("primera carga y retorno OAuth mantienen loading visible solo cuando corres
   });
 });
 
-test("Cuenta mantiene estado Google conocido durante revalidacion de foco", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /googleConnectionRevalidationUi/);
-  assert.match(source, /preserveKnownGoogleState: true, registerRememberedScopes: false/);
-  assert.match(source, /hasKnownState: preserveKnownGoogleState && current\.googleConnectionKnown/);
-  assert.match(source, /message: verifyingAuthorization \? "Verificando autorización\.\.\." : current\.message/);
-});
-
 test("botones de importacion compactos reciben razones visibles para disabled", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
   const contactsSource = readFileSync(new URL("../components/GoogleContactsSyncPanel.tsx", import.meta.url), "utf8");
   const interactionsSource = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
 
-  assert.match(accountSource, /Configura el inicio de tu proceso en Objetivos/);
   assert.match(contactsSource, /connected-service-reason/);
   assert.match(interactionsSource, /connected-service-action-reason/);
   assert.match(contactsSource, /Boolean\(compactDisabledReason\) \|\| state\.loading/);
   assert.match(interactionsSource, /mailActionDisabledReason && !state\.loading/);
   assert.match(interactionsSource, /Boolean\(mailActionDisabledReason\) \|\| !state\.selectedGmailLabelId/);
-  assert.match(accountSource, /showCalendarAction=\{false\}/);
-});
-
-test("Cuenta bloquea todas las autorizaciones de datos para una sesion no Google sin afectar vCard", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-  const contactsSource = readFileSync(new URL("../components/GoogleContactsSyncPanel.tsx", import.meta.url), "utf8");
-  const interactionsSource = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
-
-  assert.match(accountSource, /googleDataSessionEligibility\(data\.session\?\.user\)\.allowed/);
-  assert.match(accountSource, /!account\.googleDataAuthorizationAllowed[\s\S]*GOOGLE_DATA_SESSION_REQUIRED_MESSAGE/);
-  assert.match(accountSource, /googleDisabledReason: googleImportDisabledReason\(account, "contacts"\)/);
-  assert.match(accountSource, /calendarDisabledReason=\{googleImportDisabledReason\(account, "calendar"\)\}/);
-  assert.match(accountSource, /mailDisabledReason=\{googleImportDisabledReason\(account, "mail"\)\}/);
-  assert.match(accountSource, /disabled=\{syncPreferences\.loading \|\| syncPreferences\.saving \|\| account\.googleAuthorizationVerifying \|\| !account\.googleDataAuthorizationAllowed\}/);
-  assert.match(contactsSource, /disabled=\{Boolean\(compactDisabledReason\) \|\| state\.loading\}/);
-  assert.match(interactionsSource, /aria-label="Seleccionar correos de Gmail"[\s\S]*disabled=\{Boolean\(mailActionDisabledReason\)\}/);
-  assert.match(interactionsSource, /disabled=\{googleConnectionLoading \|\| Boolean\(mailActionDisabledReason\)\}/);
-  assert.match(accountSource, /<ContactImportButton/);
 });
 
 test("guard central impide iniciar OAuth de datos antes de signInWithOAuth", () => {
@@ -524,10 +460,8 @@ test("bootstrap Gmail de Cuenta exige una etiqueta USER antes de Review", () => 
 });
 
 test("labels Gmail se recargan con el token actualizado despues de renovar autorizacion", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
   const interactionsSource = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
 
-  assert.match(accountSource, /googleAccessToken=\{account\.googleAccessToken\}/);
   assert.match(interactionsSource, /listGoogleGmailUserLabels\(\{ accessToken \}\)/);
   assert.ok(
     interactionsSource.indexOf('requireGoogleConnectedSyncAuthorization(googleConnection.account?.id, "email")')
@@ -557,7 +491,6 @@ test("dialogo Gmail autoriza primero y luego exige una etiqueta", () => {
 });
 
 test("Gmail sin capability no carga labels y puede reautorizar solo gmail readonly", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
   const interactionsSource = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
   const intentSource = readFileSync(new URL("../lib/googleDataAuthorizationIntent.ts", import.meta.url), "utf8");
 
@@ -565,8 +498,6 @@ test("Gmail sin capability no carga labels y puede reautorizar solo gmail readon
   assert.match(interactionsSource, /readCurrentGoogleConnectionState\(\{ registerRememberedScopes: false \}\)[\s\S]*requireGoogleConnectedSyncAuthorization\(googleConnection\.account\?\.id, "email"\)[\s\S]*listGoogleGmailUserLabels/);
   assert.match(interactionsSource, /beginGoogleDataAuthorization\("import_gmail_history", redirectTo\)/);
   assert.match(intentSource, /import_gmail_history:[\s\S]*scopes: \[GOOGLE_GMAIL_READONLY_SCOPE\]/);
-  assert.match(accountSource, /oauthReturn\.status === "invalid"[\s\S]*pendingAction === "import_gmail_history"[\s\S]*setResumeAction\(pendingAction\)/);
-  assert.match(accountSource, /!capabilityAvailable[\s\S]*pendingAction === "import_gmail_history"[\s\S]*setResumeAction\(pendingAction\)/);
   assert.match(interactionsSource, /if \(!GOOGLE_GMAIL_ENABLED \|\| !resumeMailImport \|\| googleConnectionLoading\) return[\s\S]*setHistoricalImportOpen\(true\)/);
   assert.doesNotMatch(interactionsSource, /setServiceEnabled/);
 });
@@ -582,23 +513,6 @@ test("Gmail histórico revalida capability en lectura preview y apply", () => {
   assert.match(apply[0], /authorizeConnectedSync\(input\.connectedAccountId, "email"\)[\s\S]*syncMail/);
 });
 
-test("Contactos no se bloquea por ciclo pero la importación histórica exige inicio conocido", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-  const contactsReasonIndex = source.indexOf('googleImportDisabledReason(account, "contacts")');
-  const dateReasonIndex = source.indexOf("Configura el inicio de tu proceso en Objetivos antes de importar correos o citas.");
-
-  assert.ok(contactsReasonIndex > -1);
-  assert.ok(dateReasonIndex > -1);
-  assert.match(source, /service === "calendar" \|\| service === "mail"/);
-});
-
-test("revalidacion aplica un permiso Google invalido al terminar", () => {
-  const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /setAccount\(nextAccount\)/);
-  assert.match(source, /googlePermissionActive: Boolean\(activeGoogle && googleConnection\?\.permissionActive\)/);
-});
-
 test("vCard queda como import one-shot sin Connected Account", () => {
   const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
   const vcardSource = readFileSync(new URL("../components/VCardImportPanel.tsx", import.meta.url), "utf8");
@@ -611,22 +525,22 @@ test("vCard queda como import one-shot sin Connected Account", () => {
   assert.equal(vcardSource.includes("readCurrentGoogleConnectionState"), false);
 });
 
-test("Cuenta centraliza contactos en el modal y conserva Citas y Correos", () => {
+test("Cuenta conserva el modal de contactos y las citas sin importación de correo", () => {
   const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
   const dialog = readFileSync(new URL("../components/ContactImportDialog.tsx", import.meta.url), "utf8");
   assert.match(source, /<ContactImportButton/);
   assert.doesNotMatch(source, /title="Apple Contacts"|title="Microsoft Contacts"|<VCardImportPanel/);
-  assert.ok(dialog.indexOf("<VCardImportPanel") < dialog.indexOf("<GoogleContactsSyncPanel"));
+  assert.match(dialog, /<VCardImportPanel/);
   assert.match(source, /title="Citas"[\s\S]*isIcsImportEnabled/);
-  assert.match(source, /title="Correos"[\s\S]*emailEligibility === "enabled"/);
+  assert.doesNotMatch(source, /title="Correos"|label="Correos de Gmail"|account-provider-sync-block|resumeAction/);
+  assert.match(source, /<CalendarImportButton fileEnabled=\{isIcsImportEnabled\(\)\}/);
+  assert.match(source, /<MeetingManagerEntry/);
 });
 
-test("AccountPage protege contra lecturas stale y logout durante finalize", () => {
+test("Cuenta ignora la lectura inicial obsoleta al cambiar o cerrar sesión", () => {
   const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /accountLoadGenerationRef/);
-  assert.match(source, /generation !== accountLoadGenerationRef\.current/);
-  assert.match(source, /event === "SIGNED_OUT"[\s\S]*accountLoadGenerationRef\.current \+= 1/);
+  assert.match(source, /onAuthStateChange[\s\S]*pending = false;[\s\S]*SIGNED_OUT[\s\S]*setAccount\(initialAccount\)/);
+  assert.match(source, /getSession\(\)[\s\S]*if \(pending\) setAccount/);
 });
 
 test("paneles compactos de Cuenta no compiten por finalizar OAuth", () => {
@@ -634,7 +548,7 @@ test("paneles compactos de Cuenta no compiten por finalizar OAuth", () => {
   const contactsSource = readFileSync(new URL("../components/GoogleContactsSyncPanel.tsx", import.meta.url), "utf8");
   const interactionsSource = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
 
-  assert.match(accountSource, /registerRememberedScopes=\{false\}/);
+  assert.doesNotMatch(accountSource, /registerRememberedScopes/);
   assert.match(contactsSource, /registerRememberedScopes = true/);
   assert.match(interactionsSource, /registerRememberedScopes = true/);
   assert.match(contactsSource, /readCurrentGoogleConnectionState\(\{ registerRememberedScopes \}\)/);
@@ -652,7 +566,6 @@ test("importadores compactos quedan bloqueados mientras Google verifica autoriza
 
 test("consumidores Google exigen capability efectiva antes de usar token", () => {
   const files = [
-    "../components/ActivitySyncButton.tsx",
     "../components/ContactDataSyncButton.tsx",
     "../components/GoogleContactsSyncPanel.tsx",
     "../components/GoogleInteractionsSyncPanel.tsx"
@@ -664,74 +577,22 @@ test("consumidores Google exigen capability efectiva antes de usar token", () =>
   }
 });
 
-test("ActivitySyncButton ejecuta servicios independientes conservando snapshots Gmail", () => {
-  const source = readFileSync(new URL("../components/ActivitySyncButton.tsx", import.meta.url), "utf8");
-  const execution = readFileSync(new URL("../lib/activitySyncExecution.ts", import.meta.url), "utf8");
+test("Sync solo ofrece calendarios compartidos disponibles y no reanuda credenciales legacy", () => {
+  const button = readFileSync(new URL("../components/ActivitySyncButton.tsx", import.meta.url), "utf8");
+  const section = readFileSync(new URL("../components/CalendarSyncSection.tsx", import.meta.url), "utf8");
+  assert.match(button, /lifecycleEnabled[\s\S]*lifecycleAvailable\(\)[\s\S]*if \(!sourceAccess\) return null/);
+  assert.match(button, /popoverOpen && [\s\S]*<CalendarSyncSection/);
+  assert.match(section, /syncSources\(user,"manual"\)/);
+  assert.doesNotMatch(button + section, /Google|Gmail|updateCalendarV2|pendingAuthorization|syncMail/);
+});
 
-  assert.match(source, /globalFocusedMailSync: variant === "focus_incremental"/);
-  assert.match(source, /startGlobalActivitySync\(async \(\) =>/);
-  assert.match(source, /executeActivitySyncServices\(\{/);
-  assert.match(source, /runService: \(service\) => runActivityService\(input, scope, service\)/);
-  const calendarStart = source.indexOf('if (service === "calendar") {');
-  const gmailStart = source.indexOf("const serviceInput =", calendarStart);
-  assert.ok(calendarStart >= 0 && gmailStart > calendarStart);
-  const calendar = source.slice(calendarStart, gmailStart);
-  const gmail = source.slice(gmailStart, source.indexOf("async function runSync", gmailStart));
-  assert.match(calendar, /scope !== "global"[\s\S]*CALENDAR_MANUAL_V2_REQUIRED/);
-  assert.match(calendar, /!input.connectedAccountId[\s\S]*CALENDAR_ACCOUNT_REQUIRED/);
-  assert.equal((calendar.match(/await updateCalendarV2\(/g) ?? []).length, 1);
-  assert.match(calendar, /startCalendarRunControl\(\)/);
-  assert.match(calendar, /timeMin: since!, timeMax: window.until, signal/);
-  assert.match(calendar, /setCalendarRunProgress/);
-  assert.match(calendar, /success: true, syncedAt: result.synced_at/);
-  assert.match(calendar, /success: false, syncedAt: null/);
-  assert.match(calendar, /finally \{ endCalendarRunControl\(\); \}/);
-  assert.doesNotMatch(calendar, /await runSync\(|await syncGoogleInteractions\(/);
-  assert.match(gmail, /const serviceInput = \{[\s\S]*includeCalendar: false,[\s\S]*includeMail: true/);
-  assert.doesNotMatch(gmail, /updateCalendarV2\(/);
-  assert.match(gmail, /if \(!snapshot\?\.complete\)/);
-  assert.match(source, /const reviewed = await runSync\(\{ \.\.\.serviceInput, dryRun: true \}\)/);
-  assert.match(source, /const applied = await runSync\(\{[\s\S]*dryRun: false,[\s\S]*gmailFocusedSnapshot: scope === "global" \? reviewed\.result\.gmailFocusedSnapshot/);
-  assert.match(source, /gmailFocusedSnapshot: input\.dryRun \? null : input\.gmailFocusedSnapshot/);
-  assert.match(source, /await runContactSync\(/);
-  assert.match(source, /gmailContactSnapshot: scope === "contact" \? reviewed\.result\.gmailContactSnapshot/);
-  assert.match(source, /contactRecentMailSync: variant === "single_contact"/);
-  assert.match(source, /gmailContactSnapshot: input\.dryRun \? null : input\.gmailContactSnapshot/);
-  assert.match(source, /calendarRollingSnapshot: reviewed\.result\.calendarRollingSnapshot/);
-  assert.match(source, /calendarRollingSnapshot: input\.dryRun \? null : input\.calendarRollingSnapshot/);
-  assert.match(source, /const networkingStart = input.includeMail[\s\S]*await requirePeriodicNetworkingStartIso\(\)[\s\S]*await readCalendarPeriodicStartIso\(\)/);
-  assert.match(source, /gmailSince: networkingStart/);
-  assert.match(source, /calendarRollingWindowSync: input\.includeCalendar \? \(variant === "focus_incremental" \? "global" : "contact"\)/);
-  assert.match(source, /const calendarWindow = input\.includeCalendar \? calendarRollingWindowIso\(\) : null/);
-  assert.match(source, /const calendarTimeMin = latestIsoInstant\(calendarWindow\?\.since, networkingStart\)/);
-  assert.match(source, /error instanceof NetworkingStartConfigurationError/);
-  assert.match(source, /input\.includeCalendar[\s\S]*syncLimits\.calendarPages \|\| ACTIVITY_SYNC_MAX_CALENDAR_PAGES[\s\S]*syncLimits\.mailPages \|\| ACTIVITY_SYNC_MAX_MAIL_PAGES/);
-  assert.doesNotMatch(source, /SyncPreviewDialog/);
-  assert.match(source, /scope === "global" && allActivitySyncServicesSucceeded\(outcomes\)/);
-  assert.match(source, /recordGlobalActivitySyncSuccess/);
-  assert.match(source, /freshnessAfterActivitySync\(current\.serviceFreshness, globalOutcomes\)/);
-  assert.match(source, /running: globalSync\.running/);
-  assert.doesNotMatch(source, /transientOutcomes|serviceErrors/);
+test("el módulo legacy de ejecución sigue serializando trabajos", () => {
+  const execution = readFileSync(new URL("../lib/activitySyncExecution.ts", import.meta.url), "utf8");
   assert.match(execution, /if \(activeGlobalActivitySync\)/);
   assert.match(execution, /\.finally\(\(\) => \{[\s\S]*activeGlobalActivitySync = null/);
-  assert.match(source, /finally \{[\s\S]*applying: false,[\s\S]*loading: false,[\s\S]*message: ""/);
 });
 
-test("ActivitySyncButton abre popover antes de ejecutar y deriva una acción contextual", () => {
-  const source = readFileSync(new URL("../components/ActivitySyncButton.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /if \(currentSelection\.connectionRequired \|\| !googleConnection\.connected \|\| !googleConnection\.accessToken\)/);
-  assert.match(source, /onClick=\{\(\) => setPopoverOpen\(true\)\}/);
-  assert.match(source, /onFocus=\{\(\) => setPopoverOpen\(true\)\}/);
-  assert.match(source, /globalPrimaryAction\.kind === "authorize"/);
-  assert.match(source, /beginActivitySyncAuthorization\(enabledGlobalServices, missingServices, window\.location\.href\)/);
-  assert.match(source, /aria-label="Estado de sincronización"/);
-  assert.doesNotMatch(source, /activity-sync-status/);
-  assert.match(source, /executeActivitySyncServices\(\{/);
-});
-
-test("sync now solicita solo scopes faltantes de servicios ON y reanuda tras OAuth", () => {
-  const source = readFileSync(new URL("../components/ActivitySyncButton.tsx", import.meta.url), "utf8");
+test("el constructor legacy de autorización solo conoce scopes de interacción", () => {
   const authorization = readFileSync(new URL("../lib/activitySyncAuthorization.ts", import.meta.url), "utf8");
 
   assert.match(authorization, /service === "mail" \? GOOGLE_GMAIL_READONLY_SCOPE : GOOGLE_CALENDAR_READONLY_SCOPE/);
@@ -739,53 +600,6 @@ test("sync now solicita solo scopes faltantes de servicios ON y reanuda tras OAu
   assert.match(authorization, /rememberPendingActivitySyncAuthorization\(normalizedRequestedServices\)/);
   assert.match(authorization, /reconnectGoogle\(activitySyncAuthorizationScopes\(normalizedMissingServices\), redirectTo\)/);
   assert.match(authorization, /PENDING_ACTIVITY_SYNC_AUTHORIZATION_KEY/);
-  assert.match(source, /pendingAuthorization\.services\.filter\(\(service\) => \([\s\S]*gmailEnabled[\s\S]*calendarEnabled/);
-  assert.match(source, /oauthReturn\.status !== "completed" \|\| resumeAuthorizationRef\.current/);
-  assert.match(source, /missingServices\.length \|\| !googleConnection\.accessToken \|\| !googleConnection\.userEmail/);
-  assert.doesNotMatch(source, /startGlobalActivitySync\(\(\) => runGlobalSync/);
-  assert.match(source, /Conexión lista\. Pulsa Actualizar/);
-});
-
-test("preferencias de interacción gobiernan Cuenta y ActivitySyncButton sin afectar Bootstrap", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-  const activitySource = readFileSync(new URL("../components/ActivitySyncButton.tsx", import.meta.url), "utf8");
-  const bootstrapSource = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
-  const shellSource = readFileSync(new URL("../components/Shell.tsx", import.meta.url), "utf8");
-
-  assert.match(shellSource, /InteractionSyncPreferencesProvider/);
-  assert.match(accountSource, /label="Correos de Gmail"/);
-  assert.match(accountSource, /label="Citas de Google Calendar"/);
-  assert.match(accountSource, /interactionSyncToggleAction/);
-  assert.match(accountSource, /enable_gmail_sync/);
-  assert.match(accountSource, /enable_calendar_sync/);
-  assert.match(accountSource, /capabilityAvailable[\s\S]*setServiceEnabled\(pendingService, true\)/);
-  assert.match(accountSource, /oauthReturn\.status !== "completed"[\s\S]*clearPendingGoogleDataAction/);
-  assert.match(activitySource, /resolveActivitySyncSelection/);
-  assert.match(activitySource, /!selection\.canSync/);
-  assert.match(activitySource, /openSyncSettings/);
-  assert.match(activitySource, /readGlobalActivityServiceFreshness/);
-  assert.doesNotMatch(bootstrapSource, /useInteractionSyncPreferences/);
-});
-
-test("Cuenta separa importacion manual de sincronizacion automatica", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-  const styles = readFileSync(new URL("../styles/components.css", import.meta.url), "utf8");
-
-  assert.match(accountSource, />Importar datos</);
-  assert.doesNotMatch(accountSource, />Incluir al actualizar</);
-  assert.match(accountSource, /AccountDataBlock title="Contactos"/);
-  assert.match(accountSource, /AccountDataBlock title="Citas"/);
-  assert.match(accountSource, /AccountDataBlock title="Correos"/);
-  assert.match(accountSource, /iCalendar \(\.ics\)/);
-  assert.match(accountSource, /ContactImportButton/);
-  assert.doesNotMatch(accountSource, /Otros proveedores|Apple \/ iCloud Mail|Microsoft Outlook/);
-  assert.match(accountSource, /account-provider-sync-block[\s\S]*ProviderIcon name="google"/);
-  assert.match(accountSource, /icon="calendar"[\s\S]*label="Citas de Google Calendar"/);
-  assert.match(accountSource, /icon="mail"[\s\S]*label="Correos de Gmail"/);
-  assert.doesNotMatch(accountSource, /label="Contactos de Google"/);
-  assert.doesNotMatch(accountSource, /Cerrar sesión/);
-  assert.match(styles, /\.account-data-grid \{[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(styles, /@media \(max-width: 780px\)[\s\S]*\.account-data-grid \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
 });
 
 test("Importar datos homologa proveedor, documento y botones plus accesibles", () => {
@@ -807,23 +621,6 @@ test("Importar datos homologa proveedor, documento y botones plus accesibles", (
   assert.match(interactionsSource, /aria-label="Borrar correos importados"/);
   assert.match(interactionsSource, /setHistoricalImportOpen\(false\)[\s\S]*previewOpen: true/);
   assert.match(styles, /\.account-icon-action\.destructive \.icon \{[\s\S]*color: var\(--crm-danger\)/);
-});
-
-test("Google agrupa toggles accesibles con iconos de tipo y el verde vigente", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-  const providerSource = readFileSync(new URL("../components/ui/ProviderIcon.tsx", import.meta.url), "utf8");
-  const styles = readFileSync(new URL("../styles/components.css", import.meta.url), "utf8");
-
-  assert.match(accountSource, /ProviderIcon name="google"/);
-  assert.match(accountSource, /icon="calendar"/);
-  assert.match(accountSource, /icon="mail"/);
-  assert.match(accountSource, /account-sync-preference-service[\s\S]*account-data-type-icon[\s\S]*<strong>\{label\}<\/strong>[\s\S]*<input/);
-  assert.match(accountSource, /aria-label=\{`\$\{label\}: \$\{checked \? "activado" : "desactivado"\}`\}/);
-  assert.match(providerSource, /function GmailIcon/);
-  assert.match(providerSource, /function GoogleCalendarIcon/);
-  assert.match(styles, /\.connected-service-logo \.provider-icon,[\s\S]*\.connected-service-logo \.icon \{[\s\S]*width: 18px;[\s\S]*height: 18px/);
-  assert.match(styles, /\.account-sync-preference input:checked \{[^}]*var\(--crm-positive\)/);
-  assert.doesNotMatch(styles, /\.account-sync-preference input:checked \{[^}]*var\(--crm-success\)/);
 });
 
 test("cada intención Google solicita solo su scope mínimo", () => {
@@ -848,21 +645,15 @@ test("OAuth incremental pide conservar grants anteriores y persiste capability e
   assert.match(connectedAccountsSource, /finalizeRememberedGoogleDataConnection/);
 });
 
-test("callback completa solo la intención pendiente y OFF no revoca permisos", () => {
-  const accountSource = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-  const preferencesSource = readFileSync(new URL("../lib/interactionSyncPreferences.ts", import.meta.url), "utf8");
-
-  assert.match(accountSource, /pendingAction === "import_contacts" \|\| pendingAction === "import_gmail_history"/);
-  assert.match(accountSource, /pendingAction === "enable_gmail_sync" \? "gmail" : "calendar"/);
-  assert.match(accountSource, /resumeImport: resumeAction === "import_contacts"/);
-  assert.match(accountSource, /resumeMailImport=\{resumeAction === "import_gmail_history"\}/);
-  assert.match(preferencesSource, /if \(!input\.enabled\) return "disable"/);
-  assert.doesNotMatch(accountSource, /disconnectConnectedAccount/);
+test("el retorno OAuth de datos se descarta antes del intercambio sin revocar grants", () => {
+  const callback = readFileSync(new URL("../app/auth/callback/page.tsx", import.meta.url), "utf8");
+  const account = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
+  assert.match(callback, /!GOOGLE_DATA_OAUTH_ENABLED[\s\S]+isGoogleDataConnectionCallback\(returnTo\)[\s\S]+clearPendingGoogleDataAction\(\)[\s\S]+clearPendingActivitySyncAuthorization\(\)[\s\S]+return \{ completed: false[\s\S]+const exchange = prepareAuthCallbackExchange/);
+  assert.doesNotMatch(account, /disconnectConnectedAccount|setResumeAction/);
 });
 
-test("handlers productivos de errores auth Google invalidan autorizacion activa", () => {
+test("handlers legacy de errores auth Google invalidan autorizacion activa", () => {
   const files = [
-    "../components/ActivitySyncButton.tsx",
     "../components/ContactDataSyncButton.tsx",
     "../components/GoogleContactsSyncPanel.tsx",
     "../components/GoogleInteractionsSyncPanel.tsx"
@@ -886,14 +677,10 @@ test("401 y 403 no-quota se clasifican como auth failure sin revocar connected_a
 
 test("rate limit Gmail no usa el codigo que activa invalidacion de autorizacion", () => {
   const interactionsClient = readFileSync(new URL("../lib/googleInteractionClient.ts", import.meta.url), "utf8");
-  const activityButton = readFileSync(new URL("../components/ActivitySyncButton.tsx", import.meta.url), "utf8");
   const interactionsPanel = readFileSync(new URL("../components/GoogleInteractionsSyncPanel.tsx", import.meta.url), "utf8");
 
   assert.match(interactionsClient, /GOOGLE_INTERACTIONS_RATE_LIMITED/);
-  assert.match(activityButton, /error\.code === "GOOGLE_INTERACTIONS_AUTH_REQUIRED"/);
   assert.match(interactionsPanel, /error\.code === "GOOGLE_INTERACTIONS_AUTH_REQUIRED"/);
-  assert.match(activityButton, /error\.code === "GOOGLE_INTERACTIONS_RATE_LIMITED"[\s\S]*alcanzó temporalmente su límite de uso/);
-  assert.doesNotMatch(activityButton, /error\.code === "GOOGLE_INTERACTIONS_RATE_LIMITED"[\s\S]{0,180}invalidateActiveGoogleDataAuthorization/);
   assert.equal(interactionsPanel.includes('error.code === "GOOGLE_INTERACTIONS_RATE_LIMITED"'), false);
 });
 

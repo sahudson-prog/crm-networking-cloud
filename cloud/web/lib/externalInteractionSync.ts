@@ -1,3 +1,4 @@
+import { requireGoogleDataAccess } from "./googleProductPolicy.ts";
 import { supabase } from "./supabaseClient";
 import type { InteractionRow } from "./readModel";
 import type { HistoryWindow } from "./historyPolicy";
@@ -55,6 +56,7 @@ export async function syncExternalInteraction(input: ExternalInteractionInput): 
     throw new SyncItemFailure("normalize", "SYNC_NORMALIZATION_FAILED", "not_sent");
   });
   if (normalized.provider === "google") {
+    requireGoogleDataAccess();
     return syncGoogleInteraction(normalized);
   }
   const userId = await currentUserId();

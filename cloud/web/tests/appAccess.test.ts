@@ -136,13 +136,10 @@ test("AuthGate no reemplaza children por loading durante refresh de token del mi
   assert.match(source, /if \(!preservePrivateUi\) commitAccess\(\{ status: "checking" \}\)/);
 });
 
-test("Cuenta distingue loading Google de desconectado", () => {
+test("Cuenta no solicita acceso de datos de Google al cargar la sesión", () => {
   const source = readFileSync(new URL("../components/AccountPage.tsx", import.meta.url), "utf8");
-
-  assert.match(source, /createInitialAccountState\(true\)/);
-  assert.match(source, /googleConnectionRevalidationUi/);
-  assert.match(source, /Revisando autorización de Google\./);
-  assert.match(source, /googleConnectionLoading: false/);
+  assert.match(source, /auth\.onAuthStateChange/);
+  assert.doesNotMatch(source, /googleConnectionRevalidationUi|readCurrentGoogleConnectionState|readGoogleOAuthOperationEligibility/);
 });
 
 test("respuesta RPC con shape inesperado se trata como error", () => {

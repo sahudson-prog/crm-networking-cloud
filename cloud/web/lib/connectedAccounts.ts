@@ -1,3 +1,4 @@
+import { GOOGLE_DATA_OAUTH_ENABLED } from "./googleProductPolicy";
 import {
   canUseGoogleDataToken,
   currentGoogleProviderTokenFingerprint,
@@ -49,7 +50,7 @@ export async function readConnectedAccounts(provider?: ConnectedAccountProvider)
 }
 
 export async function readCurrentGoogleConnectionState(options: { registerRememberedScopes?: boolean } = {}): Promise<GoogleConnectionState> {
-  if (!supabase) return emptyGoogleConnectionState();
+  if (!GOOGLE_DATA_OAUTH_ENABLED || !supabase) return emptyGoogleConnectionState();
 
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;

@@ -7,7 +7,6 @@ import { isValidEmail, updateContactFlags, updateContactNetworkingStatus } from 
 import { readAllActiveContacts } from "../lib/cloudData";
 import { cleanContactCompany, cleanContactRole, joinCompact, statusClass } from "../lib/format";
 import { dismissReferrals } from "../lib/referralActions";
-import { readGoogleOAuthOperationEligibility } from "../lib/googleSyncAuthorization";
 import { isValidPhone, whatsappPhoneForLink } from "../lib/phoneValidation";
 import type {
   ContactProfileData,
@@ -17,7 +16,6 @@ import type {
 } from "../lib/readModel";
 import { useWorkspace } from "./WorkspaceState";
 import { CoachModule } from "./CoachPreview";
-import { ContactDataSyncButton, type ContactDataSyncNotice } from "./ContactDataSyncButton";
 import { ContactEditorDialog } from "./ContactEditorDialog";
 import { ContactCoffeeDate, useCoffeeHistory } from "./ContactCoffeeDate";
 import { coffeeDateStates, contactCoffeeChoices } from "../lib/trackingModel";
@@ -70,25 +68,15 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
   const [isHeadhunter, setIsHeadhunter] = useState(Boolean(contact.is_headhunter));
   const [savingFlag, setSavingFlag] = useState<"networking_focus" | "is_headhunter" | null>(null);
   const [flagFeedback, setFlagFeedback] = useState("");
-  const [contactDataSyncNotice, setContactDataSyncNotice] = useState<ContactDataSyncNotice | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [interactionEditorOpen, setInteractionEditorOpen] = useState(false);
   const [editingInteraction, setEditingInteraction] = useState<InteractionRow | null>(null);
-  const [contactSyncEnabled, setContactSyncEnabled] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setContactSyncEnabled(false);
-    readGoogleOAuthOperationEligibility("contacts").then(enabled => { if (active) setContactSyncEnabled(enabled); }).catch(() => {});
-    return () => { active = false; };
-  }, [contact.id]);
-
   useEffect(() => {
     setStatusValue(contact.networking_status || "Pendiente");
     setNetworkingFocus(Boolean(contact.networking_focus));
     setIsHeadhunter(Boolean(contact.is_headhunter));
     setStatusFeedback("");
     setFlagFeedback("");
-    setContactDataSyncNotice(null);
     setExpandedInteractions(new Set());
   }, [contact.id, contact.networking_focus, contact.is_headhunter, contact.networking_status]);
 
@@ -162,11 +150,6 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
               <h1>{contact.display_name || "Contacto sin nombre"}</h1>
             </div>
             <div className="contact-identity-actions">
-              {contactSyncEnabled ? <ContactDataSyncButton
-                contact={contact}
-                onNoticeChange={setContactDataSyncNotice}
-                onSynced={onReload}
-              /> : null}
               <Button aria-label="Editar contacto" icon="edit" onClick={() => setEditorOpen(true)} square />
             </div>
           </div>
@@ -180,15 +163,6 @@ export function ContactProfile({ onboardingCoach, profile, onReload }: ContactPr
               {isHeadhunter ? <span>Headhunter</span> : null}
             </button>
           </div>
-
-          {contactDataSyncNotice ? (
-            <div
-              className={`contact-sync-notice ${contactDataSyncNotice.tone} ${contactDataSyncNotice.busy ? "busy" : ""}`}
-              role={contactDataSyncNotice.tone === "error" ? "alert" : "status"}
-            >
-              {contactDataSyncNotice.text}
-            </div>
-          ) : null}
 
           <div className="contact-state-strip">
             <ContactFlagToggle
