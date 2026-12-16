@@ -3179,10 +3179,48 @@ textarea::placeholder {
   gap: 2px;
 }
 
-.sync-preview-dialog {
-  width: min(980px, calc(100vw - 28px));
-  height: min(760px, calc(100vh - 28px));
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+.modal-backdrop.sync-preview-backdrop {
+  bottom: auto;
+  height: 100vh;
+  height: 100dvh;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.modal-card.sync-preview-dialog {
+  width: min(980px, 100%);
+  max-height: min(760px, 100%);
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
+.sync-preview-scroll {
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: inherit;
+  min-height: 0;
+}
+
+.sync-preview-dialog :is(.sync-preview-scroll, .sync-preview-body) { overscroll-behavior: contain; }
+.sync-preview-dialog .sync-preview-body { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 540px), (max-height: 560px) {
+  .modal-card.sync-preview-dialog { padding: 12px; gap: 8px; }
+  .sync-preview-dialog .sync-preview-footer { padding-top: 8px; gap: 6px; }
+  .sync-preview-dialog .modal-actions,
+  .sync-preview-dialog .sync-preview-toolbar > div { flex-wrap: nowrap; justify-content: flex-end; }
+  .sync-preview-dialog :is(.modal-actions, .sync-preview-toolbar) .button {
+    min-width: 0;
+    white-space: normal;
+    height: auto;
+    min-height: 40px;
+    padding: 6px 8px;
+  }
+}
+
+/* On short screens scroll the batch controls with the list, never the actions. */
+@media (max-height: 560px) {
+  .sync-preview-scroll { grid-template-rows: none; overflow-y: auto; align-content: start; }
+  .sync-preview-scroll .sync-preview-body { overflow: visible; }
 }
 
 .sync-preview-toolbar {
@@ -9426,6 +9464,7 @@ code {
 .contact-import-dialog > .modal-head { flex: none; align-items: center; min-height: 36px; }
 .contact-import-dialog > .modal-head h2 { font-size: 20px; color: var(--brand-espresso); }
 .contact-import-dialog > [role="tablist"] { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.contact-import-dialog > .contact-picker-methods { flex: none; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .contact-import-content { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.5; }
 .contact-import-content [hidden] { display: none; }
 .contact-import-file-panel, .contact-import-google-panel { flex: 1; min-height: 0; }
@@ -9490,6 +9529,14 @@ code {
 .account-import-grid > .account-data-block { grid-template-rows: none; grid-auto-rows: max-content; }
 .account-import-grid > .account-data-block > .button > span, .calendar-dialog:has(.calendar-source-body) .modal-actions .button > span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .account-import-grid > .account-data-block > .button { align-self: start; }
+.contact-import-dialog:has(.contact-import-file-panel .sync-preview-dialog) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.contact-import-dialog:has(.contact-import-file-panel .sync-preview-dialog) > :is(.modal-head, .contact-picker-methods, [role="tablist"]),
+.contact-import-dialog:has(.contact-import-file-panel .sync-preview-dialog) .contact-import-file { visibility: hidden; }
+.contact-import-file-panel .sync-preview-backdrop { background: transparent; }
 .contact-import-file-actions { flex: none; justify-content: flex-end; margin: 0; padding: 0; background: var(--brand-warm-white); }
 .contact-import-google-panel > .connected-service-action { height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 0; border: 0; }
 .contact-import-google-panel > .connected-service-action > .toolbar { order: 3; flex: none; margin: auto 0 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -9498,13 +9545,15 @@ code {
 .contact-import-google-panel > .connected-service-action > .connected-service-reason { flex: none; color: var(--brand-coffee); }
 .contact-import-google-panel .connected-service-action-main :is(strong, span) { color: var(--brand-espresso); }
 /* Scope controls explicitly so nested previews do not inherit this visual treatment. */
-.contact-import-dialog :where(.contact-import-dialog > .modal-head, .contact-import-dialog > [role="tablist"], .contact-import-file-actions, .contact-import-help .vcard-help-tabs, .contact-import-google-panel > .connected-service-action > .toolbar) > .button {
+.contact-import-dialog :where(.contact-import-dialog > .modal-head, .contact-import-dialog > :is([role="tablist"], .contact-picker-methods), .contact-import-file-actions, .contact-import-help .vcard-help-tabs, .contact-import-google-panel > .connected-service-action > .toolbar) > .button {
   background: var(--brand-warm-white); color: var(--brand-espresso); border: 1px solid var(--brand-cream); border-radius: var(--crm-radius); box-shadow: none; transform: none; min-height: 40px; height: 40px; transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
-.contact-import-dialog :where(.contact-import-dialog > .modal-head, .contact-import-dialog > [role="tablist"], .contact-import-file-actions, .contact-import-help .vcard-help-tabs, .contact-import-google-panel > .connected-service-action > .toolbar) > .button:not(:disabled):hover { border-color: var(--brand-coffee); box-shadow: none; transform: none; }
-.contact-import-dialog :where(.contact-import-dialog > .modal-head, .contact-import-dialog > [role="tablist"], .contact-import-file-actions, .contact-import-help .vcard-help-tabs, .contact-import-google-panel > .connected-service-action > .toolbar) > .button:focus-visible,
+.contact-import-dialog :where(.contact-import-dialog > .modal-head, .contact-import-dialog > :is([role="tablist"], .contact-picker-methods), .contact-import-file-actions, .contact-import-help .vcard-help-tabs, .contact-import-google-panel > .connected-service-action > .toolbar) > .button:not(:disabled):hover { border-color: var(--brand-coffee); box-shadow: none; transform: none; }
+.contact-import-dialog :where(.contact-import-dialog > .modal-head, .contact-import-dialog > :is([role="tablist"], .contact-picker-methods), .contact-import-file-actions, .contact-import-help .vcard-help-tabs, .contact-import-google-panel > .connected-service-action > .toolbar) > .button:focus-visible,
 .contact-import-help summary:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .contact-import-dialog > .modal-head > .button { border-color: transparent; min-height: 36px; height: 36px; color: var(--brand-coffee); }
+.contact-import-dialog > .contact-picker-methods > .button { min-width: 0; height: auto; white-space: normal; line-height: 1.2; padding: 6px 4px; }
+.contact-import-dialog > .contact-picker-methods > .button[aria-pressed="true"],
 .contact-import-dialog > [role="tablist"] > .button[aria-selected="true"],
 .contact-import-file-actions > .button.primary,
 .contact-import-google-panel > .connected-service-action > .toolbar > .button.primary { background: var(--brand-espresso); color: var(--brand-warm-white); border-color: var(--brand-espresso); }

@@ -173,6 +173,7 @@ export function SyncPreviewDialog({
       <article className={`sync-preview-card ${change.type}`} key={change.id}>
         <label className="sync-preview-card-select">
           <input
+            aria-label={change.title}
             checked={selectedIds.has(change.id)}
             disabled={change.blocking}
             onChange={(event) => toggle(change, event.target.checked)}
@@ -214,70 +215,72 @@ export function SyncPreviewDialog({
   }
 
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className="modal-backdrop sync-preview-backdrop" role="presentation">
       <section className="modal-card sync-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="sync-preview-title">
-        <header className="modal-head">
-          <div>
-            <h2 id="sync-preview-title">{title}</h2>
-            <p>{description}</p>
+        <div className="sync-preview-scroll">
+          <header className="modal-head">
+            <div>
+              <h2 id="sync-preview-title">{title}</h2>
+              <p>{description}</p>
+            </div>
+            <Button disabled={applying} icon="close" square aria-label="Cerrar preview de sincronizacion" onClick={handleClose} />
+          </header>
+
+          <div className="sync-preview-tabs" role="tablist" aria-label="Tipos de cambios detectados">
+            {tabs.map((tab) => (
+              <button
+                aria-selected={activeTab === tab.key}
+                className={activeTab === tab.key ? "active" : ""}
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                role="tab"
+                type="button"
+              >
+                <span>{tab.label}</span>
+                <strong>{tab.changes.length}</strong>
+              </button>
+            ))}
           </div>
-          <Button disabled={applying} icon="close" square aria-label="Cerrar preview de sincronizacion" onClick={handleClose} />
-        </header>
 
-        <div className="sync-preview-tabs" role="tablist" aria-label="Tipos de cambios detectados">
-          {tabs.map((tab) => (
-            <button
-              aria-selected={activeTab === tab.key}
-              className={activeTab === tab.key ? "active" : ""}
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              role="tab"
-              type="button"
-            >
-              <span>{tab.label}</span>
-              <strong>{tab.changes.length}</strong>
-            </button>
-          ))}
-        </div>
-
-        <div className="sync-preview-toolbar">
-          <div>
-            <Button disabled={!activeChanges.some(isActionableChange)} onClick={() => selectAllInTab(true)}>Seleccionar todos</Button>
-            <Button disabled={!activeChanges.some(isActionableChange)} onClick={() => selectAllInTab(false)}>Limpiar seleccion</Button>
+          <div className="sync-preview-toolbar">
+            <div>
+              <Button disabled={!activeChanges.some(isActionableChange)} onClick={() => selectAllInTab(true)}>Seleccionar todos</Button>
+              <Button disabled={!activeChanges.some(isActionableChange)} onClick={() => selectAllInTab(false)}>Limpiar seleccion</Button>
+            </div>
           </div>
-        </div>
 
-        <div className="sync-preview-body">
-          {!changes.length ? (
-            <div className="sync-preview-empty">No se detectaron cambios.</div>
-          ) : !activeChanges.length ? (
-            <div className="sync-preview-empty">{emptyTabMessage(activeTabData.label)}</div>
-          ) : (
-            <section className="sync-preview-group" key={activeTabData.key}>
-              <div className="sync-preview-group-title">
-                <div>
-                  <strong>{activeTabData.label}</strong>
-                  {activeTabData.description ? <p>{activeTabData.description}</p> : null}
+          <div className="sync-preview-body">
+            {!changes.length ? (
+              <div className="sync-preview-empty">No se detectaron cambios.</div>
+            ) : !activeChanges.length ? (
+              <div className="sync-preview-empty">{emptyTabMessage(activeTabData.label)}</div>
+            ) : (
+              <section className="sync-preview-group" key={activeTabData.key}>
+                <div className="sync-preview-group-title">
+                  <div>
+                    <strong>{activeTabData.label}</strong>
+                    {activeTabData.description ? <p>{activeTabData.description}</p> : null}
+                  </div>
+                  <span>{activeChanges.length}</span>
                 </div>
-                <span>{activeChanges.length}</span>
-              </div>
-              <div className="sync-preview-cards">
-                {activeTab === "duplicate_complex"
-                  ? duplicateComplexGroups(activeChanges).map((group) => (
-                    <section className="sync-preview-duplicate-group" key={group.id}>
-                      <div className="sync-preview-duplicate-group-head">
-                        <strong>{group.label}</strong>
-                        <span>({duplicateGroupSummary(group.changes[0], onOpenSavedDuplicateMerge)})</span>
-                      </div>
-                      <div className="sync-preview-duplicate-group-cards">
-                        {group.changes.map(renderChangeCard)}
-                      </div>
-                    </section>
-                  ))
-                  : activeChanges.map(renderChangeCard)}
-              </div>
-            </section>
-          )}
+                <div className="sync-preview-cards">
+                  {activeTab === "duplicate_complex"
+                    ? duplicateComplexGroups(activeChanges).map((group) => (
+                      <section className="sync-preview-duplicate-group" key={group.id}>
+                        <div className="sync-preview-duplicate-group-head">
+                          <strong>{group.label}</strong>
+                          <span>({duplicateGroupSummary(group.changes[0], onOpenSavedDuplicateMerge)})</span>
+                        </div>
+                        <div className="sync-preview-duplicate-group-cards">
+                          {group.changes.map(renderChangeCard)}
+                        </div>
+                      </section>
+                    ))
+                    : activeChanges.map(renderChangeCard)}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
 
         <footer className="sync-preview-footer">

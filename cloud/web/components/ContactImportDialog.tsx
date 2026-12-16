@@ -5,6 +5,7 @@ import { ImportResult, type ImportReceipt } from "./ImportResult";
 import { ImportDialogFrame } from "./ImportDialogFrame";
 import { ImportTabs } from "./ImportTabs";
 import { FileUp } from "lucide-react";
+import { availableContactPicker, type Picker } from "../lib/contactPicker";
 import { readCurrentGoogleConnectionState, googleConnectionHasCapability } from "../lib/connectedAccounts";
 import { readGoogleOAuthOperationEligibility } from "../lib/googleSyncAuthorization";
 import { googleDataSessionEligibility, GOOGLE_DATA_SESSION_REQUIRED_MESSAGE } from "../lib/googleDataSessionGuard";
@@ -36,6 +37,14 @@ function ContactImportDialog({ google: suppliedGoogle, onClose, contactsDestinat
   const [loadedGoogle, setLoadedGoogle] = useState<GoogleImportOptions>({ enabled: false });
   const [gateMessage, setGateMessage] = useState("");
   const google = suppliedGoogle ?? loadedGoogle;
+  const pickRef = useRef<((picker: Picker) => void) | null>(null);
+  const [picker, setPicker] = useState<Picker | null | undefined>(undefined);
+  useEffect(() => {
+    let current = true;
+    void availableContactPicker().then(value => { if (current) setPicker(value); });
+    return () => { current = false; };
+  }, []);
+  const googleOpen = google.enabled && method === "google";
 
   // Contactos has no AccountPage state. Read the same effective gates only on opening.
   // Authorization and callback resumption remain in the existing panel and Cuenta flow.
@@ -72,12 +81,21 @@ function ContactImportDialog({ google: suppliedGoogle, onClose, contactsDestinat
     <ImportResult receipt={receipt} onDone={finish} destination={contactsDestination ? <a className="button primary" href="/contactos">Ver contactos</a> : undefined} />
   </ImportDialogFrame>;
   return <ImportDialogFrame title="Importar contactos" onClose={onClose} busy={busy}>
-    <ImportTabs id={id} label="Método de importación" items={google.enabled ? ["file", "google"] as const : ["file"] as const} labels={{ file: "Desde archivo", google: "Desde Google" }} value={google.enabled ? method : "file"} disabled={busy} onChange={setMethod} />
-    <div className={`contact-import-content${!google.enabled || method === "file" ? " contact-file-mode" : ""}`}>
-      <div className="contact-import-file-panel" hidden={google.enabled && method !== "file"} role="tabpanel" aria-labelledby={`${id}-file`} id={`${id}-file-panel`}>
-        <VCardImportPanel onBusy={setBusy} onResult={setReceipt} presentation="dialog" sourceHelp={<VCardHelp inline />} />
+    {picker ? (
+      <div role="group" aria-label="Método de importación" className="vcard-help-tabs contact-picker-methods">
+        <Button id={`${id}-file`} disabled={busy} aria-pressed={!googleOpen} onClick={() => setMethod("file")}>Desde archivo</Button>
+        <Button disabled={busy} aria-haspopup="dialog" onClick={() => {
+          setMethod("file");
+          pickRef.current?.(picker);
+        }}>Desde el celular</Button>
+        {google.enabled && <Button id={`${id}-google`} disabled={busy} aria-pressed={googleOpen} onClick={() => setMethod("google")}>Desde Google</Button>}
       </div>
-      {google.enabled && <div className="contact-import-google-panel" hidden={method !== "google"} role="tabpanel" aria-labelledby={`${id}-google`} id={`${id}-google-panel`}>
+    ) : <ImportTabs id={id} label="Método de importación" items={google.enabled ? ["file", "google"] as const : ["file"] as const} labels={{ file: "Desde archivo", google: "Desde Google" }} value={google.enabled ? method : "file"} disabled={busy} onChange={setMethod} />}
+    <div className={`contact-import-content${!googleOpen ? " contact-file-mode" : ""}`}>
+      <div className="contact-import-file-panel" hidden={googleOpen} role={picker ? "region" : "tabpanel"} aria-labelledby={`${id}-file`} id={`${id}-file-panel`}>
+        <VCardImportPanel pickRef={pickRef} onBusy={setBusy} onResult={setReceipt} presentation="dialog" sourceHelp={<VCardHelp inline />} />
+      </div>
+      {google.enabled && <div className="contact-import-google-panel" hidden={!googleOpen} role={picker ? "region" : "tabpanel"} aria-labelledby={`${id}-google`} id={`${id}-google-panel`}>
         {(googleMounted || method === "google") && <GoogleContactsSyncPanel {...google} compact iconOnlyActions={false} registerRememberedScopes={false} />}
       </div>}
       {gateMessage && <p className="meta" role="status">{gateMessage}</p>}
