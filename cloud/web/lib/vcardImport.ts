@@ -9,7 +9,7 @@ export const MAX_VCARD_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_VCARD_CONTACTS = 1000;
 
 export type VCardImportContact = {
-  format?: "vcard" | "csv";
+  format?: "vcard" | "csv" | "picker";
   id: string;
   displayName: string;
   company: string;
@@ -26,6 +26,19 @@ export type VCardParseResult = {
 export type VCardPreviewCategory = "new" | "possible_duplicate";
 
 type VCardProperty = { valueOf(): unknown };
+
+export type PickedContact = { name?: string[]; email?: string[]; tel?: string[] };
+
+export function mapPickedContact(person: PickedContact, index: number): VCardImportContact | null {
+  // A picker name is a display name, not a list of first/last name components.
+  const displayName = person.name?.map(name => name.trim()).find(Boolean);
+  if (!displayName) return null;
+  return {
+    format: "picker", id: `picker-${index}`, displayName, company: "", role: "",
+    emails: uniqueValues((person.email ?? []).map(cleanEmail).filter(Boolean)),
+    phones: uniqueValues((person.tel ?? []).map(cleanPhone).filter(Boolean))
+  };
+}
 
 export function parseVCardContacts(source: string): VCardParseResult {
   if (!/BEGIN:VCARD/i.test(source) || !/END:VCARD/i.test(source)) {
@@ -98,7 +111,7 @@ export function buildVCardPreviewChanges(
       reason: category === "possible_duplicate"
         ? "Coincide por correo o teléfono con un contacto existente."
         : null,
-      sourceLabel: contact.format === "csv" ? "CSV" : "vCard",
+      sourceLabel: contact.format === "picker" ? "Contactos" : contact.format === "csv" ? "CSV" : "vCard",
       subtitle: [contact.company, contact.role].filter(Boolean).join(" · "),
       title: contact.displayName,
       type: "new"
@@ -126,7 +139,7 @@ export async function importSelectedVCardContacts(
         networkingStatus: "Pendiente",
         phones: contact.phones,
         role: contact.role,
-        source: contact.format === "csv" ? "csv_import" : "vcard_import"
+        source: contact.format === "picker" ? "contact_picker" : contact.format === "csv" ? "csv_import" : "vcard_import"
       });
       if (saved?.contactId) importedCount += 1;
       else failedCount += 1;

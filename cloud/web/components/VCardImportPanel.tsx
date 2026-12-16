@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type ReactNode, type Ref } from "react";
+import { chooseContacts, type Picker } from "../lib/contactPicker";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { saveContactFromEditor } from "../lib/contactActions";
 import type { SyncPreviewChange } from "../lib/syncOrchestrator";
@@ -8,6 +9,7 @@ import { contactFileAccept, readContactFile } from "../lib/contactFileImport";
 import {
   buildVCardPreviewChanges,
   importSelectedVCardContacts,
+  mapPickedContact,
   selectVCardContacts,
   type VCardImportContact
 } from "../lib/vcardImport";
@@ -37,10 +39,12 @@ export function VCardImportPanel({
   description = "Compatible con exportaciones de Google, Apple Contacts, Outlook y otros servicios.",
   sourceLabel = "Importar contactos desde archivo vCard o CSV",
   sourceHelp,
+  pickRef,
   onBusy, onResult,
   presentation = "source"
 }: {
   onBusy?: (busy: boolean) => void;
+  pickRef?: Ref<(picker: Picker) => void>;
   onResult?: (receipt: ImportReceipt) => void;
   actionLabel?: string;
   compactAction?: boolean;
@@ -50,6 +54,7 @@ export function VCardImportPanel({
   presentation?: "source" | "dialog";
 } = {}) {
   const locked = useRef(false);
+  useImperativeHandle(pickRef, () => picker => void preparePreview(picker));
   const [phase, setPhase] = useState("");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
@@ -76,14 +81,29 @@ export function VCardImportPanel({
     await preparePreview(file);
   }
 
-  async function preparePreview(file: File) {
+  async function preparePreview(source: File | Picker) {
+    if (locked.current) return;
     setFeedbackMessage("");
     locked.current = true;
     onBusy?.(true);
-    setPhase("Leyendo archivo…");
-    setLoading(true);
     try {
-      const parsed = await readContactFile(file);
+      let parsed;
+      if (source instanceof File) {
+        setPhase("Leyendo archivo…");
+        setLoading(true);
+        parsed = await readContactFile(source);
+      } else {
+        const people = await chooseContacts(source);
+        if (!people) return;
+        const contacts = people.map(mapPickedContact).filter((item): item is VCardImportContact => item !== null);
+        if (!contacts.length) {
+          setFeedbackTone("error");
+          setFeedbackMessage("El nombre es obligatorio.");
+          return;
+        }
+        parsed = { contacts, invalidCount: people.length - contacts.length };
+        setLoading(true);
+      }
       setPhase("Identificando posibles duplicados…");
       const existingContacts = await readAllActiveContacts();
       const nextChanges = buildVCardPreviewChanges(parsed.contacts, existingContacts);
@@ -92,7 +112,9 @@ export function VCardImportPanel({
       setInvalidCount(parsed.invalidCount);
       setOpen(true);
     } catch (error) {
-      setFeedbackMessage(error instanceof Error ? error.message : "No pudimos leer el archivo.");
+      setFeedbackMessage(source instanceof File
+        ? (error instanceof Error ? error.message : "No pudimos leer el archivo.")
+        : "No pudimos leer los contactos.");
       setFeedbackTone("error");
     } finally {
       locked.current = false;
@@ -144,13 +166,14 @@ export function VCardImportPanel({
   ) : null;
 
   const formats = <p className="meta">Formatos compatibles: vCard (.vcf) y CSV (.csv).</p>;
+  const fromPicker = changes.length > 0 && contactsById.get(changes[0].id)?.format === "picker";
   return (
     <>
       {presentation === "dialog" ? <div className="contact-import-file">
         <input accept={contactFileAccept} aria-label="Seleccionar archivo vCard o CSV" hidden onChange={(event) => void handleFileSelection(event)} ref={inputRef} type="file" />
         <div className="contact-import-instructions">{formats}{sourceHelp}{feedback}</div>
         <footer className="modal-actions contact-import-file-actions">
-          <Button disabled={loading || applying} onClick={() => inputRef.current?.click()} tone="primary">{loading ? "Leyendo..." : "Subir archivo"}</Button>
+          <Button data-import-trigger="file" disabled={loading || applying} onClick={() => inputRef.current?.click()} tone="primary">{loading ? "Leyendo..." : "Subir archivo"}</Button>
         </footer>
       </div> : <div className="account-source-row">
         <div className="account-source-main">
@@ -198,7 +221,7 @@ export function VCardImportPanel({
         onClose={() => setOpen(false)}
         open={open}
         tabs={tabs}
-        title="Importar contactos desde archivo"
+        title={fromPicker ? "Importar contactos" : "Importar contactos desde archivo"}
       />
     </>
   );
