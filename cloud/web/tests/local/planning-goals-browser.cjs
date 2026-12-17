@@ -1,0 +1,528 @@
+// node tests/local/planning-goals-browser.cjs [--serve 58619] [--out <outside repo>]
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const http = require("node:http");
+const assert = require("node:assert/strict");
+const web = path.resolve(__dirname, "../..");
+const option = key => process.argv.includes(key) ? process.argv[process.argv.indexOf(key) + 1] : undefined;
+const { webpack } = require("next/dist/compiled/webpack/webpack");
+const serve = process.argv.includes("--serve");
+const out = fs.mkdtempSync(path.join(option("--out") || os.tmpdir(), "metas-"));
+const pageHTML = '<!doctype html><html lang="es"><meta charset="utf-8"><title>DEV · Planificar · Guardado simulado</title>' +
+  '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">' +
+  '<link rel="stylesheet" href="/app/globals.css"><style>.shell-header-actions button{display:none!important}.shell-header-actions .meta{font-size:11px}</style>' +
+  '<div id="root"></div><script src="/bundle.js"></script></html>';
+
+async function bundle() {
+  const loader = path.join(out, "loader.cjs");
+  fs.writeFileSync(loader, "const ts=require(" + JSON.stringify(require.resolve("typescript")) + ");" +
+    "module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:" +
+    "{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText};");
+  const boundary = path.join(__dirname, "planning-goals-fixture.tsx");
+  const mod = file => JSON.stringify(path.join(web, file).replaceAll("\\", "/"));
+  const entry = path.join(out, "entry.tsx");
+  fs.writeFileSync(entry, `
+    import { createRoot } from "react-dom/client";
+    import { usePathname } from "next/navigation";
+    import { ApplicationFrame } from ${mod("components/ApplicationFrame")};
+    import { ReadOnlyDashboard } from ${mod("components/ReadOnlyDashboard")};
+    import Home from ${mod("app/page")};
+    import Planning from ${mod("app/planificar/page")};
+    function App() {
+      const path = usePathname();
+      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : <Planning />}</ApplicationFrame>;
+    }
+    createRoot(document.getElementById("root")).render(<App/>);
+  `);
+  const replace = re => new webpack.NormalModuleReplacementPlugin(re, boundary);
+  const compiler = webpack({
+    context: web, mode: "development", devtool: false, entry,
+    output: { path: out, filename: "bundle.js" },
+    resolve: { extensions: [".tsx", ".ts", ".js"], modules: [path.join(web, "node_modules")] },
+    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: [loader] }] },
+    plugins: [
+      replace(/^next\/(link|navigation)$/),
+      replace(/^\.\/(PlanningPriorityCards|AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
+      // Only these app imports are replaced; boundary may re-export the real pure formatters.
+      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient)(\.ts)?$/)
+    ]
+  });
+  const stats = await new Promise((resolve, reject) => compiler.run((error, result) =>
+    compiler.close(() => error ? reject(error) : resolve(result))));
+  if (stats.hasErrors() || stats.hasWarnings()) throw Error(stats.toString({ all: false, errors: true, warnings: true }));
+  const sources = [...stats.compilation.modules].map(m => m.resource?.replaceAll("\\", "/")).filter(Boolean);
+  for (const entry of ["/app/planificar/page.tsx", "/components/ReadOnlyDashboard.tsx", "/components/Shell.tsx",
+    "/components/ShellToolbar.tsx", "/lib/cycleObjectiveActions.ts", "/components/PlanningPriorityCards.tsx"]) {
+    assert(sources.some(s => s.endsWith(entry)), "Missing live component " + entry);
+  }
+  assert.deepEqual(sources.filter(s => /\/(@supabase\/|CalendarEntryRead\.|sharedCalendarClient\.|supabaseClient\.|activitySyncExecution\.|CoachPreview\.)/.test(s)), []);
+}
+
+const pages = new Set(["/", "/planificar", "/dashboard"]);
+const assets = new Map([
+  ["/bundle.js", path.join(out, "bundle.js")],
+  ["/brand/coffeecito-isotipo.svg", path.join(web, "public/brand/coffeecito-isotipo.svg")],
+  ["/app/globals.css", path.join(web, "app/globals.css")]
+]);
+for (const [, file] of fs.readFileSync(assets.get("/app/globals.css"), "utf8").matchAll(/@import "\.\.\/styles\/([\w-]+\.css)"/g)) {
+  assets.set("/styles/" + file, path.join(web, "styles", file));
+}
+const server = http.createServer((request, response) => {
+  const name = request.url.split("?")[0];
+  if (request.headers.host !== "127.0.0.1:" + server.address().port || request.method !== "GET" ||
+      (!pages.has(name) && !assets.has(name))) return response.writeHead(404).end();
+  const mime = pages.has(name) ? "text/html" : name.endsWith(".css") ? "text/css" :
+    name.endsWith(".svg") ? "image/svg+xml" : "text/javascript";
+  response.writeHead(200, {
+    "Content-Type": mime + "; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " +
+      "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'"
+  });
+  response.end(pages.has(name) ? pageHTML : fs.readFileSync(assets.get(name)));
+});
+
+async function verify(browser, url, width) {
+  const desktop = width > 760;
+  const longName = [600, 390, 320].includes(width);
+  const height = ({ 1600: 1000, 1280: 720, 390: 844, 375: 667, 320: 568 })[width] ?? 900;
+  const context = await browser.newContext({ viewport: { width, height },
+    timezoneId: "America/Santiago", serviceWorkers: "block" });
+  const errors = [];
+  await context.route("**/*", route => {
+    const request = route.request(), u = new URL(request.url());
+    if (u.origin === url && request.method() === "GET" && (assets.has(u.pathname) || pages.has(u.pathname))) {
+      return route.continue();
+    }
+    errors.push("Unexpected request: " + u.pathname);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(4500);
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text().slice(0, 150)); });
+  page.on("response", r => { if (!r.ok()) errors.push("HTTP " + r.status()); });
+  const cards = page.locator(".planning-goal");
+  const region = page.locator(".planning-goal-grid");
+  const panel = page.locator(".planning-goals-panel");
+  const tabs = page.getByRole("tablist", { name: "Prioridades" });
+  const footer = page.locator(".planning-goals > .meta");
+  const names = () => cards.locator("h3").allTextContents();
+  const card = name => page.getByRole("article", { name, exact: true });
+  const tab = name => page.getByRole("tab", { name, exact: true });
+  const gear = name => card(name).locator(".planning-goal-number");
+  const form = page.locator(".planning-goal-edit");
+  const edit = form.locator("input");
+  const clickNav = name => page.getByRole("navigation").getByRole("link", { name }).click();
+  const shot = (tag, fullPage = false) => page.screenshot({ fullPage, animations: "disabled",
+    path: path.join(out, width + "-" + tag + ".png") });
+  const fits = async () => {
+    assert(await page.locator(".planning-goals-panel .panel-title").evaluate(el =>
+      el.getBoundingClientRect().height < 32));
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+      [...document.querySelectorAll(".planning-goal-grid, .planning-goal, .planning-goals .vcard-help-tabs, .planning-goal-number, .planning-freshness, .planning-goal-badge")].every(el =>
+        el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth)));
+  };
+  const first = ["Alimentos", "Servicios financieros", "Construcción", "Energía", "Logística", "Salud", "Tecnología"];
+  const coverage = name => card(name).locator(".planning-count").textContent();
+  const focused = el => el === document.activeElement;
+  async function checkTarget(name, value, label) {
+    const button = gear(name);
+    assert.equal(await button.textContent(), value);
+    assert.equal(await button.getAttribute("aria-label"), "Editar · " + name + " · " + label);
+    const rect = await button.boundingBox();
+    assert(rect.width >= 44 && rect.height >= 44);
+  }
+  async function checkBar(name, percent) {
+    const track = card(name).getByRole("progressbar");
+    assert.equal(await track.getAttribute("aria-valuenow"), String(percent));
+    const metrics = await track.evaluate(el => {
+      const fill = el.querySelector(".progress-fill");
+      const css = getComputedStyle(fill);
+      return { height: el.getBoundingClientRect().height, fill: fill.style.width, color: css.backgroundColor,
+        success: css.getPropertyValue("--crm-positive").trim(), pending: css.getPropertyValue("--brand-terracotta").trim() };
+    });
+    assert.equal(metrics.height, desktop ? 4 : 10);
+    assert.equal(metrics.fill, percent + "%");
+    const token = percent === 100 ? metrics.success : metrics.pending;
+    assert.equal(metrics.color, "rgb(" + token.slice(1).match(/../g).map(hex => parseInt(hex,16)).join(", ") + ")");
+  }
+  async function verifyType(name, type, wrapped = false) {
+    const header = card(name).locator("header");
+    assert.equal(await header.locator(".planning-goal-badge").textContent(), type);
+    const fit = await header.evaluate(el => {
+      const [title, badge] = el.children;
+      const row = el.getBoundingClientRect(), a = title.getBoundingClientRect(), b = badge.getBoundingClientRect();
+      return { width: row.width, height: row.height, needed: a.width + parseFloat(getComputedStyle(el).columnGap) + b.width,
+        left: a.left === row.left, full: [title, badge].every(n => n.scrollHeight <= n.clientHeight + 1 &&
+          n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().right <= row.right + 1),
+        inline: Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 2 && b.left > a.right,
+        below: b.top >= a.bottom && b.left === row.left, nowrap: getComputedStyle(badge).whiteSpace === "nowrap" };
+    });
+    assert(fit.left && fit.full && fit.nowrap);
+    assert.equal(fit.needed > fit.width, wrapped);
+    assert(wrapped ? fit.below : fit.inline);
+    if (longName) console.log("Header", width, type, fit.width, fit.height, wrapped ? "wrapped" : "inline");
+  }
+  async function verifySelector(selected, keyboard = false) {
+    await tabs.evaluate(group => Promise.all(group.getAnimations({ subtree: true }).map(a => a.finished)));
+    const snapshot = await tabs.evaluate(group => ({
+      track: getComputedStyle(group, "::before").backgroundColor,
+      visualHeight: parseFloat(getComputedStyle(group, "::before").height),
+      visualWidth: parseFloat(getComputedStyle(group, "::before").width),
+      items: [...group.children].map(el => {
+        const s = getComputedStyle(el), r = el.getBoundingClientRect();
+        const fill = getComputedStyle(el, "::before");
+        return { name: el.textContent, selected: el.getAttribute("aria-selected") === "true",
+          focused: el === document.activeElement && s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2,
+          bg: fill.content === "none" ? s.backgroundColor : fill.backgroundColor,
+          color: s.color, weight: s.fontWeight, x: r.x, y: r.y, w: r.width, h: r.height };
+      })
+    }));
+    const box = await tabs.boundingBox(), firstCard = await cards.first().boundingBox();
+    assert.equal(box.x, firstCard.x);
+    assert(Math.abs(snapshot.visualWidth - firstCard.width) < 1);
+    assert.equal(snapshot.visualHeight, 39);
+    assert.equal(box.height, 44);
+    assert.equal(snapshot.track, "rgb(250, 244, 236)");
+    assert.deepEqual(snapshot.items.map(t => t.name), ["Industrias","Empresas","Cargos"]);
+    for (const item of snapshot.items) {
+      const active = item.name === selected;
+      assert.equal(item.selected, active);
+      assert(Math.abs(item.w - snapshot.items[0].w) < 1);
+      assert.equal(item.bg, active ? "rgb(255, 255, 255)" : "rgba(0, 0, 0, 0)");
+      assert.equal(item.weight, active ? "700" : "400");
+      if (active) assert.equal(item.color, "rgb(139, 90, 60)");
+      if (active && keyboard) assert(item.focused);
+      assert(item.y === snapshot.items[0].y && item.w >= 44 && item.h >= 44 && item.x + item.w <= box.x + box.width);
+    }
+  }
+  async function verifyShortList(count) {
+    assert.equal(await cards.count(), count);
+    const size = await region.evaluate(el => ({
+      last: el.lastElementChild.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop,
+      visible: el.clientHeight, total: el.scrollHeight
+    }));
+    assert(Math.abs(size.total - size.last) <= 1);
+    if (count === 1 || width !== 320) assert.equal(size.visible, size.total);
+    assert.equal(await region.evaluate(el => el.scrollTop), 0);
+  }
+  async function verifyLayout() {
+    const metrics = await panel.evaluate(p => {
+      const card = p.querySelector("article");
+      const list = card.parentElement;
+      const rect = p.getBoundingClientRect();
+      return { width: rect.width, top: rect.top, bottomGap: innerHeight - rect.bottom,
+        left: rect.left - p.parentElement.getBoundingClientRect().left,
+        fonts: [".panel-title","h3",".planning-goal-number",".planning-coverage","header .planning-goal-badge",
+          ".planning-goals > .meta",".planning-median",".planning-temperature .planning-goal-badge","[role=tab]"]
+          .map(q=>parseFloat(getComputedStyle(p.querySelector(q)).fontSize)),
+        pad: getComputedStyle(card).padding, gap: getComputedStyle(list).rowGap,
+        overflow: getComputedStyle(list).overflowY, scroll: list.scrollHeight - list.clientHeight };
+    });
+    console.log("Layout", width, JSON.stringify(metrics));
+    assert.equal(metrics.left, 0);
+    assert.deepEqual(metrics.fonts, [18,14,14,10,10,11,12,11,13]);
+    await verifySelector("Industrias");
+    if (desktop) {
+      assert.equal(metrics.width, 560);
+      assert(metrics.bottomGap >= 15);
+      assert.equal(metrics.pad, "14px");
+    } else {
+      const nav = await page.getByRole("navigation").boundingBox(), note = await footer.boundingBox();
+      assert(note.y + note.height < nav.y);
+      assert.equal(await region.evaluate(el => getComputedStyle(el).overscrollBehaviorY), "auto");
+    }
+    assert.equal(metrics.gap, "8px");
+    assert(metrics.scroll > 0 && metrics.overflow === "auto");
+    const visible = await region.evaluate(el => [...el.children].filter(c =>
+      c.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1).length);
+    console.log("Fully visible", width, visible, "of", await cards.count(), "selector", (await tabs.boundingBox()).width);
+    assert(visible >= 1 && visible <= 4);
+    if (width === 1600) assert.equal(visible, 4);
+    if (width === 390) assert.equal(visible, 3);
+    if (width === 375) assert.equal(visible, 2);
+    const frames = async () => [await panel.locator(".panel-header").boundingBox(), await tabs.boundingBox(),
+      await footer.boundingBox(), await page.evaluate(() => scrollY)];
+    const initial = await frames();
+    const firstY = (await cards.first().boundingBox()).y;
+    await tab("Industrias").press("Tab");
+    assert(await region.evaluate(focused));
+    await page.keyboard.press("End");
+    await page.waitForFunction(() => {
+      const el = document.querySelector(".planning-goal-grid");
+      return el.scrollHeight - el.scrollTop <= el.clientHeight + 1;
+    });
+    assert.deepEqual(await frames(),initial);
+    const moved = firstY - (await cards.first().boundingBox()).y;
+    assert(Math.abs(moved - metrics.scroll) <= 1);
+    console.log("Cards moved / fixed footer Y", width, moved, initial[2].y);
+    const last = await card("Tecnología").boundingBox();
+    const list = await region.boundingBox();
+    assert(last.y >= list.y && last.y + last.height <= list.y + list.height + 1);
+    await shot("ultima");
+    await gear("Tecnología").press("Enter");
+    assert(await edit.evaluate(focused));
+    await edit.press("Escape");
+    assert(await gear("Tecnología").evaluate(focused));
+    assert.deepEqual(await frames(),initial);
+    if (!desktop) {
+      await page.mouse.move(list.x + 24, list.y + 30);
+      await page.mouse.wheel(0, 160);
+      await page.waitForFunction(() => scrollY > 0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    await tab("Industrias").press("ArrowRight");
+    await verifySelector("Empresas", true);
+    await verifyShortList(2);
+    await tab("Empresas").press("ArrowRight");
+    await verifySelector("Cargos", true);
+    await tab("Cargos").press("Home");
+    await verifySelector("Industrias", true);
+    assert.equal(await region.evaluate(el=>el.scrollTop),0);
+    if ([1600,390,375,320].includes(width)) {
+      await page.goto(url + "/planificar?single");
+      await tab("Cargos").click();
+      await verifyShortList(1);
+      await shot("una");
+      await page.goto(url + "/planificar" + (longName ? "?longName" : ""));
+      await tab("Industrias").waitFor();
+    }
+  }
+  async function verifyTemperatures() {
+    const states = await cards.locator(".planning-freshness").evaluateAll(rows => rows.map(row => {
+      const [group, explanation] = row.children;
+      const [icon, badge] = group.children;
+      const a = icon.getBoundingClientRect(), b = badge.getBoundingClientRect();
+      const label = getComputedStyle(badge);
+      const text = explanation?.getBoundingClientRect();
+      const token = { "Al día": "--crm-positive", "Frío": "--crm-status-agradecimiento" }[badge.textContent];
+      return { name: badge.textContent, token: token ? label.getPropertyValue(token).trim() : null,
+        stroke: getComputedStyle(icon).stroke, color: label.color, background: label.backgroundColor, neutral: getComputedStyle(row).color,
+        height: b.height, weight: label.fontWeight, wrap: label.whiteSpace,
+        left: a.left - row.getBoundingClientRect().left, gap: b.left - a.right,
+        centered: Math.abs(a.top + a.height/2 - b.top - b.height/2) < 1,
+        after: !text || text.left > b.right || text.top > b.bottom };
+    }));
+    assert.equal(new Set(states.map(s=>s.color)).size, 4);
+    for (const state of states) {
+      const expected = state.name === "Sin datos" ? state.neutral :
+        state.name === "Enfriando" ? "rgb(0, 101, 128)" :
+        "rgb(" + state.token.slice(1).match(/../g).map(hex => parseInt(hex,16)).join(", ") + ")";
+      if (state.name === "Enfriando") assert.equal(state.background, "rgb(215, 241, 248)");
+      assert.equal(state.color, expected);
+      assert.equal(state.stroke, expected);
+      assert(state.centered && state.after && state.left === 0 && state.gap === 4);
+      assert(state.height === 24 && state.weight === "600" && state.wrap === "nowrap");
+    }
+    if (width === 1280) console.log("Status colors", Object.fromEntries(states.map(s=>[s.name,s.color])));
+  }
+  async function verifyExplanation(name, duration) {
+    const text = card(name).locator(".planning-median");
+    assert.equal(await text.textContent(), duration ?
+      "La mitad lleva " + duration + " sin interacción" : "Nadie tiene interacción registrada");
+    assert.equal(await text.evaluate(el => getComputedStyle(el).fontWeight), "400");
+    const bold = text.locator("strong");
+    assert.deepEqual(await bold.allTextContents(), duration ? [duration] : []);
+    if (duration) assert(await bold.evaluate(el => Number(getComputedStyle(el).fontWeight) >= 700));
+  }
+  async function verifyFit120() {
+    await page.goto(url+"/planificar?fit120");
+    const row = card("Energía").locator(".planning-freshness");
+    await row.evaluate(el => el.scrollIntoView({block:"center"}));
+    await verifyExplanation("Energía", "120 días o más");
+    assert.equal(await row.locator("[data-temperature]").textContent(),"Enfriando");
+    await verifyTemperatures();
+    await shot("fit120");
+    await fits();
+  }
+  try {
+    await page.goto(url + (longName ? "/?longName" : "/"));
+    await clickNav("Planificar");
+    await gear("Alimentos").waitFor();
+    assert.deepEqual(await names(), first);
+    assert.equal(await page.locator(".objective-metrics-table").count(), 0);
+    assert.equal(await page.locator(".planning-goals").getByText("Contactos", { exact: true }).count(), 0);
+    assert.equal(await coverage("Alimentos"), "2 de 20 cafés");
+    assert.equal(await coverage("Servicios financieros"), "3 de 20 cafés");
+    assert.equal(await coverage("Tecnología"), "22 de 20 cafés");
+    await checkTarget("Servicios financieros", "3 de 20", "3 de 20 cafés");
+    await checkBar("Alimentos", 10);
+    await checkBar("Tecnología", 100);
+    await verifyExplanation("Servicios financieros", "12 días o más");
+    await verifyExplanation("Energía", "88 días o más");
+    assert.equal(await coverage("Construcción"), "3 de 20 cafés");
+    await verifyExplanation("Construcción", null);
+    await verifyTemperatures();
+    assert.deepEqual(await cards.getByRole("progressbar").evaluateAll(els => els.map(el => el.getAttribute("aria-valuenow"))),
+      ["10", "15", "15", "45", "45", "70", "100"]);
+    assert.deepEqual(await cards.locator("[data-temperature]").allTextContents(),
+      ["Frío", "Al día", "Sin datos", "Enfriando", "Al día", "Al día", "Al día"]);
+    assert.equal(await page.locator(".planning-goals > .meta").textContent(),
+      "Barra: contactos con café sobre la meta del objetivo. Termómetro: esos mismos contactos, mediana de días desde su última interacción.");
+    await fits();
+    const boxes = await cards.evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
+    assert(boxes.every((box, i) => box.width === boxes[0].width && (!i || box.y > boxes[i-1].bottom)));
+    await verifyType("Alimentos", "Industria");
+    await shot("industrias");
+    await verifyLayout();
+    if (width === 375) {
+      await verifyFit120();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    if (width < 600) {
+      await card("Construcción").evaluate(el => el.scrollIntoView({ block: "center" }));
+      await shot("medianas");
+      await page.evaluate(() => window.scrollTo(0,0));
+    }
+    if ([752, 759, 760, 761, 988, 1600].includes(width)) {
+      assert.deepEqual(errors, []);
+      console.log("PASS",width,"panel geometry and coverage");
+      return;
+    }
+    await tab("Industrias").press("ArrowRight");
+    assert.deepEqual(await names(), ["Bodega Cobalto","Andén Nativo"]);
+    await verifyType("Bodega Cobalto", "Empresa");
+    assert.equal(await coverage("Bodega Cobalto"), "1 de 5 cafés");
+    await verifyExplanation("Bodega Cobalto", "7 días o más");
+    await checkTarget("Bodega Cobalto", "1 de 5", "1 de 5 cafés");
+    await checkBar("Bodega Cobalto", 20);
+    await shot("empresas");
+    await gear("Bodega Cobalto").click();
+    assert.equal(await edit.inputValue(), "5");
+    await edit.fill("1");
+    await edit.press("Enter");
+    await gear("Bodega Cobalto").waitFor();
+    await checkTarget("Bodega Cobalto","1 de 1","1 de 1 café");
+    await checkBar("Bodega Cobalto",100);
+    assert(await gear("Bodega Cobalto").evaluate(focused));
+    await tab("Cargos").click();
+    const operations = longName ? "Gerencia de operaciones, distribución y desarrollo de alianzas comerciales regionales"
+      : "Gerencia de operaciones";
+    assert.deepEqual(await names(), ["Dirección comercial", operations]);
+    await verifyType("Dirección comercial", "Cargo");
+    await verifyType(operations, "Cargo", longName);
+    if (longName) {
+      await fits();
+      await shot("cargos");
+    }
+    assert.equal(await coverage("Dirección comercial"),"0 de 10 cafés");
+    await checkBar("Dirección comercial",0);
+
+    // Pre-existing null/zero values are separate from the normal initialized view.
+    await page.goto(url + "/planificar?withoutGoal");
+    await tab("Empresas").click();
+    await checkTarget("Bodega Cobalto","1 café","1 café · Sin meta");
+    await verifyExplanation("Bodega Cobalto", "1 día o más");
+    await checkBar("Bodega Cobalto",0);
+    assert.equal(await coverage("Bodega Cobalto"),"1 café Sin meta");
+    await fits();
+    await shot("sin-meta");
+    await gear("Bodega Cobalto").click();
+    assert.equal(await edit.inputValue(),"5");
+    await edit.press("Escape");
+    assert(await gear("Bodega Cobalto").evaluate(focused));
+    await tab("Cargos").click();
+    await gear("Gerencia de operaciones").click();
+    assert.equal(await edit.inputValue(),"10");
+    await edit.press("Escape");
+    await tab("Industrias").click();
+    const button = gear("Alimentos");
+    await checkTarget("Alimentos","2 cafés","2 cafés · Sin meta");
+    await checkBar("Alimentos",0);
+    await button.click();
+    assert.equal(await edit.inputValue(),"20");
+    assert(await edit.evaluate(focused));
+    for (const invalid of ["0","-1","1000","1.2","1e2",""]) {
+      await edit.fill(invalid);
+      assert(await form.getByRole("button",{name:"Guardar"}).isDisabled());
+      await edit.press("Enter");
+    }
+    await edit.fill("999");
+    assert(await form.getByRole("button",{name:"Guardar"}).isEnabled());
+    await fits();
+    await shot("editor");
+    await form.getByRole("button",{name:"Cancelar"}).click();
+    assert(await button.evaluate(focused));
+    assert.equal(await coverage("Alimentos"),"2 cafés Sin meta");
+    await button.press("Enter");
+    await edit.fill("5");
+    await edit.press("Escape");
+    assert.deepEqual(await names(),first);
+    assert.equal(await page.evaluate(()=>window.goalTest.calls),0);
+
+    await page.evaluate(()=>{window.goalTest.failure=true;});
+    await button.click();
+    await edit.fill("1");
+    await edit.press("Enter");
+    await form.getByRole("alert").waitFor();
+    assert.equal(await edit.inputValue(),"1");
+    assert.deepEqual(await names(),first);
+    await page.evaluate(()=>{window.goalTest.failure=false;window.goalTest.stale=true;});
+    await form.getByRole("button",{name:"Guardar"}).click();
+    await form.getByRole("alert").waitFor();
+    assert.equal(await page.evaluate(()=>window.goalTest.calls),1);
+    const reads = await page.evaluate(()=>{window.goalTest.stale=false;return window.goalTest.reads;});
+    const beforeSave = desktop && await page.evaluate(() => scrollY);
+    await edit.press("Enter");
+    await page.keyboard.press("Enter");
+    await button.waitFor();
+    await page.waitForFunction(n=>window.goalTest.reads>n,reads);
+    assert.equal(await page.evaluate(()=>window.goalTest.calls),2);
+    assert(await button.evaluate(focused));
+    assert.deepEqual(await names(), [...first.slice(1),"Alimentos"]);
+    assert.equal(await coverage("Alimentos"), "2 de 1 café");
+    await checkBar("Alimentos",100);
+    if (desktop) {
+      const list = await region.boundingBox(), target = await button.boundingBox();
+      assert(target.y >= list.y && target.y + target.height <= list.y + list.height + 1);
+      console.log("Saved focus", width, {beforeSave, afterSave: await page.evaluate(()=>scrollY), list, target});
+      assert.equal(await page.evaluate(()=>scrollY),beforeSave);
+    }
+    await fits();
+    await clickNav("Inicio");
+    await clickNav("Planificar");
+    await button.waitFor();
+    assert.equal(await button.textContent(),"2 de 1");
+    await page.getByRole("button",{name:"Filtros",exact:true}).click();
+    await page.keyboard.press("Escape");
+    if (width===1280) {
+      await page.goto(url+"/dashboard");
+      await page.locator(".objective-metrics-table").waitFor();
+      assert.equal(await cards.count(),0);
+      await page.goto(url+"/planificar?legacy");
+      await page.locator(".objective-metrics-table").waitFor();
+      assert.equal(await cards.count(),0);
+      await page.goto(url+"/planificar?readonly&unrated");
+      await card("Alimentos").waitFor();
+      assert.equal(await cards.locator("button").count(),0);
+      assert.deepEqual(await cards.locator("[data-temperature]").allTextContents(),["Sin datos"]);
+      assert.match(await card("Energía").innerText(),/88 días/);
+    }
+    if (width <= 390) await verifyFit120();
+    assert.deepEqual(errors, []);
+    console.log("PASS",width,"real Inicio > Planificar, tabs, geometry, order, keyboard, cancel, failure, stale cycle, mock RPC and reread");
+  } finally {
+    if (errors.length) console.error(errors.slice(0,3));
+    await context.close();
+  }
+}
+
+async function main() {
+  await bundle();
+  for (const file of assets.values()) fs.accessSync(file);
+  await new Promise((resolve, reject) => server.once("error", reject).listen(Number(option("--serve") || 0), "127.0.0.1", resolve));
+  const url = "http://127.0.0.1:" + server.address().port;
+  if (serve) return console.log(url + "/planificar");
+  console.log(out);
+  const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+main().catch(error => { server.close(); console.error(error); process.exitCode = 1; });

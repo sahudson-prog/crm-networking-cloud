@@ -19,6 +19,9 @@ import type { ObjectiveRow } from "../lib/readModel";
 import { ContactFilterControls } from "./ContactFilterControls";
 import { TrackingView, TrackingPyramid, TrackingBars } from "./TrackingView";
 import { ObjectiveMetricsTable } from "./ObjectiveMetricsTable";
+import { PlanningPriorityCards } from "./PlanningPriorityCards";
+import { hasCoffeeGoals } from "../lib/planningCoffeeGoals";
+import { Icon } from "./ui/Icon";
 import { HeadhunterCompanies } from "./HeadhunterCompanies";
 import { InteractionTimelineList, groupParticipantsByInteraction, groupSourcesByInteraction } from "./InteractionTimelineList";
 import { ReferralActions } from "./ReferralActions";
@@ -91,6 +94,8 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
   }, [revision, dataRevision, calendarSyncedAt, view]);
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
+  // Older snapshots keep the existing table; absent columns are not empty goals.
+  const goalPanel = view === "planning" && model?.state === "ready" && hasCoffeeGoals(model.priorities);
   const homeChartModel=useMemo(()=>{if(view!=="home"||modeled.failed)return null;if(homeHH==="all"&&!homeGrouped)return model;try{return snapshot?buildTracking(snapshot,{...defaultTrackingFilters,headhunters:homeHH,groupHeadhunters:homeGrouped}):null;}catch{return null;}},[view,model,modeled.failed,snapshot,homeHH,homeGrouped]);
   const objectives = useMemo<ObjectiveRow[]>(() => (snapshot?.priorities ?? []).filter(p => p.objective_type !== "FUNCTION").map(p => ({
     ...p, objective_name_normalized: p.objective_name, objective_description: "", is_active: true, created_at: "", updated_at: ""
@@ -180,8 +185,15 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
       {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
-    {view === "all" || view === "planning" ? <Panel status={operationalStatus} headerAction={view === "planning" ? planningAction : null} title={view === "all" ? "Objetivos" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"} icon={<Binoculars aria-hidden="true" />} className={blockClass} caption="Resumen según filtros actuales">
-      {model?.state === "ready" ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts} supplementalUnavailable={!details || detailError} /> : loading?<ViewSkeleton label="Prioridades"/>:error || modeled.failed ? null : cycleFeedback}
+    {view === "all" || view === "planning" ? <Panel status={operationalStatus} headerAction={view === "planning" ? planningAction : null}
+      title={view === "all" ? "Objetivos" : goalPanel ? "Prioridades" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"}
+      icon={goalPanel ? <Icon name="tag" /> : <Binoculars aria-hidden="true" />}
+      className={goalPanel ? "functional-block planning-goals-panel" : blockClass} caption="Resumen según filtros actuales">
+      {goalPanel && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
+        onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
+          ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
+            ? { ...p, coffee_goal: goal, coffee_goal_version: version } : p)
+        }))} /> : model?.state === "ready" ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts} supplementalUnavailable={!details || detailError} /> : loading?<ViewSkeleton label="Prioridades"/>:error || modeled.failed ? null : cycleFeedback}
     </Panel> : null}
     {view !== "home" ? detailFeedback : null}
     {view === "all" || view === "interactions" ? <Panel status={operationalStatus} title="Últimas interacciones" icon={<MessagesSquare aria-hidden="true" />} className={blockClass} caption={hideFilters ? "Interacciones de contactos en foco" : selectedDomains.size ? "Filtradas por empresas headhunter seleccionadas" : "Interacciones según filtros actuales"}>

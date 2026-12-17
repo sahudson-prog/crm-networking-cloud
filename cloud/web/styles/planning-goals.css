@@ -1,0 +1,273 @@
+.planning-goals-panel {
+  --goal-border: color-mix(in srgb, var(--brand-espresso) 12%, var(--crm-surface));
+  --goal-muted: color-mix(in srgb, var(--crm-muted) 82%, var(--crm-text));
+  position: relative;
+  border-color: var(--goal-border);
+  background: var(--crm-surface);
+}
+/* As in the shell header, limit the cream backdrop to this section, not other panels. */
+.planning-goals-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -7px 0 calc(var(--block-gap, 24px) / -2);
+  background: var(--brand-cream);
+  box-shadow: 0 0 0 100vmax var(--brand-cream);
+  clip-path: inset(0 -100vmax);
+  pointer-events: none;
+}
+.functional-block.planning-goals-panel .panel-title {
+  font-size: 18px;
+  line-height: 24px;
+}
+.panel.planning-goals-panel {
+  --planning-bottom: 16px;
+  max-height: max(320px, calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.planning-goals {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.planning-goals .vcard-help-tabs {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  padding-inline: 3px;
+  gap: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+/* Paint a 39px track without shortening the 44px keyboard and touch targets. */
+.planning-goals .vcard-help-tabs::before,
+.planning-goals .vcard-help-tabs .button[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2.5px 0;
+  background: var(--brand-cream);
+  border-radius: var(--crm-radius);
+  pointer-events: none;
+}
+.planning-goals .vcard-help-tabs .button {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: var(--brand-espresso);
+  border: 0;
+  border-radius: var(--crm-radius-sm);
+  padding: 0 3px;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  min-width: 44px;
+  min-height: 44px;
+  transform: none;
+}
+.planning-goals .vcard-help-tabs .button[aria-selected="true"] {
+  color: var(--brand-coffee);
+  font-weight: 700;
+}
+.planning-goals .vcard-help-tabs .button[aria-selected="true"]::before {
+  inset-block: 5.5px;
+  background: var(--crm-surface);
+  border-radius: var(--crm-radius-sm);
+}
+.planning-goals .vcard-help-tabs .button:focus-visible {
+  outline: 2px solid var(--brand-coffee);
+  outline-offset: -2px;
+}
+.planning-goal-grid:focus-visible {
+  outline: 2px solid var(--brand-coffee);
+  outline-offset: 2px;
+}
+.planning-goals > .meta {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--goal-border);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.planning-goal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  gap: 8px;
+  /* Only cap the list. Individual rows grow naturally for wrapped names and edits. */
+  max-height: calc(4 * 132px + 3 * 8px);
+}
+.planning-goal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--goal-border);
+  border-radius: var(--crm-radius);
+  background: color-mix(in srgb, var(--brand-cream) 62%, var(--crm-surface));
+  font-variant-numeric: tabular-nums;
+}
+.planning-goal header, .planning-goal-value, .planning-freshness, .planning-goal-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.planning-goal-value {
+  justify-content: space-between;
+}
+.planning-goal header {
+  gap: 10px;
+}
+.planning-goal h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--crm-text);
+  overflow-wrap: anywhere;
+}
+.planning-goal-badge {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.planning-goal header .planning-goal-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--brand-apricot) 26%, var(--crm-surface));
+  color: var(--brand-coffee);
+}
+.planning-goal-value, .planning-goal-edit {
+  font-size: 12px;
+  min-height: 44px;
+  margin-block: 2px;
+}
+.planning-coverage {
+  color: var(--goal-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.planning-count {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.planning-count .meta {
+  margin-left: 5px;
+  color: var(--goal-muted);
+}
+.planning-goal-number {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  min-width: 44px;
+  min-height: 44px;
+  text-align: right;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  color: var(--brand-coffee);
+  cursor: pointer;
+}
+.planning-goal-number, .planning-count strong { font-size: 14px; }
+.planning-goal-number:hover:not(:disabled) { color: var(--brand-espresso); }
+.planning-goal-number:disabled { cursor: default; text-decoration: none; }
+.planning-goal-edit .field {
+  min-width: 0;
+  flex: 1;
+}
+.planning-goal-edit {
+  width: min(100%, 300px);
+  align-self: flex-end;
+}
+.planning-goal-edit input {
+  min-width: 0;
+  height: 44px;
+  font-size: 16px;
+}
+.planning-goal-edit input[aria-invalid="true"] { border-color: var(--crm-danger); }
+.planning-goal-edit .button.square { width: 44px; height: 44px; }
+.planning-goal-edit .danger-text { flex-basis: 100%; }
+.planning-goal .progress-stack.compact .progress-track {
+  height: 10px;
+  border: 0;
+  background: var(--goal-border);
+}
+.planning-goal .progress-stack.tone-primary .progress-fill { background: var(--brand-terracotta); }
+.planning-freshness {
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--goal-muted);
+  margin-top: 10px;
+  min-height: 24px;
+}
+.planning-temperature {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.planning-temperature .planning-goal-badge { background: var(--temperature-surface); }
+.planning-median { flex: 1 1 12em; line-height: 1.4; text-wrap: pretty; }
+.planning-median strong { white-space: nowrap; color: var(--crm-text); }
+.planning-temperature[data-temperature="Sin datos"] {
+  --temperature-surface: color-mix(in srgb, var(--crm-muted) 14%, var(--crm-surface));
+}
+.planning-temperature[data-temperature="Al día"] { color: var(--crm-positive); --temperature-surface: var(--crm-status-agendado-soft); }
+.planning-temperature[data-temperature="Enfriando"] { color: #006580; --temperature-surface: #d7f1f8; }
+.planning-temperature[data-temperature="Frío"] { color: var(--crm-status-agradecimiento); --temperature-surface: var(--crm-status-agradecimiento-soft); }
+@media (min-width: 761px) {
+  .panel.planning-goals-panel {
+    justify-self: start;
+    width: min(560px, 100%);
+    padding: 16px;
+    gap: 12px;
+  }
+  .planning-goal-grid {
+    overscroll-behavior-y: contain;
+  }
+  .planning-goal { padding: 14px; }
+  .planning-goal-value, .planning-goal-edit { margin-block: 0; }
+  .planning-goal .progress-stack.compact .progress-track { height: 4px; }
+  .planning-freshness { margin-top: 8px; }
+}
+@media (max-width: 760px) {
+  .panel.planning-goals-panel { padding-block: 10px; gap: 10px; }
+  .planning-goals { gap: 8px; }
+  .planning-goal-grid { max-height: calc(3 * 148px + 2 * 8px); }
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .panel.planning-goals-panel { --planning-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .planning-goal { padding: 12px; }
+  .planning-goal-grid { max-height: calc(3 * 140px + 2 * 8px); }
+  .planning-temperature .planning-goal-badge { padding-inline: 7px; }
+}
+@media (max-width: 420px) {
+  .panel.planning-goals-panel { padding-inline: 6px; }
+  .planning-goal { padding-inline: 8px; }
+  .planning-goals-panel > .panel-header { flex-wrap: wrap; gap: 6px; }
+  .planning-goals-panel > .panel-header > div:first-child { flex: 1 0 max-content; }
+  .planning-goals-panel .button.industry-review-panel-button { max-inline-size: 46%; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .panel.planning-goals-panel { padding-block: 6px; gap: 6px; }
+  .planning-goals { gap: 6px; }
+  .planning-goal { padding-block: 8px; }
+  .planning-goal-value, .planning-goal-edit { margin-block: 0; }
+  .planning-freshness { margin-top: 6px; }
+}

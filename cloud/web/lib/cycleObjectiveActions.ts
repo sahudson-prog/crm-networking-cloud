@@ -3,6 +3,7 @@
 import { supabase } from "./supabaseClient";
 import {notifyNetworkingDataChanged} from "./networkingDataRevision";
 import {readSharedView} from "./indicatorReads";
+import { isCoffeeGoal } from "./planningCoffeeGoals";
 import {
   expectedNetworkingContext, networkingContextFromCycles, readNetworkingCycles
 } from "./networkingCycles";
@@ -130,6 +131,25 @@ export async function saveObjective(input: ObjectiveEditorInput) {
   })).finally(notifyNetworkingDataChanged);
   if (error) throw error;
   return { objectiveId: String(data) };
+}
+
+export async function saveObjectiveCoffeeGoal(input: {
+  cycleId: string; objectiveId: string; expectedVersion: string; goal: number;
+}) {
+  if (!isCoffeeGoal(input.goal) || !Number.isFinite(Date.parse(input.expectedVersion))) throw Error("invalid_coffee_goal");
+  const context = await requireCycleContext();
+  if (context.cycleId !== input.cycleId) throw Error("networking_context_stale");
+  const { data, error } = await requireClient().rpc("set_objective_coffee_goal_r2b", {
+    p_expected_cycle_id: input.cycleId, p_expected_context: context.token,
+    p_objective_id: input.objectiveId, p_expected_updated_at: input.expectedVersion, p_goal: input.goal
+  });
+  if (error) throw error;
+  if (data?.id !== input.objectiveId || data.coffee_goal !== input.goal ||
+      typeof data.coffee_goal_version !== "string" || !Number.isFinite(Date.parse(data.coffee_goal_version))) {
+    throw Error("unconfirmed_coffee_goal");
+  }
+  notifyNetworkingDataChanged();
+  return { goal: input.goal, version: data.coffee_goal_version as string };
 }
 
 export async function deleteObjective(objectiveId: string) {
