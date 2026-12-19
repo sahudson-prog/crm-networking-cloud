@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
-import { matchingReferralContacts, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { matchingReferralContacts, planningRecommendationReason, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { readPlanningReferral } from "../lib/planningReferralRead";
 import type { TrackingSnapshot } from "../lib/trackingModel";
@@ -104,11 +104,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       <div className="planning-recommendation-body">
         <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{card.kind === "thank"
-          ? "Café del " + formatter.format(new Date(card.when)) + ". Agradécele el tiempo."
-          : card.count > 1
-            ? card.count + " referidos con datos de contacto. Revisa a " + card.referral.referredName + "."
-            : card.referral.referredName + " figura como su referido."}</p>
+        <p>{planningRecommendationReason(card, when => formatter.format(new Date(when)), Boolean(candidate))}</p>
       </div>
       <div className="planning-recommendation-action">
         {card.kind === "thank" ? <>

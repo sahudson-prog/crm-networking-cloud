@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { planningRecommendationReason, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
 
 function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
@@ -116,4 +116,26 @@ test("a headhunter needs an attached open process, not the job title or a focus 
   assert.equal(planningRecommendations(snapshot, contacts, [], [], now).today.length,0);
   snapshot.opportunities[0].contact_ids.push("hh");
   assert.equal(planningRecommendations(snapshot, contacts, [], [], now).today.length,1);
+});
+
+test("recommendation copy explains the evidence and the action without asserting that thanks were not sent", () => {
+  const a = contact("one");
+  const card = planningRecommendations(fixture([a]).snapshot, [a], [], [], now).today[0];
+  const copy = planningRecommendationReason(card, () => "18 dic.");
+  assert.match(copy, /Tuviste un café el 18 dic/);
+  assert.match(copy, /Si aún no agradeciste, escríbele/);
+  assert.match(copy, /Si ya lo hiciste, registra el agradecimiento/);
+});
+
+test("referral copy explains linking, grouping and why a duplicate check is needed", () => {
+  const a = contact("intro", "Agradecimiento enviado");
+  const b = contact("target", "Contactado");
+  const contacts = [a, b];
+  const snapshot = fixture(contacts).snapshot;
+  const first = referral("1", a.id, {referredName: "Isidora Mella Rojas", referredEmail: "target@example.com"});
+  const [card] = planningRecommendations(snapshot, contacts, [first], [], now).week;
+  assert.match(planningRecommendationReason(card, () => ""), /Isidora Mella Rojas.*aún no has vinculado.*Crea una ficha o vincula la que ya tengas/);
+  assert.match(planningRecommendationReason(card, () => "", true), /correo o teléfono.*Isidora Mella Rojas.*Confirma si es la misma persona/);
+  const [grouped] = planningRecommendations(snapshot, contacts, [first, referral("2", a.id)], [], now).week;
+  assert.match(planningRecommendationReason(grouped, () => ""), /2 referidos con datos de contacto sin vincular.*Empieza por Isidora Mella Rojas/);
 });

@@ -12,6 +12,21 @@ export type PlanningRecommendation =
   | { kind: "thank"; id: string; contact: ContactRow; when: string; rank: number; at: number; email?: string; whatsapp?: string }
   | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; rank: number; at: number; count: number; matchId: string | null };
 
+/** Explain the recorded evidence and the next action without implying that the user did not act. */
+export function planningRecommendationReason(card: PlanningRecommendation, formatDate: (when: string) => string, hasVisibleMatch = false) {
+  if (card.kind === "thank") {
+    return "Tuviste un café el " + formatDate(card.when) + ". Si aún no agradeciste, escríbele. Si ya lo hiciste, registra el agradecimiento.";
+  }
+  const name = card.referral.referredName.trim();
+  if (hasVisibleMatch) {
+    return "El correo o teléfono de " + name + " coincide con una ficha. Confirma si es la misma persona para no duplicarla.";
+  }
+  const context = card.count > 1
+    ? "Tienes " + card.count + " referidos con datos de contacto sin vincular. Empieza por " + name + "."
+    : "Tienes los datos de " + name + ", un contacto referido que aún no has vinculado a una ficha.";
+  return context + " Crea una ficha o vincula la que ya tengas para hacerle seguimiento.";
+}
+
 function emailValue(value: string) {
   const email = normalizeEmail(value);
   return email && isValidEmail(email) ? email : undefined;
