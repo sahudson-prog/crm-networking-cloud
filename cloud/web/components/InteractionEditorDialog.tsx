@@ -177,6 +177,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
         </header>
 
         <div className="interaction-editor-body">
+          {thanksType && <p className="meta">Guarda el agradecimiento para recordar cuándo retomaste la conversación y evitar que el Coach vuelva a sugerirlo.</p>}
           <div className="interaction-create-choice-row">
             <div role="group" aria-labelledby="interaction-type-label">
               <span id="interaction-type-label" className="interaction-field-label">Tipo</span>

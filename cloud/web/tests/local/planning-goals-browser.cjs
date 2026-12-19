@@ -63,6 +63,7 @@ async function bundle() {
 const pages = new Set(["/", "/planificar", "/dashboard"]);
 const assets = new Map([
   ["/bundle.js", path.join(out, "bundle.js")],
+  ["/brand/coach-moka-head.webp", path.join(web, "public/brand/coach-moka-head.webp")],
   ["/brand/coffeecito-isotipo.svg", path.join(web, "public/brand/coffeecito-isotipo.svg")],
   ["/app/globals.css", path.join(web, "app/globals.css")]
 ]);
@@ -74,7 +75,7 @@ const server = http.createServer((request, response) => {
   if (request.headers.host !== "127.0.0.1:" + server.address().port || request.method !== "GET" ||
       (!pages.has(name) && !assets.has(name))) return response.writeHead(404).end();
   const mime = pages.has(name) ? "text/html" : name.endsWith(".css") ? "text/css" :
-    name.endsWith(".svg") ? "image/svg+xml" : "text/javascript";
+    name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".webp") ? "image/webp" : "text/javascript";
   response.writeHead(200, {
     "Content-Type": mime + "; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " +
@@ -533,7 +534,7 @@ async function verifyFullPlanning(browser, url, width) {
     await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
     await page.goto(route);
     await week.getByRole("heading", { name:"Mi semana" }).waitFor();
-    await priorities.getByRole("heading", { name:/Prioridades/ }).waitFor();
+    await priorities.getByRole("heading", { name:"Avance por prioridad", exact:true }).waitFor();
     await recommendations.getByRole("heading", { name:/A qui.n contactar/ }).waitFor();
     await recommendations.getByText(/Fernanda Soto Neira/).waitFor();
     await recommendations.getByText(/Mat.as Oyarz.n Lagos/).waitFor();
@@ -625,17 +626,24 @@ async function verifyFullPlanning(browser, url, width) {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const todayCard = recommendations.getByRole("region", { name:"Hoy", exact:true }).locator(".planning-recommendation");
     const weekCard = recommendations.getByRole("region", { name:"Esta semana", exact:true }).locator(".planning-recommendation");
-    const email = todayCard.getByRole("link", { name:"Redactar correo", exact:true });
-    const media = todayCard.getByRole("link", {name:"Abrir WhatsApp",exact:true});
-    const register = todayCard.getByRole("button", {name:"Registrar agradecimiento",exact:true});
+    const write = todayCard.getByRole("button", {name:"Escribir",exact:true});
+    const register = todayCard.getByRole("button", {name:"Ya lo hice",exact:true});
+    assert.equal(await todayCard.getByRole("heading",{name:"Agradece el café con Fernanda"}).count(),1);
+    assert.match(await todayCard.locator(".planning-recommendation-clock").innerText(), /En Hoy hasta.*Aviso hasta/);
+    assert.equal(await todayCard.getByRole("button").count(),2);
+    assert.equal(await todayCard.getByRole("link").count(),0);
+    await write.click();
+    const email = todayCard.getByRole("link", { name:"Correo", exact:true });
+    const media = todayCard.getByRole("link", {name:"WhatsApp",exact:true});
     assert.match(decodeURIComponent(await email.getAttribute("href")),/^mailto:qa-fernanda@planificar-qa.example\?/);
     assert.equal(new URL(await media.getAttribute("href")).hostname,"wa.me");
     assert.match(new URL(await media.getAttribute("href")).searchParams.get("text"),/gracias por el café/);
-    assert.equal(await todayCard.locator(".planning-recommendation-primary").count(),3);
+    await write.click();
+    assert.equal(await todayCard.getByRole("link").count(),0);
     assert.equal(await weekCard.locator(".planning-recommendation-primary").count(),2);
-    const ctas=await recommendations.locator(".planning-recommendation-primary").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()));
+    const ctas=await recommendations.locator(".planning-recommendation-primary:visible").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()));
     assert(ctas.every(cta=>cta.height>=44&&cta.right<=width+1));
-    assert.equal(await recommendations.locator(".shell-coach-face .coach-bot-head").count(),1);
+    assert.equal(await recommendations.locator(".planning-recommendations-moka .coach-moka-head").count(),1);
     await register.click();
     const interaction=page.getByRole("dialog",{name:/Registrar interacci.n/});
     await interaction.getByPlaceholder("Café con Alex en Falabella").waitFor();
@@ -667,6 +675,7 @@ async function verifyFullPlanning(browser, url, width) {
     await page.goto(route+"&referralMatch");
     const question=weekCard.getByRole("button",{name:"¿Es la misma persona?",exact:true});
     await question.waitFor();
+    assert.match(await weekCard.locator(".planning-recommendation-match-evidence").innerText(), /Correo: cristobal@planificar-qa\.example/);
     assert.equal(await question.getAttribute("aria-expanded"),"false");
     assert.equal(await weekCard.getByRole("button").count(),1);
     await question.press("Enter");
@@ -689,7 +698,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await page.evaluate(()=>window.goalTest.referralWrites),0);
     await referral.getByRole("button",{name:"Cancelar",exact:true}).click();
     await page.goto(route+"&singleChannel");
-    await todayCard.getByRole("link",{name:"Redactar correo",exact:true}).waitFor();
+    await todayCard.getByRole("link",{name:"Escribir",exact:true}).waitFor();
     assert.equal(await todayCard.locator(".planning-recommendation-primary").count(),2);
     await page.goto(route+"&newerOutbound");
     await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).waitFor();

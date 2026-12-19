@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
-import { matchingReferralContacts, planningRecommendationReason, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { matchingReferralContacts, planningRecommendationCopy, planningRecommendations, referralMatchEvidence, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { readPlanningReferral } from "../lib/planningReferralRead";
 import type { TrackingSnapshot } from "../lib/trackingModel";
@@ -28,6 +28,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const [now, setNow] = useState(() => Date.now());
   const [editor, setEditor] = useState<{ card: ReferralCard; contacts: DashboardDetails["contacts"]; intent: ReferralIntent } | null>(null);
   const [thanks, setThanks] = useState<ThankCard | null>(null);
+  const [openWrite, setOpenWrite] = useState<string | null>(null);
   const [openMatch, setOpenMatch] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -42,7 +43,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const cards = !busy && !failed && snapshot && details && referrals
     ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants) : null;
   const zone = snapshot?.cycle?.timezone_name || "America/Santiago";
-  const formatter = new Intl.DateTimeFormat("es-CL", { timeZone: zone, day: "numeric", month: "short" });
+  const formatter = new Intl.DateTimeFormat("es-CL", { timeZone: zone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
   function returnFocus() {
     const button = opener.current;
@@ -97,30 +98,53 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
     const candidate = card.kind === "referral" && card.matchId ? details?.contacts.find(item => item.id === card.matchId) : undefined;
     const candidateContext = candidate ? joinCompact([cleanContactRole(candidate.role), cleanContactCompany(candidate.company)]) : "";
+    const copy = planningRecommendationCopy(card, now);
+    const match = candidate && card.kind === "referral" ? referralMatchEvidence(card.referral, candidate) : null;
     const matchId = "planning-referral-match-" + card.id;
+    const writeId = "planning-write-" + card.id;
+    const writeExpanded = openWrite === card.id;
+    const email = card.kind === "thank" && card.email ? "mailto:" + encodeURIComponent(card.email)
+      + "?subject=" + encodeURIComponent(thanksSubject) + "&body=" + encodeURIComponent(thanksMessage) : null;
+    const whatsapp = card.kind === "thank" && card.whatsapp ? "https://wa.me/" + card.whatsapp + "?text=" + encodeURIComponent(thanksMessage) : null;
+    const time = (at: number) => <time dateTime={new Date(at).toISOString()}>{formatter.format(at)}</time>;
     const matchExpanded = openMatch === card.id;
     return <li key={card.id} className="planning-recommendation">
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
-        <h4 className="planning-recommendation-name">{contact.display_name}</h4>
-        {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{planningRecommendationReason(card, when => formatter.format(new Date(when)), Boolean(candidate))}</p>
+        <h4 className="planning-recommendation-name">{copy.title}</h4>
+        <p>{copy.reason}</p>
+        <span className="planning-recommendation-meta">{joinCompact([contact.display_name, subtitle])}</span>
+        <small className="planning-recommendation-clock">
+          {copy.todayUntil !== null && <>En Hoy hasta {time(copy.todayUntil)} · </>}
+          Aviso hasta {time(copy.expiresAt)}
+        </small>
+        {candidate && match && <p className="planning-recommendation-match-evidence">
+          Ya tienes a <strong>{candidate.display_name}</strong>{candidateContext ? " · " + candidateContext : ""}.
+          {match.email && <> Correo: <strong>{match.email}</strong>.</>}
+          {match.phone && <> Teléfono: <strong>{match.phone}</strong>.</>}
+        </p>}
       </div>
       <div className="planning-recommendation-action">
         {card.kind === "thank" ? <>
-          {card.email && <a className="button primary planning-recommendation-primary"
-            href={"mailto:" + encodeURIComponent(card.email) + "?subject=" + encodeURIComponent(thanksSubject) + "&body=" + encodeURIComponent(thanksMessage)}>Redactar correo</a>}
-          {card.whatsapp && <a className={`button ${card.email ? "secondary" : "primary"} planning-recommendation-primary`} target="_blank" rel="noreferrer"
-            href={"https://wa.me/" + card.whatsapp + "?text=" + encodeURIComponent(thanksMessage)}>Abrir WhatsApp</a>}
+          {email && whatsapp ? <Button className="planning-recommendation-primary" tone="primary"
+            aria-expanded={writeExpanded} aria-controls={writeId} onClick={() => setOpenWrite(writeExpanded ? null : card.id)}>Escribir</Button>
+            : email ? <a className="button primary planning-recommendation-primary" href={email}>Escribir</a>
+            : whatsapp ? <a className="button primary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>Escribir</a> : null}
           <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
             opener.current = event.currentTarget;
             setThanks(card);
-          }}>Registrar agradecimiento</Button>
+          }}>Ya lo hice</Button>
+          {email && whatsapp && <div className="planning-recommendation-match" hidden={!writeExpanded} id={writeId}>
+            <div className="planning-recommendation-match-actions">
+              <a className="button secondary planning-recommendation-primary" href={email}>Correo</a>
+              <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>WhatsApp</a>
+            </div>
+          </div>}
         </> : candidate ? <>
           <Button className="planning-recommendation-primary" tone={matchExpanded ? "secondary" : "primary"} aria-expanded={matchExpanded} aria-controls={matchId}
             onClick={() => setOpenMatch(matchExpanded ? null : card.id)}>¿Es la misma persona?</Button>
           <div className="planning-recommendation-match" id={matchId} hidden={!matchExpanded}>
-            <p><strong>{candidate.display_name}</strong>{candidateContext ? " · " + candidateContext : ""}. Coincide un correo o teléfono.</p>
+            <p>Confirma para no guardar dos veces a la misma persona.</p>
             <div className="planning-recommendation-match-actions">
               <Button className="planning-recommendation-primary" tone="primary" disabled={pending} onClick={event => void editReferral(card, "confirm", event.currentTarget)}>Vincular ficha</Button>
               <Button className="planning-recommendation-primary" disabled={pending} onClick={event => void editReferral(card, "select", event.currentTarget)}>Elegir otra ficha</Button>

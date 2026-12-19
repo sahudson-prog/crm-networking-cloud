@@ -48,24 +48,28 @@ const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendati
   || Number(b.importance.inPriority) - Number(a.importance.inPriority)
   || b.at - a.at || a.id.localeCompare(b.id);
 
-/** Explain the recorded evidence and the next action without implying that the user did not act. */
-export function planningRecommendationReason(card: PlanningRecommendation, formatDate: (when: string) => string, hasVisibleMatch = false) {
+export function planningRecommendationCopy(card: PlanningRecommendation, now: number) {
+  const firstName = card.contact.display_name.trim().split(/\s+/)[0];
   if (card.kind === "thank") {
-    const action = card.urgency.reason === "fresh_coffee"
-      ? "Si aún no agradeciste, escríbele mientras la conversación está fresca."
-      : "Si aún no agradeciste, retoma algo de la conversación para darle continuidad al vínculo.";
-    return "Tuviste un café el " + formatDate(card.when) + ". " + action + " Si ya lo hiciste, regístralo.";
+    const days = Math.max(0, Math.floor((now - card.at) / day));
+    const age = days === 0 ? "Se reunieron hace menos de un día" : days === 1 ? "Se reunieron hace un día" : "Se reunieron hace " + days + " días";
+    return {
+      title: "Agradece el café con " + firstName,
+      reason: age + (card.urgency.reason === "fresh_coffee"
+        ? ". Escríbele mientras la conversación está fresca."
+        : ". Retoma algo de la conversación para no perder el hilo."),
+      todayUntil: card.urgency.level === "today" ? card.at + freshCoffeeWindow : null,
+      expiresAt: card.at + thankFollowupWindow,
+    };
   }
   const name = card.referral.referredName.trim();
-  const referrer = card.contact.display_name.trim().split(/\s+/)[0];
-  if (hasVisibleMatch) {
-    return "Antes de sumar a " + name + " a tu red, confirma si ya tienes ese contacto: coincide el correo o el teléfono.";
-  }
-  if (card.count > 1) {
-    return "Tienes los datos de " + card.count + " personas que te recomendó " + referrer + ". Empieza por " + name
-      + " y menciona a " + referrer + " para abrir la conversación.";
-  }
-  return "Suma a " + name + " a tu red. Ya tienes sus datos y puedes mencionar la recomendación de " + referrer + " al escribirle.";
+  return {
+    title: "Suma a " + name + " a tu red",
+    reason: firstName + (card.count > 1 ? " te recomendó a " + card.count + " personas. Empieza por aquí y menciona su nombre al escribirle." :
+      " te recomendó a esta persona. Menciona su nombre al escribirle para abrir la conversación."),
+    todayUntil: null,
+    expiresAt: card.at + referralFollowupWindow,
+  };
 }
 
 function emailValue(value: string) {
@@ -76,14 +80,22 @@ function hasReferralChannel(referral: PlanningReferral) {
   return Boolean(emailValue(referral.referredEmail) || (referral.referredPhone.trim() && isValidPhone(referral.referredPhone)));
 }
 
-export function matchingReferralContacts(referral: PlanningReferral, contacts: readonly ContactRow[]) {
+export function referralMatchEvidence(referral: PlanningReferral, contact: ContactRow) {
   const email = emailValue(referral.referredEmail);
   const phone = referral.referredPhone.trim();
-  const identities = phone && isValidPhone(phone) ? phoneIdentitySet([phone]) : new Set<string>();
-  return contacts.filter(contact => contact.is_active && (
-    (email && contact.contact_emails?.some(row => emailValue(row.email) === email)) ||
-    (identities.size > 0 && contact.contact_phones?.some(row => phoneMatchesSet(identities, row.phone)))
-  ));
+  const phones = phone && isValidPhone(phone) ? phoneIdentitySet([phone]) : new Set<string>();
+  return {
+    email: email && contact.contact_emails?.some(row => emailValue(row.email) === email) ? email : undefined,
+    phone: phones.size > 0 && contact.contact_phones?.some(row => phoneMatchesSet(phones, row.phone)) ? phone : undefined,
+  };
+}
+
+export function matchingReferralContacts(referral: PlanningReferral, contacts: readonly ContactRow[]) {
+  return contacts.filter(contact => {
+    if (!contact.is_active) return false;
+    const { email, phone } = referralMatchEvidence(referral, contact);
+    return Boolean(email || phone);
+  });
 }
 
 function instant(at?: string | null) {

@@ -214,3 +214,10 @@ El schema ya contempla motores `HYBRID` y `AI`, pero el motor vigente confirmado
 `object_review_state` se escribe durante las revisiones, pero no se observa utilizado para omitir reevaluaciones futuras.
 
 Algunas familias y agrupaciones existen en UI/configuración, pero la lógica de decisión sigue codificada de forma concreta en el revisor actual.
+
+
+## Texto de «A quién contactar» (candidato DEV)
+
+- La tarjeta abre con una acción y luego muestra el hecho y el beneficio de actuar. Un timestamp de elegibilidad no es un plazo de la persona: «En Hoy hasta» marca el cambio de grupo de R04; «Aviso hasta», la salida del Coach. Se calculan con los mismos límites del motor y se formatean en la zona del ciclo.
+- R04 usa la fecha de la cita confirmada: 48 horas en Hoy y 7 días de aviso. «Escribir» abre el canal disponible o la elección de canal; «Ya lo hice» abre el registro prellenado y no guarda al pulsar. El café ya cuenta por su estado; el mensaje no promete recordatorios aún no implementados.
+- R05 usa el referido guardado y su referente; el aviso dura hasta 14 días desde el registro. Si hay una sola posible coincidencia, se muestra el correo o teléfono exacto que coincide antes de «¿Es la misma persona?». No se muestran ahí canales que no coincidieron. Las acciones vuelven a comprobar los datos antes de abrir el editor.
