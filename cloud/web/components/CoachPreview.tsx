@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { CoachMokaAvatar } from "./CoachMokaAvatar";
 import { CoachFace } from "./CoachIcon";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TodoRow } from "../lib/readModel";
@@ -29,6 +30,7 @@ type CoachSuggestionsProps = {
   total: number;
   contactId?: string;
   variant?: "dashboard" | "contact";
+  avatar?: "moka";
   botSize?: "normal" | "mini";
   maxVisible?: number;
   interactions?: InteractionRow[];
@@ -65,6 +67,7 @@ function CoachSuggestionsContent({
   total,
   contactId,
   variant = "dashboard",
+  avatar,
   botSize = "normal",
   maxVisible = 4,
   interactions = [],
@@ -227,6 +230,7 @@ function CoachSuggestionsContent({
     <>
       <CoachFrame
         actions={actions}
+        avatar={avatar}
         botSize={botSize}
         count={count}
         feedback={feedback}
@@ -338,6 +342,7 @@ function CoachOnboardingContent({
 
 function CoachFrame({
   actions,
+  avatar,
   botSize,
   children,
   count,
@@ -346,6 +351,7 @@ function CoachFrame({
   variant
 }: {
   actions?: ReactNode;
+  avatar?: "moka";
   botSize: "normal" | "mini";
   children: ReactNode;
   count?: number;
@@ -360,7 +366,7 @@ function CoachFrame({
       {...(count === undefined ? {} : { "data-coach-count": count })}
     >
       <div className="coach-rail">
-        <CoachMascot size={botSize} speaking={mode === "onboarding"} />
+        <CoachMascot size={botSize} speaking={mode === "onboarding"} avatar={avatar} />
         {actions}
       </div>
       <div className="coach-content">
@@ -426,13 +432,14 @@ export function groupCoachTodos(todos: TodoRow[]): CoachTodoGroup[] {
   });
 }
 
-function CoachMascot({ size, speaking = false }: { size: "normal" | "mini"; speaking?: boolean }) {
+function CoachMascot({ size, speaking = false, avatar }: { size: "normal" | "mini"; speaking?: boolean; avatar?: "moka" }) {
   return (
     <div
       className={`coach-floating-bot coach-floating-bot-${size} ${speaking ? "speaking" : ""}`}
       aria-label="Asistente virtual del Coach IA"
     >
-      <div className="coach-bot">
+      <div className="coach-bot" data-coach-avatar={avatar}>
+        {avatar === "moka" ? <CoachMokaAvatar /> : <>
         <div className="coach-bot-antenna" />
         <CoachFace />
         <div className="coach-bot-neck" />
@@ -445,6 +452,7 @@ function CoachMascot({ size, speaking = false }: { size: "normal" | "mini"; spea
             <span>h</span>
           </div>
         </div>
+        </>}
       </div>
     </div>
   );

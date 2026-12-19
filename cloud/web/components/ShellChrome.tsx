@@ -15,7 +15,7 @@ import {useSystemAccess} from "./SystemAccess";
 import {canRenderSystemSurface} from "../lib/systemAccess";
 import {useWorkspace} from "./WorkspaceState";
 import {CoachModule,groupCoachTodos} from "./CoachPreview";
-import {CompactCoachFace} from "./CoachIcon";
+import {CoachMokaAvatar} from "./CoachMokaAvatar";
 import {readAllInteractions} from "../lib/cloudData";
 import type {InteractionRow} from "../lib/readModel";
 const mobileSnapshot=()=>window.matchMedia('(max-width:760px)').matches;
@@ -35,7 +35,7 @@ export function ShellChrome({children}:{children:ReactNode}){
    <div className="shell-top-region">
    <ShellHeader actions={<>
      <ActivitySyncButton />
-     <Popover.Trigger asChild><button className="button secondary shell-coach-trigger" aria-label={`Coach: ${workspace.error?'total no disponible':workspace.loading?'cargando':groupCount+' grupos pendientes'}`}><CompactCoachFace speaking={hasPending}/>{hasPending?<span className="shell-coach-count" aria-hidden="true"><MessageCircle/ ><span>{groupCount>99?'99+':groupCount}</span></span>:null}</button></Popover.Trigger>
+     <Popover.Trigger asChild><button className="button secondary shell-coach-trigger" aria-label={`Coach: ${workspace.error?'total no disponible':workspace.loading?'cargando':groupCount+' grupos pendientes'}`}><span className="shell-coach-face shell-coach-face-moka" aria-hidden="true"><CoachMokaAvatar/></span>{hasPending?<span className="shell-coach-count" aria-hidden="true"><MessageCircle/ ><span>{groupCount>99?'99+':groupCount}</span></span>:null}</button></Popover.Trigger>
      <Menu.Root modal={false}><Menu.Trigger asChild><button ref={account} className="button secondary square" aria-label="Cuenta"><UserRound aria-hidden="true"/></button></Menu.Trigger>
       <Menu.Portal><Menu.Content className="shell-menu" align="end" sideOffset={8} collisionPadding={12}>
        <Menu.Item asChild><Link href="/cuenta">Configuración</Link></Menu.Item>
@@ -54,7 +54,7 @@ export function ShellChrome({children}:{children:ReactNode}){
     <div className="shell-popover-heading"><strong>Coach</strong><Popover.Close asChild><button className="button ghost square" aria-label="Cerrar Coach"><X/></button></Popover.Close></div>
     {workspace.error?<p role="alert">{workspace.error}<button className="button" onClick={workspace.refresh}>Reintentar</button></p>:null}
     {coachError?<p role="status">No pudimos actualizar el detalle de las interacciones.</p>:null}
-    {contactId&&!contextual?<p role="status">Leyendo sugerencias del contacto…</p>:<CoachModule todos={contactId?workspace.todos.filter(todo=>todo.object_id===contactId):workspace.todos} total={workspace.todos.length} contactId={contactId||undefined} variant={contactId?'contact':'dashboard'} interactions={contextual?.profile.interactions??interactions} onExecuted={()=>{workspace.refresh();contextual?.onReload();}}/>}
+    {contactId&&!contextual?<p role="status">Leyendo sugerencias del contacto…</p>:<CoachModule avatar="moka" todos={contactId?workspace.todos.filter(todo=>todo.object_id===contactId):workspace.todos} total={workspace.todos.length} contactId={contactId||undefined} variant={contactId?'contact':'dashboard'} interactions={contextual?.profile.interactions??interactions} onExecuted={()=>{workspace.refresh();contextual?.onReload();}}/>}
    </Popover.Content></Popover.Portal>
   </Popover.Root>
   <InvitationButton hideTrigger openRequest={invitation} onDialogClose={()=>account.current?.focus()}/>
