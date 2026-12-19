@@ -19,7 +19,8 @@ export async function inspectCoachMoka(page, width) {
  });
  assert.equal(coach.triggerWidth,width>760?36:44);
  assert.deepEqual([coach.wrapperWidth,coach.wrapperHeight],[24,20]);
- assert.deepEqual([coach.avatarWidth,coach.avatarHeight],[32,22]);
+ assert.equal(coach.avatarWidth,38);
+ assert.ok(coach.avatarHeight>25 && coach.avatarHeight<27);
  if(coach.badge)assert.deepEqual([coach.badge.width,coach.badge.height],[22,20]);
  assert.equal(coach.visualInside,true,JSON.stringify(coach));
  assert.equal(coach.legacyParts,0);

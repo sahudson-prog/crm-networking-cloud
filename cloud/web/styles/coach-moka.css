@@ -9,25 +9,51 @@
   transform: translate(-50%, -50%);
   background: url("/brand/coach-moka-idle.webp") no-repeat 0 0 / 600% 100%;
 }
-.shell-coach-face-moka .coach-moka-head {
+/* Finish the detached chamber at the rounded metal lip, not the sprite's crop line.
+   The second contour keeps the full handle separate from the chamber. */
+.coach-moka-head {
   display: block;
+  position: relative;
+  width: 38px;
+  aspect-ratio: 150 / 102;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 102'%3E%3Cdefs%3E%3ClinearGradient id='rim' x2='0' y2='1'%3E%3Cstop stop-color='%23776552'/%3E%3Cstop offset='.55' stop-color='%23a18e74'/%3E%3Cstop offset='1' stop-color='%237c6a55'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23rim)' d='M29 85 Q66 89 104 85 Q102 94 67 94 Q32 94 29 85Z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.coach-moka-head::after {
+  content: "";
   position: absolute;
-  width: 32px;
-  height: 22px;
-  inset: -3px auto auto -4px;
+  inset: 0;
   background: url("/brand/coach-moka-head.webp") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 102'%3E%3Cpath d='M0 0H150V58H116L112 72Q109 82 104 86Q98 91 67 91Q39 91 29 87L0 80Z M112 34H150V102H108V85L123 54Z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.shell-coach-face-moka .coach-moka-head {
+  position: absolute;
+  inset: -5px auto auto -7px;
+}
+.coach-moka-speech {
+  display: none;
+  position: absolute;
+  left: 40%;
+  top: 42.76%;
+  width: 13.333%;
+  height: 11.84%;
+  background: url("/brand/coach-moka-speech.webp") no-repeat center / 100% 100%;
+  mask: radial-gradient(ellipse, #000 53%, transparent 73%);
 }
 @media (prefers-reduced-motion: no-preference) {
   .shell-coach-popover[data-state="open"] .coach-moka-full {
-    animation: coach-moka-idle 1.1s steps(1, end) infinite;
+    animation: coach-moka-blink 8.4s steps(1, end) infinite;
+  }
+  .coach-moka-speech {
+    display: block;
+    opacity: 0;
+    animation: coach-moka-speak 1.05s steps(1, end) 1;
   }
 }
-@keyframes coach-moka-idle {
-  0% { background-position-x: 0%; }
-  25.45% { background-position-x: 20%; }
-  35.45% { background-position-x: 40%; }
-  45.45% { background-position-x: 60%; }
-  58.18% { background-position-x: 80%; }
-  70.91% { background-position-x: 100%; }
-  100% { background-position-x: 0%; }
+@keyframes coach-moka-blink {
+  0%, 84%, 100% { background-position-x: 0%; }
+  82.5% { background-position-x: 40%; }
+}
+@keyframes coach-moka-speak {
+  0%, 28%, 62%, 91%, 100% { opacity: 0; }
+  8%, 46%, 75% { opacity: 1; }
 }

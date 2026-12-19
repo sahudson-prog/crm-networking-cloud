@@ -70,7 +70,7 @@ if(mokaOnly){
    const mini=trigger.locator('.coach-moka-art');
    assert.equal(await mini.count(),1);
    assert.equal(await mini.getAttribute('aria-hidden'),'true');
-   assert.match(await mini.evaluate(el=>getComputedStyle(el).backgroundImage),/coach-moka-head\.webp/);
+   assert.match(await mini.evaluate(el=>getComputedStyle(el,"::after").backgroundImage),/coach-moka-head\.webp/);
    assert.equal(await mini.evaluate(svg=>svg.getAnimations({subtree:true}).length),0);
    await inspectCoachMoka(page,width);
    const miniature=await mini.boundingBox();
@@ -82,24 +82,33 @@ if(mokaOnly){
    await large.waitFor();
    assert.equal(await page.getByRole('region',{name:'Coach IA'}).count(),1);
    assert.equal(await panel.getByRole('button',{name:'Configurar automatizaciones'}).count(),1);
-   assert.equal(await large.evaluate(svg=>getComputedStyle(svg).animationName),'coach-moka-idle');
-   const poses=await large.evaluate(async(el)=>{
-     const anim=el.getAnimations()[0]; anim.pause();
-     const png=await fetch('/brand/coach-moka-idle.webp').then(response=>response.blob());
-     const bitmap=await createImageBitmap(png);
-     const canvas=document.createElement('canvas');canvas.width=150;canvas.height=152;
-     const ctx=canvas.getContext('2d');const frames=[];
-     for(const time of [0,300,410,520,660,810]){
+   assert.equal(await large.evaluate(el=>getComputedStyle(el).animationName),'coach-moka-blink');
+   const blink=await large.evaluate(el=>{
+     const anim=el.getAnimations()[0];anim.pause();
+     return [0,6800,6950,7100,15000,15360,15500].map(time=>{
        anim.currentTime=time;
-       const index=parseFloat(getComputedStyle(el).backgroundPositionX)/20;
-       ctx.clearRect(0,0,150,152);
-       ctx.drawImage(bitmap,index*150,0,150,152,0,0,150,152);
-       frames.push(canvas.toDataURL());
-     }
-     anim.play();
-     return new Set(frames).size;
+       return parseFloat(getComputedStyle(el).backgroundPositionX);
+     });
    });
-   assert.equal(poses,6);
+   assert.deepEqual(blink,[0,0,40,0,0,40,0]);
+   const group=panel.locator('.coach-group-title').first();
+   await group.hover();
+   const mouth=large.locator('.coach-moka-speech');
+   await mouth.waitFor();
+   const mouthFrames=await mouth.evaluate(el=>{
+     const anim=el.getAnimations()[0];anim.pause();
+     if(anim.effect.getComputedTiming().iterations!==1) throw new Error('Speech must not loop');
+     return [0,115,310,515,1150].map(time=>{
+       anim.currentTime=time;
+       return Number(getComputedStyle(el).opacity);
+     });
+   });
+   assert.deepEqual(mouthFrames,[0,1,0,1,0]);
+   const beforeExpand=await mouth.elementHandle();
+   await group.press('Enter');
+   await page.waitForFunction(el=>!el.isConnected,beforeExpand);
+   assert.equal(await group.getAttribute('aria-expanded'),'true');
+   assert.equal(await mouth.evaluate(el=>getComputedStyle(el).animationName),'coach-moka-speak');
    assert(await panel.evaluate(el=>el.getBoundingClientRect().left>=-1&&el.getBoundingClientRect().right<=innerWidth+1));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await panel.screenshot({path:path.join(dir,'moka-popup-'+width+'.png'),animations:'disabled'});
@@ -111,6 +120,8 @@ if(mokaOnly){
  await trigger.press('Enter');
  const frozen=panel.locator('.coach-moka-art');
  await frozen.waitFor();
+ await panel.locator('.coach-group-title').first().press('Enter');
+ assert.equal(await frozen.locator('.coach-moka-speech').evaluate(el=>getComputedStyle(el).display),'none');
  assert.equal(await frozen.evaluate(svg=>getComputedStyle(svg).animationName),'none');
  assert.equal(await frozen.evaluate(svg=>svg.getAnimations({subtree:true}).length),0);
  assert.equal(await frozen.evaluate(el=>parseFloat(getComputedStyle(el).backgroundPositionX)),0);

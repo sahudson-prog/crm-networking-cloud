@@ -359,6 +359,8 @@ function CoachFrame({
   mode: "suggestions" | "onboarding";
   variant: "dashboard" | "contact" | "onboarding";
 }) {
+  const [speechCue, setSpeechCue] = useState(0);
+  const speak = () => setSpeechCue(cue => cue + 1);
   return (
     <section
       aria-label="Coach IA"
@@ -366,10 +368,21 @@ function CoachFrame({
       {...(count === undefined ? {} : { "data-coach-count": count })}
     >
       <div className="coach-rail">
-        <CoachMascot size={botSize} speaking={mode === "onboarding"} avatar={avatar} />
+        <CoachMascot size={botSize} speaking={mode === "onboarding"} avatar={avatar} speechCue={speechCue} />
         {actions}
       </div>
-      <div className="coach-content">
+      <div
+        className="coach-content"
+        onPointerOver={avatar === "moka" ? event => {
+          if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
+          const bubble = event.target.closest(".coach-bubble, .coach-group-bubble");
+          if (bubble && !(event.relatedTarget instanceof Node && bubble.contains(event.relatedTarget))) speak();
+        } : undefined}
+        onClick={avatar === "moka" ? event => {
+          if (!(event.target instanceof Element)) return;
+          if (event.target.closest('.coach-group-title[aria-expanded="false"], details.coach-bubble:not([open]) > summary')) speak();
+        } : undefined}
+      >
         {children}
         {feedback ? <div className="coach-feedback">{feedback}</div> : null}
       </div>
@@ -432,14 +445,14 @@ export function groupCoachTodos(todos: TodoRow[]): CoachTodoGroup[] {
   });
 }
 
-function CoachMascot({ size, speaking = false, avatar }: { size: "normal" | "mini"; speaking?: boolean; avatar?: "moka" }) {
+function CoachMascot({ size, speaking = false, avatar, speechCue }: { size: "normal" | "mini"; speaking?: boolean; avatar?: "moka"; speechCue?: number }) {
   return (
     <div
       className={`coach-floating-bot coach-floating-bot-${size} ${speaking ? "speaking" : ""}`}
       aria-label="Asistente virtual del Coach IA"
     >
       <div className="coach-bot" data-coach-avatar={avatar}>
-        {avatar === "moka" ? <CoachMokaAvatar /> : <>
+        {avatar === "moka" ? <CoachMokaAvatar speechCue={speechCue} /> : <>
         <div className="coach-bot-antenna" />
         <CoachFace />
         <div className="coach-bot-neck" />

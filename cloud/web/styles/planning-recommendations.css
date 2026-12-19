@@ -1,7 +1,8 @@
 .planning-recommendations-panel { min-width: 0; border-radius: 16px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title { display: flex; align-items: center; gap: 8px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title svg { width: 18px; height: 18px; flex: 0 0 18px; }
-.planning-recommendations-panel .panel-title .shell-coach-face { flex: 0 0 24px; }
+.planning-recommendations-moka { display: grid; place-items: center; flex: 0 0 36px; }
+.planning-recommendations-moka .coach-moka-head { width: 36px; }
 .planning-recommendations-panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--brand-espresso); }
 .planning-recommendations-panel ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .planning-recommendations-panel section + section { margin-top: 14px; }

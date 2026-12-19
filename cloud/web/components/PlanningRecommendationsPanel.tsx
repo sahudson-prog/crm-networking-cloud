@@ -7,7 +7,7 @@ import { matchingReferralContacts, planningRecommendations, type PlanningRecomme
 import { readAllActiveContacts } from "../lib/cloudData";
 import { readPlanningReferral } from "../lib/planningReferralRead";
 import type { TrackingSnapshot } from "../lib/trackingModel";
-import { CompactCoachFace } from "./CoachIcon";
+import { CoachMokaAvatar } from "./CoachMokaAvatar";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
 import { Button } from "./ui/Button";
@@ -138,7 +138,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     </li>;
   }
 
-  return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<CompactCoachFace />}>
+  return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
     {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
       : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
       : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
