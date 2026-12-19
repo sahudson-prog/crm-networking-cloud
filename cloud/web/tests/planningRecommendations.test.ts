@@ -134,10 +134,10 @@ test("referral copy explains linking, grouping and why a duplicate check is need
   const snapshot = fixture(contacts).snapshot;
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas", referredEmail: "target@example.com"});
   const [card] = planningRecommendations(snapshot, contacts, [first], [], now).week;
-  assert.match(planningRecommendationReason(card, () => ""), /Isidora Mella Rojas.*aún no has vinculado.*Crea o vincula su ficha.*quién te lo recomendó/);
-  assert.match(planningRecommendationReason(card, () => "", true), /correo o teléfono.*Isidora Mella Rojas.*Confirma si es la misma persona para mantener su historial en una sola ficha/);
+  assert.match(planningRecommendationReason(card, () => ""), /Suma a Isidora Mella Rojas a tu red.*tienes sus datos.*recomendación de Antonia al escribirle/);
+  assert.match(planningRecommendationReason(card, () => "", true), /Isidora Mella Rojas.*confirma si ya tienes ese contacto.*coincide el correo o el teléfono/);
   const [grouped] = planningRecommendations(snapshot, contacts, [first, referral("2", a.id)], [], now).week;
-  assert.match(planningRecommendationReason(grouped, () => ""), /2 referidos con datos de contacto sin vincular.*Empieza por Isidora Mella Rojas/);
+  assert.match(planningRecommendationReason(grouped, () => ""), /2 personas que te recomendó Antonia.*Empieza por Isidora Mella Rojas.*abrir la conversación/);
 });
 
 test("the same coffee recommendation naturally moves from today to week and expires", () => {

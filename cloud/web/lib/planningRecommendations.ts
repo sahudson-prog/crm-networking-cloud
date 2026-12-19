@@ -57,13 +57,15 @@ export function planningRecommendationReason(card: PlanningRecommendation, forma
     return "Tuviste un café el " + formatDate(card.when) + ". " + action + " Si ya lo hiciste, regístralo.";
   }
   const name = card.referral.referredName.trim();
+  const referrer = card.contact.display_name.trim().split(/\s+/)[0];
   if (hasVisibleMatch) {
-    return "El correo o teléfono de " + name + " coincide con una ficha. Confirma si es la misma persona para mantener su historial en una sola ficha.";
+    return "Antes de sumar a " + name + " a tu red, confirma si ya tienes ese contacto: coincide el correo o el teléfono.";
   }
-  const context = card.count > 1
-    ? "Tienes " + card.count + " referidos con datos de contacto sin vincular. Empieza por " + name + "."
-    : "Tienes los datos de " + name + ", un contacto referido que aún no has vinculado a una ficha.";
-  return context + " Crea o vincula su ficha para darle seguimiento sin perder de vista quién te lo recomendó.";
+  if (card.count > 1) {
+    return "Tienes los datos de " + card.count + " personas que te recomendó " + referrer + ". Empieza por " + name
+      + " y menciona a " + referrer + " para abrir la conversación.";
+  }
+  return "Suma a " + name + " a tu red. Ya tienes sus datos y puedes mencionar la recomendación de " + referrer + " al escribirle.";
 }
 
 function emailValue(value: string) {
