@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
 import { Binoculars, Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
@@ -169,10 +170,12 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
     error: error || modeled.failed || detailError ? "No pudimos confirmar todos los datos de este bloque." : "",
     onRetry: refreshHome
   };
-  const prioritiesPanel = <Panel status={operationalStatus} headerAction={view === "planning" && !goalPanel ? planningAction : null}
-      title={view === "all" ? "Objetivos" : goalPanel ? "Prioridades" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"}
+  const prioritiesPanel = <Panel status={operationalStatus} headerAction={goalPanel
+      ? <Link className="planning-goal-manage" href="/objetivos#priorities-title">Ir a Prioridades</Link>
+      : view === "planning" ? planningAction : null}
+      title={view === "all" ? "Objetivos" : goalPanel ? "Avance por prioridad" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"}
       icon={goalPanel ? <Icon name="tag" /> : <Binoculars aria-hidden="true" />}
-      className={goalPanel ? "functional-block planning-goals-panel" : blockClass} caption="Resumen según filtros actuales">
+      className={goalPanel ? "functional-block planning-goals-panel" : blockClass} caption={goalPanel ? undefined : "Resumen según filtros actuales"}>
       {goalPanel && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
         onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
           ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
