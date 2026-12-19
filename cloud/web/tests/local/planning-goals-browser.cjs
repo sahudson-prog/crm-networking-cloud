@@ -6,8 +6,9 @@ const http = require("node:http");
 const assert = require("node:assert/strict");
 const web = path.resolve(__dirname, "../..");
 const option = key => process.argv.includes(key) ? process.argv[process.argv.indexOf(key) + 1] : undefined;
-const { webpack } = require("next/dist/compiled/webpack/webpack");
+const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
+const fullPlanning = process.argv.includes("--planificar");
 const out = fs.mkdtempSync(path.join(option("--out") || os.tmpdir(), "metas-"));
 const pageHTML = '<!doctype html><html lang="es"><meta charset="utf-8"><title>DEV · Planificar · Guardado simulado</title>' +
   '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">' +
@@ -43,9 +44,9 @@ async function bundle() {
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: [loader] }] },
     plugins: [
       replace(/^next\/(link|navigation)$/),
-      replace(/^\.\/(PlanningPriorityCards|AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
+      replace(/^\.\/(PlanningPriorityCards|AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed|ReferralEditorDialog)$/),
       // Only these app imports are replaced; boundary may re-export the real pure formatters.
-      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient)(\.ts)?$/)
+      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient|planningReferralRead)(\.ts)?$/)
     ]
   });
   const stats = await new Promise((resolve, reject) => compiler.run((error, result) =>
@@ -509,6 +510,87 @@ async function verify(browser, url, width) {
   }
 }
 
+
+async function verifyFullPlanning(browser, url, width) {
+  const context = await browser.newContext({ viewport: { width, height: width < 900 ? 844 : 900 },
+    timezoneId: "America/Santiago", serviceWorkers: "block" });
+  const errors = [];
+  await context.route("**/*", route => {
+    const request = route.request(), target = new URL(request.url());
+    if (target.origin === url && request.method() === "GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    errors.push("Unexpected network request: " + target.origin + target.pathname);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6500);
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text().slice(0, 180)); });
+  const recommendations = page.locator(".planning-recommendations-panel");
+  const week = page.locator(".planning-week-panel");
+  const priorities = page.locator(".planning-goals-panel");
+  const route = url + "/planificar?planificarSmoke";
+  try {
+    await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+    await page.goto(route);
+    await week.getByRole("heading", { name:"Mi semana" }).waitFor();
+    await priorities.getByRole("heading", { name:/Prioridades/ }).waitFor();
+    await recommendations.getByRole("heading", { name:/A qui.n contactar/ }).waitFor();
+    await recommendations.getByText(/Fernanda Soto Neira/).waitFor();
+    await recommendations.getByText(/Mat.as Oyarz.n Lagos/).waitFor();
+    assert.equal(await recommendations.getByText("Bruno Orellana Lira").count(), 0);
+    assert.equal(await recommendations.locator(".planning-recommendation").count(), 2);
+    assert.equal(await page.getByText(/ltimo contacto con Headhunters/).count(), 0);
+    assert.equal(await page.getByRole("button", { name:"Asignar industrias" }).count(), 0);
+    assert.deepEqual(await week.locator(".planning-week-day > time").evaluateAll(nodes => nodes.map(n=>n.dateTime)),
+      ["2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04"]);
+    assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"), "2026-10-30");
+    await week.getByText("Julia Mardones Gil").waitFor();
+    const draft = new URL(await week.locator(".planning-week-day").first().locator(".planning-week-day-create").getAttribute("href"));
+    assert.equal(draft.searchParams.get("dates"), "20261029/20261030");
+    const [top,left,right] = await Promise.all([week.boundingBox(),recommendations.boundingBox(),priorities.boundingBox()]);
+    assert(top.y + top.height <= left.y + 1);
+    assert(top.y + top.height <= right.y + 1);
+    if (width >= 900) {
+      assert(left.x + left.width <= right.x + 1 && Math.abs(left.y - right.y) <= 1);
+      assert(top.width + 2 >= right.x + right.width - left.x);
+    } else {
+      assert(Math.abs(left.x - right.x) <= 1);
+      assert(left.y + left.height <= right.y + 1);
+      assert(await week.locator(".planning-week-scroll").evaluate(el => el.scrollWidth > el.clientWidth));
+    }
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    const thanks = recommendations.getByRole("button", { name:"Agradecer", exact:true });
+    await thanks.click();
+    const email = recommendations.locator('a[href^="mailto:"]');
+    await email.waitFor();
+    assert(decodeURIComponent(await email.getAttribute("href")).startsWith("mailto:qa-fernanda@planificar-qa.example"));
+    assert.equal(await recommendations.locator(".planning-recommendation").count(), 2);
+    await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar.png") });
+    assert.match(await recommendations.getByRole("region", { name:"Esta semana" }).innerText(), /Registraste 2 referidos/);
+    await recommendations.getByRole("button", { name:"Incorporar referido", exact:true }).click();
+    const referralEditor = page.getByRole("dialog", { name:"Editor de referidos simulado" });
+    await referralEditor.getByText("Cristóbal Torres Rojas").waitFor();
+    await referralEditor.getByRole("button", { name:"Cerrar" }).click();
+    await page.goto(route+"&singleChannel");
+    const directThanks = recommendations.getByRole("link", { name:"Agradecer", exact:true });
+    await directThanks.waitFor();
+    assert(decodeURIComponent(await directThanks.getAttribute("href")).startsWith("mailto:qa-fernanda@planificar-qa.example"));
+    assert.equal(await recommendations.getByText("Marcar en ficha", { exact:true }).getAttribute("aria-disabled"), "true"); // Navigation outside the fixture is blocked.
+    await page.goto(route+"&empty");
+    await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
+    assert.equal(await recommendations.locator(".planning-recommendation").count(), 0);
+    assert.equal(await recommendations.getByText("No pudimos cargar las sugerencias.").count(), 0);
+    await page.goto(route+"&planningFailure");
+    await recommendations.getByText("No pudimos cargar las sugerencias.").waitFor();
+    assert.equal(await recommendations.locator(".planning-recommendation").count(), 0);
+    assert.equal(await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("PASS", width, "Mi semana > A quién contactar + Prioridades; reales en frontera sintética, fechas CL, tarjetas, acción, vacío/error, sin red externa");
+  } finally {
+    if (errors.length) console.error(errors.slice(0, 3));
+    await context.close();
+  }
+}
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -517,9 +599,9 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning ? "msedge" : "chrome", headless: true });
   try {
-    for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width);
+    if (fullPlanning) { for (const width of [1440, 390]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();
     server.close();

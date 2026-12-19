@@ -1,0 +1,25 @@
+.planning-recommendations-panel { min-width: 0; border-radius: 16px; }
+.planning-recommendations-panel h3 { margin: 0; padding: 9px 10px; border-radius: 8px; font-size: 12px; background: var(--brand-cream); }
+.planning-recommendations-panel ul { margin: 0; padding: 0; list-style: none; }
+.planning-recommendations-panel section + section { margin-top: 8px; }
+.planning-recommendation { padding: 14px 0; display:grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 10px; align-items: start; }
+.planning-recommendation + .planning-recommendation { border-top: 1px solid var(--crm-border); }
+.planning-recommendation-avatar { display: grid; place-items: center; width: 38px; height: 38px; background: var(--brand-cream); color: var(--brand-coffee); border-radius: 100%; font-size: 13px; font-weight: 750; }
+.planning-recommendation-name { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.planning-recommendation-name > a { font-weight: 750; color: var(--crm-text); text-decoration: none; overflow-wrap: anywhere; }
+.planning-recommendation-name > a:hover { text-decoration: underline; }
+.planning-recommendation-meta { display: block; color: var(--crm-muted); font-size: 13px; margin-top: 2px; }
+.planning-recommendation-body p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.planning-recommendation-action { display: grid; gap: 5px; justify-items: start; }
+.planning-recommendation-action :is(button, .planning-recommendation-link) { color: var(--brand-coffee); min-height: 44px; }
+.planning-recommendation-link { text-decoration: none; }
+.planning-recommendation-ficha { color: var(--brand-coffee); font-size: 12px; padding-block: 6px; }
+.planning-recommendation-options { display: grid; gap: 5px; max-width: 180px; font-size: 13px; }
+.planning-recommendation-options a { color: var(--brand-coffee); padding: 5px 0; }
+.planning-recommendation-options small { color: var(--crm-muted); }
+.planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
+@media (max-width: 640px) {
+  .planning-recommendation { grid-template-columns: 38px minmax(0,1fr); }
+  .planning-recommendation-action { grid-column: 2; }
+  .planning-recommendation-options { max-width: none; }
+}

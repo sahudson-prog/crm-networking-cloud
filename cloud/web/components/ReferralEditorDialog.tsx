@@ -26,6 +26,7 @@ type ReferralEditorDialogProps = {
   referral?: ContactReferralRow | null;
   referrerContact: ContactRow;
   onClose: () => void;
+  suggestedContactId?: string;
   onContactSaved?: () => void;
   onSaved?: () => void;
 };
@@ -37,6 +38,7 @@ export function ReferralEditorDialog({
   open,
   referral,
   referrerContact,
+  suggestedContactId,
   onClose,
   onContactSaved,
   onSaved
@@ -64,12 +66,12 @@ export function ReferralEditorDialog({
     setReferredPhone(referral?.referredPhone || "");
     setPhoneAttempted(false);
     setNotes(referral?.notes || "");
-    setLinkedContactId(referral?.linkedContactId || "");
+    setLinkedContactId(referral?.linkedContactId || suggestedContactId || "");
     setMessage("");
     setContactEditorOpen(false);
     setContactEditorInitial(undefined);
     setQuickUpdates(new Set());
-  }, [open, referral]);
+  }, [open, referral, suggestedContactId]);
 
   useEffect(() => {
     setQuickUpdates(new Set());
@@ -269,7 +271,7 @@ export function ReferralEditorDialog({
             )}
 
             <div className="referral-contact-actions">
-              <Button icon={selectedContact ? "edit" : "plus"} onClick={openContactEditor}>
+              <Button icon={selectedContact ? "edit" : "plus"} disabled={Boolean(suggestedContactId && !selectedContact)} onClick={openContactEditor}>
                 {selectedContact ? "Editar contacto" : "Crear contacto"}
               </Button>
               <Button disabled={fieldsDisabled || !linkedContactId} onClick={() => setLinkedContactId("")}>

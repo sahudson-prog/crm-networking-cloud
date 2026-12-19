@@ -57,10 +57,46 @@ add("ops", params.has("longName")
   ? "Gerencia de operaciones, distribución y desarrollo de alianzas comerciales regionales"
   : "Gerencia de operaciones", "ROLE", 3, 15);
 if (!params.has("single")) add("com", "Dirección comercial", "ROLE", 0);
+
+const cohort = [
+  { id: "qa-fernanda", name: "Fernanda Soto Neira", role: "Directora de operaciones", company: "Nodo Arrayán", status: "Cita concretada" },
+  { id: "qa-bruno", name: "Bruno Orellana Lira", role: "Jefe de transporte", company: "Ruta de Cobre", status: "Cita concretada" },
+  { id: "qa-matias", name: "Matías Oyarzún Lagos", role: "Jefe de expansión", company: "Paseo Cordillera", status: "Agradecimiento enviado" },
+  { id: "qa-julia", name: "Julia Mardones Gil", role: "Gerenta de ingeniería", company: "Código Bahía", status: "Agendado" }
+];
+const knownContacts = new Map(cohort.map(c => [c.id, c]));
+const planningSmoke = params.has("planificarSmoke");
+const fixtureReferrals = [
+  { id: "qa-isidora", name: "Isidora Mella Pino", email: "isidora@planificar-qa.example" },
+  { id: "qa-cristobal", name: "Cristóbal Torres Rojas", email: "cristobal@planificar-qa.example" }
+].map(r => ({ id: r.id, referredByContactId: "qa-matias", referredName: r.name, referredCompany: "",
+  referredRole: "", referredEmail: r.email, referredPhone: "", notes: "", status: "active", linkedContactId: null,
+  linkedContactActive: false, linkedContactName: "", linkedContactStatus: "", referrerName: "Matías Oyarzún Lagos",
+  referrerStatus: "Agradecimiento enviado", linkedContactCompany: "", linkedContactRole: "", createdAt: daysAgo(2) }));
+if (planningSmoke) {
+  for (const row of cohort) {
+    const domain = "planificar-qa.example";
+    source.contacts.push({ id: row.id, company: row.company, networking_status: row.status,
+      networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: [{ email: row.id + "@" + domain, domain }] });
+  }
+  coffee(source, "qa-date-fernanda", daysAgo(1), "qa-fernanda");
+  coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
+  coffee(source, "qa-date-julia", new Date(now + 86400000).toISOString(), "qa-julia");
+}
 const cycle = source.cycle!;
 source.coffeeHistory = { participants: source.participants, interactions: source.interactions, sources: source.sources, transitions: [] };
-const contacts = source.contacts.map(c => ({...c, display_name: "Contacto " + c.id, company: "", role: "", is_active: true,
-  updated_at: source.as_of, contact_phones: [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
+
+if (planningSmoke) {
+  const historical = source.coffeeHistory!;
+  historical.participants = source.participants.map(p => ({ ...p, is_coffee_date: p.interaction_id === "qa-date-fernanda" && !params.has("empty") }));
+  historical.transitions = ["qa-fernanda", "qa-bruno"].map(id => ({ id: id + "-done",
+    contact_id: id, previous_status: "Agendado", next_status: "Cita concretada", changed_at: new Date(now - 23 * 3600000).toISOString(),
+    changed_fields: ["networking_status"], event_kind: "changed" }));
+}
+
+const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.get(c.id)?.name ?? ("Contacto " + c.id),
+  company: knownContacts.get(c.id)?.company ?? "", role: knownContacts.get(c.id)?.role ?? "", is_active: true,
+  updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
 const test = { reads: 0, calls: 0, failure: false, stale: false };
 Object.assign(window, { goalTest: test });
 
@@ -92,6 +128,13 @@ export const readAllInteractions = async () => source.interactions;
 export const readInteractionParticipants = async () => source.participants;
 export const readExternalSourcesForInteractions = async () => [];
 export const readDashboardReferrals = async () => [];
+export const readPlanningReferrals = async () => {
+  if (params.has("planningFailure")) throw Error("Synthetic referral read failure");
+  return planningSmoke && !params.has("empty") ? fixtureReferrals : [];
+};
+export const readPlanningReferral = async (id: string) => fixtureReferrals.find(r => r.id === id) ?? null;
+export const ReferralEditorDialog = ({ open, referral, onClose }: { open: boolean; referral?: { referredName: string }; onClose: () => void }) => open
+  ? <div role="dialog" aria-label="Editor de referidos simulado"><p>{referral?.referredName}</p><button type="button" onClick={onClose}>Cerrar</button></div> : null;
 export const readSharedView = <T,>(_: string, read: () => Promise<T>) => read();
 export const peekSharedView = () => null, peekTrackingSnapshot = () => null;
 

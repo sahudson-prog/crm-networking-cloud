@@ -20,6 +20,10 @@ import { ContactFilterControls } from "./ContactFilterControls";
 import { TrackingView, TrackingPyramid, TrackingBars } from "./TrackingView";
 import { ObjectiveMetricsTable } from "./ObjectiveMetricsTable";
 import { PlanningPriorityCards } from "./PlanningPriorityCards";
+import { PlanningWeekPanel } from "./PlanningWeekPanel";
+import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
+import { readPlanningReferrals } from "../lib/planningReferralRead";
+import type { PlanningReferral } from "../lib/planningRecommendations";
 import { hasCoffeeGoals } from "../lib/planningCoffeeGoals";
 import { Icon } from "./ui/Icon";
 import { HeadhunterCompanies } from "./HeadhunterCompanies";
@@ -92,6 +96,17 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
     }
     return () => { generation.current++; };
   }, [revision, dataRevision, calendarSyncedAt, view]);
+  const [planningReferrals, setPlanningReferrals] = useState<{ key: string; items: PlanningReferral[] | null; failed: boolean } | null>(null);
+  useEffect(() => {
+    if (view !== "planning") return;
+    let active = true;
+    readPlanningReferrals().then(
+      items => { if (active) setPlanningReferrals({ key: readKey, items, failed: false }); },
+      () => { if (active) setPlanningReferrals({ key: readKey, items: null, failed: true }); }
+    );
+    return () => { active = false; };
+  }, [view, readKey]);
+  const referralRead = planningReferrals?.key === readKey ? planningReferrals : null;
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
   // Older snapshots keep the existing table; absent columns are not empty goals.
@@ -154,6 +169,16 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
     error: error || modeled.failed || detailError ? "No pudimos confirmar todos los datos de este bloque." : "",
     onRetry: refreshHome
   };
+  const prioritiesPanel = <Panel status={operationalStatus} headerAction={view === "planning" && !goalPanel ? planningAction : null}
+      title={view === "all" ? "Objetivos" : goalPanel ? "Prioridades" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"}
+      icon={goalPanel ? <Icon name="tag" /> : <Binoculars aria-hidden="true" />}
+      className={goalPanel ? "functional-block planning-goals-panel" : blockClass} caption="Resumen según filtros actuales">
+      {goalPanel && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
+        onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
+          ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
+            ? { ...p, coffee_goal: goal, coffee_goal_version: version } : p)
+        }))} /> : model?.state === "ready" ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts} supplementalUnavailable={!details || detailError} /> : loading?<ViewSkeleton label="Prioridades"/>:error || modeled.failed ? null : cycleFeedback}
+    </Panel>;
   return <div className={`grid tracking-dashboard ${view === "all" ? "" : "structural-view"}`} aria-label={view === "all" ? "Seguimiento" : "Filtros y bloques de seguimiento"}>
     {!hideFilters && !workspace && view !== "home" ? <div className="dashboard-filter-bar">
       <ContactFilterControls filters={contactFilterValues} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen}
@@ -185,22 +210,18 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
       {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
-    {view === "all" || view === "planning" ? <Panel status={operationalStatus} headerAction={view === "planning" ? planningAction : null}
-      title={view === "all" ? "Objetivos" : goalPanel ? "Prioridades" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"}
-      icon={goalPanel ? <Icon name="tag" /> : <Binoculars aria-hidden="true" />}
-      className={goalPanel ? "functional-block planning-goals-panel" : blockClass} caption="Resumen según filtros actuales">
-      {goalPanel && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
-        onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
-          ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
-            ? { ...p, coffee_goal: goal, coffee_goal_version: version } : p)
-        }))} /> : model?.state === "ready" ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts} supplementalUnavailable={!details || detailError} /> : loading?<ViewSkeleton label="Prioridades"/>:error || modeled.failed ? null : cycleFeedback}
-    </Panel> : null}
+    {view === "planning" ? <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} /> : null}
+    {view === "planning" ? <div className="planning-layout">
+      <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
+        busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
+      {prioritiesPanel}
+    </div> : null}
     {view !== "home" ? detailFeedback : null}
     {view === "all" || view === "interactions" ? <Panel status={operationalStatus} title="Últimas interacciones" icon={<MessagesSquare aria-hidden="true" />} className={blockClass} caption={hideFilters ? "Interacciones de contactos en foco" : selectedDomains.size ? "Filtradas por empresas headhunter seleccionadas" : "Interacciones según filtros actuales"}>
       {details&&model ? <InteractionTimelineList contactsById={contactMap} interactions={latest} participantsByInteraction={participantMap} sourcesByInteraction={sourceMap} showContactContext
         emptyMessage="Sin interacciones para los filtros actuales." /> : detailLoading||loading?<ViewSkeleton kind="list" label="Interacciones"/>:null}
     </Panel> : null}
-    {view === "all" || view === "planning" ? <Panel status={operationalStatus} title={view === "all" ? "Empresas headhunter" : "Último contacto con Headhunters"} icon={<Building2 aria-hidden="true" />} className={blockClass} caption="Resumen por empresa/dominio headhunter">
+    {view === "all" ? <Panel status={operationalStatus} title="Empresas headhunter" icon={<Building2 aria-hidden="true" />} className={blockClass} caption="Resumen por empresa/dominio headhunter">
       {details&&model ? <HeadhunterCompanies rows={companies} selectedDomains={selectedDomains}
         onToggleDomain={domain => setSelectedDomains(old => { const next = new Set(old); if (next.has(domain)) next.delete(domain); else next.add(domain); return next; })}
         onClearSelection={() => setSelectedDomains(new Set())} /> : detailLoading||loading?<ViewSkeleton label="Empresas"/>:null}
