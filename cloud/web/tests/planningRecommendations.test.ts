@@ -123,8 +123,8 @@ test("recommendation copy explains the evidence and the action without asserting
   const card = planningRecommendations(fixture([a]).snapshot, [a], [], [], now).today[0];
   const copy = planningRecommendationReason(card, () => "18 dic.");
   assert.match(copy, /Tuviste un café el 18 dic/);
-  assert.match(copy, /Si aún no agradeciste, escríbele/);
-  assert.match(copy, /Si ya lo hiciste, registra el agradecimiento/);
+  assert.match(copy, /Si aún no agradeciste, escríbele mientras la conversación está fresca/);
+  assert.match(copy, /Si ya lo hiciste, regístralo/);
 });
 
 test("referral copy explains linking, grouping and why a duplicate check is needed", () => {
@@ -134,8 +134,8 @@ test("referral copy explains linking, grouping and why a duplicate check is need
   const snapshot = fixture(contacts).snapshot;
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas", referredEmail: "target@example.com"});
   const [card] = planningRecommendations(snapshot, contacts, [first], [], now).week;
-  assert.match(planningRecommendationReason(card, () => ""), /Isidora Mella Rojas.*aún no has vinculado.*Crea una ficha o vincula la que ya tengas/);
-  assert.match(planningRecommendationReason(card, () => "", true), /correo o teléfono.*Isidora Mella Rojas.*Confirma si es la misma persona/);
+  assert.match(planningRecommendationReason(card, () => ""), /Isidora Mella Rojas.*aún no has vinculado.*Crea o vincula su ficha.*quién te lo recomendó/);
+  assert.match(planningRecommendationReason(card, () => "", true), /correo o teléfono.*Isidora Mella Rojas.*Confirma si es la misma persona para mantener su historial en una sola ficha/);
   const [grouped] = planningRecommendations(snapshot, contacts, [first, referral("2", a.id)], [], now).week;
   assert.match(planningRecommendationReason(grouped, () => ""), /2 referidos con datos de contacto sin vincular.*Empieza por Isidora Mella Rojas/);
 });

@@ -15,16 +15,16 @@ export type PlanningRecommendation =
 /** Explain the recorded evidence and the next action without implying that the user did not act. */
 export function planningRecommendationReason(card: PlanningRecommendation, formatDate: (when: string) => string, hasVisibleMatch = false) {
   if (card.kind === "thank") {
-    return "Tuviste un café el " + formatDate(card.when) + ". Si aún no agradeciste, escríbele. Si ya lo hiciste, registra el agradecimiento.";
+    return "Tuviste un café el " + formatDate(card.when) + ". Si aún no agradeciste, escríbele mientras la conversación está fresca. Si ya lo hiciste, regístralo.";
   }
   const name = card.referral.referredName.trim();
   if (hasVisibleMatch) {
-    return "El correo o teléfono de " + name + " coincide con una ficha. Confirma si es la misma persona para no duplicarla.";
+    return "El correo o teléfono de " + name + " coincide con una ficha. Confirma si es la misma persona para mantener su historial en una sola ficha.";
   }
   const context = card.count > 1
     ? "Tienes " + card.count + " referidos con datos de contacto sin vincular. Empieza por " + name + "."
     : "Tienes los datos de " + name + ", un contacto referido que aún no has vinculado a una ficha.";
-  return context + " Crea una ficha o vincula la que ya tengas para hacerle seguimiento.";
+  return context + " Crea o vincula su ficha para darle seguimiento sin perder de vista quién te lo recomendó.";
 }
 
 function emailValue(value: string) {
