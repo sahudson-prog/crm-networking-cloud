@@ -8,14 +8,14 @@ export function shiftWeekDay(day: string, amount: number) {
   return utc.toISOString().slice(0, 10);
 }
 
-export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interactions" | "participants" | "sources">, zone: string) {
+export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interactions" | "participants" | "sources">, zone: string, page = 0) {
   const now = new Date(snapshot.as_of);
   const today = localDateTimeValue(now, zone).slice(0, 10);
   // Seven civil days: one behind today's local date and five ahead.
   const days = weekDayNames.map((_, i) => {
-    const key = shiftWeekDay(today, i - 1);
+    const key = shiftWeekDay(today, i - 1 + Math.max(0, Math.trunc(page)) * 7);
     const weekday = new Date(key + "T12:00:00Z").getUTCDay();
-    return { label: weekDayNames[(weekday + 6) % 7], key, current: i === 1, events: [] as Array<{ id: string; at: number; dayOnly: boolean; contactIds: string[] }> };
+    return { label: weekDayNames[(weekday + 6) % 7], key, current: key === today, past: key < today, weekend: weekday === 0 || weekday === 6, events: [] as Array<{ id: string; at: number; dayOnly: boolean; contactIds: string[] }> };
   });
   const bins = new Map(days.map(day => [day.key, day]));
   const sources = new Map<string, TrackingSnapshot["sources"]>();
@@ -41,5 +41,5 @@ export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interac
     day.events.push({ id: item.id, at, dayOnly, contactIds: [...(contacts.get(item.id) ?? [])] });
   }
   for (const day of days) day.events.sort((a, b) => Number(b.dayOnly) - Number(a.dayOnly) || a.at - b.at || a.id.localeCompare(b.id));
-  return { days, count: rendered.size };
+  return { days, today, count: rendered.size };
 }

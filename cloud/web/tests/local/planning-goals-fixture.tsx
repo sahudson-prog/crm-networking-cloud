@@ -19,6 +19,7 @@ export function PlanningPriorityCards(props: ComponentProps<typeof Cards>) {
 }
 
 const source = trackingFixture();
+if (params.has("todayWeekend")) source.as_of = "2026-10-31T16:00:00Z";
 const now = Date.parse(source.as_of);
 source.contacts = [];
 source.assignments = [];
@@ -81,7 +82,8 @@ if (planningSmoke) {
   }
   coffee(source, "qa-date-fernanda", daysAgo(1), "qa-fernanda");
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
-  coffee(source, "qa-date-julia", new Date(now + 86400000).toISOString(), "qa-julia");
+  coffee(source, "qa-date-julia", new Date(now + (params.has("todayWeekend") ? 0 : 86400000)).toISOString(), "qa-julia");
+  coffee(source, "qa-date-julia-next", new Date(now + 8 * 86400000).toISOString(), "qa-julia");
 }
 const cycle = source.cycle!;
 source.coffeeHistory = { participants: source.participants, interactions: source.interactions, sources: source.sources, transitions: [] };

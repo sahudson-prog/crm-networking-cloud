@@ -10,7 +10,6 @@ import { readAllActiveContacts } from "../lib/cloudData";
 import { readPlanningReferral } from "../lib/planningReferralRead";
 import type { TrackingSnapshot } from "../lib/trackingModel";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
-import { StatusBadge } from "./StatusBadge";
 import { Button } from "./ui/Button";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -72,31 +71,33 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const emailHref = card.kind === "thank" && card.email ? "mailto:" + encodeURIComponent(card.email) + "?subject=" + subject : null;
     const whatsappHref = card.kind === "thank" && card.whatsapp ? "https://wa.me/" + card.whatsapp : null;
     const chooseChannel = Boolean(emailHref && whatsappHref);
+    const channelOptionsId = "planning-channels-" + contact.id;
     return <li key={card.id} className="planning-recommendation">
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
-        <div className="planning-recommendation-name"><Link href={href}>{contact.display_name}</Link><StatusBadge status={contact.networking_status}/></div>
+        <h4 className="planning-recommendation-name">{card.kind === "thank" ? contact.display_name : <Link href={href}>{contact.display_name}</Link>}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
         <p>{card.kind === "thank"
-          ? "Tuviste un café el " + formatter.format(new Date(card.when)) + ". Si todavía no agradeciste, escríbele."
+          ? "Café del " + formatter.format(new Date(card.when)) + " sin agradecimiento registrado."
           : card.count > 1
-            ? "Registraste " + card.count + " referidos de este contacto con datos para contactarlos. Empieza por " + card.referral.referredName + "."
-            : "Registraste a " + card.referral.referredName + " como referido de este contacto. Ya tienes cómo contactarle; falta vincular su ficha."}</p>
+            ? card.count + " referidos con datos de contacto. Empieza por " + card.referral.referredName + "."
+            : "Registraste a " + card.referral.referredName + " como su referido. Falta vincular su ficha."}</p>
       </div>
       <div className="planning-recommendation-action">
         {card.kind === "thank" ? <>
           {chooseChannel
-            ? <Button tone="secondary" aria-expanded={expanded === card.id} onClick={() => setExpanded(expanded === card.id ? null : card.id)}>Agradecer</Button>
-            : <a className="button secondary planning-recommendation-link" href={emailHref ?? whatsappHref ?? href}
+            ? <Button className="planning-recommendation-primary" aria-expanded={expanded === card.id} aria-controls={channelOptionsId}
+                onClick={() => setExpanded(expanded === card.id ? null : card.id)}>Agradecer</Button>
+            : <a className="button secondary planning-recommendation-primary planning-recommendation-link" href={emailHref ?? whatsappHref ?? href}
               target={whatsappHref ? "_blank" : undefined} rel={whatsappHref ? "noreferrer" : undefined}>Agradecer</a>}
-          {!chooseChannel && <Link className="planning-recommendation-ficha" href={href}>Marcar en ficha</Link>}
-          {expanded === card.id && <div className="planning-recommendation-options">
-            {card.email && <a href={"mailto:" + encodeURIComponent(card.email) + "?subject=" + subject}>Redactar correo</a>}
-            {card.whatsapp && <a href={"https://wa.me/" + card.whatsapp} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
-            <Link href={href}>Abrir ficha para marcar el agradecimiento</Link>
-            <small>Abrir el canal no marca el agradecimiento.</small>
+          {chooseChannel && <div id={channelOptionsId} className="planning-recommendation-options" hidden={expanded !== card.id}>
+            {emailHref && <a href={emailHref}>Redactar correo</a>}
+            {whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
           </div>}
-        </> : <Button tone="secondary" disabled={pending} onClick={() => void editReferral(card)}>{card.matchId ? "Vincular contacto" : "Incorporar referido"}</Button>}
+          <Link className="planning-recommendation-ficha" href={href}>Marcar agradecimiento en ficha</Link>
+        </> : <Button className="planning-recommendation-primary" disabled={pending} onClick={() => void editReferral(card)}>
+          {card.matchId ? "Vincular contacto" : "Incorporar referido"}
+        </Button>}
       </div>
     </li>;
   }

@@ -541,12 +541,60 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await recommendations.locator(".planning-recommendation").count(), 2);
     assert.equal(await page.getByText(/ltimo contacto con Headhunters/).count(), 0);
     assert.equal(await page.getByRole("button", { name:"Asignar industrias" }).count(), 0);
-    assert.deepEqual(await week.locator(".planning-week-day > time").evaluateAll(nodes => nodes.map(n=>n.dateTime)),
-      ["2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04"]);
-    assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"), "2026-10-30");
-    await week.getByText("Julia Mardones Gil").waitFor();
-    const draft = new URL(await week.locator(".planning-week-day").first().locator(".planning-week-day-create").getAttribute("href"));
-    assert.equal(draft.searchParams.get("dates"), "20261029/20261030");
+    const selectors = week.getByRole("button", { name:/^Elegir/ });
+    const dates = () => week.locator(".planning-week-date time").evaluateAll(nodes => nodes.map(n=>n.dateTime));
+    const schedule = week.getByRole("link", { name:/Agendar caf. en Google Calendar para/ });
+    const draftDate = async () => new URL(await schedule.getAttribute("href")).searchParams.get("dates");
+    const weekend = week.getByRole("button", { name:"Mostrar fin de semana" });
+    const back = week.getByRole("button", { name:"Semana anterior" });
+    const next = week.getByRole("button", { name:"Semana siguiente" });
+    assert.equal(await weekend.getAttribute("aria-pressed"),"false");
+    assert(await back.isDisabled());
+    assert.deepEqual(await dates(),["2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04"]);
+    assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-30");
+    assert.equal(await week.locator(".planning-week-day").first().getByRole("button",{name:/^Elegir/}).count(),0);
+    assert.equal(await selectors.count(),4);
+    assert.equal(await schedule.count(),1);
+    assert.equal(await selectors.first().getAttribute("aria-pressed"),"true");
+    assert.equal(await draftDate(),"20261030/20261031");
+    assert.equal(await week.getByText("1 cita de fin de semana oculta.").count(),1);
+    assert.equal(await week.getByText("Julia Mardones Gil").count(),0);
+    await weekend.press("Enter");
+    assert.equal(await weekend.getAttribute("aria-pressed"),"true");
+    assert.deepEqual(await dates(),["2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04"]);
+    await selectors.nth(1).press("Enter");
+    assert.equal(await selectors.first().getAttribute("aria-pressed"),"false");
+    assert.equal(await selectors.nth(1).getAttribute("aria-pressed"),"true");
+    assert.equal(await draftDate(),"20261031/20261101");
+    assert.match(await schedule.getAttribute("aria-label"),/31 de octubre de 2026/);
+    const event = week.getByRole("button", { name:/Ver cita: .*Julia Mardones Gil/ });
+    await event.press("Enter");
+    const eventDetail = page.getByRole("dialog", { name:"Detalle de la cita" });
+    await eventDetail.waitFor();
+    await eventDetail.getByText("Julia Mardones Gil").waitFor();
+    assert.equal(await eventDetail.getByText("Ver ficha", { exact:true }).getAttribute("aria-disabled"),"true"); // Fixture blocks navigation outside the route.
+    assert(await eventDetail.evaluate(el => el.getBoundingClientRect().right <= innerWidth + 1 && el.getBoundingClientRect().left >= -1));
+    await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-cita-popover.png") });
+    await page.keyboard.press("Escape");
+    await eventDetail.waitFor({state:"hidden"});
+    assert(await event.evaluate(el => el === document.activeElement));
+    assert.equal(await draftDate(),"20261031/20261101");
+    await weekend.click();
+    assert.equal(await draftDate(),"20261030/20261031");
+    await next.press("Enter");
+    assert.equal(await draftDate(),"20261105/20261106");
+    assert(await back.isEnabled());
+    assert.equal(await week.getByText("1 cita de fin de semana oculta.").count(),1);
+    await weekend.click();
+    assert.equal(await event.count(),1);
+    await next.click();
+    assert.equal(await draftDate(),"20261112/20261113");
+    await back.click();
+    await back.click();
+    assert(await back.isDisabled());
+    assert.equal(await draftDate(),"20261030/20261031");
+    await weekend.click();
+
     const [top,left,right] = await Promise.all([week.boundingBox(),recommendations.boundingBox(),priorities.boundingBox()]);
     assert(top.y + top.height <= left.y + 1);
     assert(top.y + top.height <= right.y + 1);
@@ -559,6 +607,11 @@ async function verifyFullPlanning(browser, url, width) {
       assert(await week.locator(".planning-week-scroll").evaluate(el => el.scrollWidth > el.clientWidth));
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    const ctas = await recommendations.locator(".planning-recommendation-primary").evaluateAll(elements =>
+      elements.map(element => element.getBoundingClientRect().toJSON()));
+    assert.equal(ctas.length, 2);
+    if (width >= 900) assert(Math.abs(ctas[0].x - ctas[1].x) <= 1 && Math.abs(ctas[0].width - ctas[1].width) <= 1);
+    assert(ctas.every(cta => cta.height >= 44 && cta.right <= width + 1));
     const thanks = recommendations.getByRole("button", { name:"Agradecer", exact:true });
     await thanks.click();
     const email = recommendations.locator('a[href^="mailto:"]');
@@ -566,7 +619,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert(decodeURIComponent(await email.getAttribute("href")).startsWith("mailto:qa-fernanda@planificar-qa.example"));
     assert.equal(await recommendations.locator(".planning-recommendation").count(), 2);
     await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar.png") });
-    assert.match(await recommendations.getByRole("region", { name:"Esta semana" }).innerText(), /Registraste 2 referidos/);
+    assert.match(await recommendations.getByRole("region", { name:"Esta semana" }).innerText(), /2 referidos con datos de contacto/);
     await recommendations.getByRole("button", { name:"Incorporar referido", exact:true }).click();
     const referralEditor = page.getByRole("dialog", { name:"Editor de referidos simulado" });
     await referralEditor.getByText("Cristóbal Torres Rojas").waitFor();
@@ -575,7 +628,7 @@ async function verifyFullPlanning(browser, url, width) {
     const directThanks = recommendations.getByRole("link", { name:"Agradecer", exact:true });
     await directThanks.waitFor();
     assert(decodeURIComponent(await directThanks.getAttribute("href")).startsWith("mailto:qa-fernanda@planificar-qa.example"));
-    assert.equal(await recommendations.getByText("Marcar en ficha", { exact:true }).getAttribute("aria-disabled"), "true"); // Navigation outside the fixture is blocked.
+    assert.equal(await recommendations.getByText("Marcar agradecimiento en ficha", { exact:true }).getAttribute("aria-disabled"), "true"); // Navigation outside the fixture is blocked.
     await page.goto(route+"&empty");
     await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
     assert.equal(await recommendations.locator(".planning-recommendation").count(), 0);
@@ -585,6 +638,13 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await recommendations.locator(".planning-recommendation").count(), 0);
     assert.equal(await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").count(), 0);
     assert.deepEqual(errors, []);
+    await page.clock.setFixedTime(new Date("2026-10-31T16:00:00Z"));
+    await page.goto(route+"&todayWeekend");
+    await weekend.waitFor();
+    assert.equal(await weekend.getAttribute("aria-pressed"),"false");
+    assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-31");
+    assert.equal(await draftDate(),"20261031/20261101");
+    await event.waitFor();
     console.log("PASS", width, "Mi semana > A quién contactar + Prioridades; reales en frontera sintética, fechas CL, tarjetas, acción, vacío/error, sin red externa");
   } finally {
     if (errors.length) console.error(errors.slice(0, 3));
@@ -601,7 +661,7 @@ async function main() {
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
   const browser = await chromium.launch({ channel: fullPlanning ? "msedge" : "chrome", headless: true });
   try {
-    if (fullPlanning) { for (const width of [1440, 390]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
+    if (fullPlanning) { for (const width of [1440, 1100, 390, 320]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();
     server.close();
