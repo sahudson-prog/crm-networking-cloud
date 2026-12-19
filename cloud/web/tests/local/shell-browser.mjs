@@ -82,15 +82,23 @@ if(mokaOnly){
    await large.waitFor();
    assert.equal(await page.getByRole('region',{name:'Coach IA'}).count(),1);
    assert.equal(await panel.getByRole('button',{name:'Configurar automatizaciones'}).count(),1);
-   assert.equal(await large.evaluate(el=>getComputedStyle(el).animationName),'coach-moka-blink');
+   assert.equal(await large.evaluate(el=>getComputedStyle(el).animationName),'coach-moka-breathe, coach-moka-blink');
    const blink=await large.evaluate(el=>{
-     const anim=el.getAnimations()[0];anim.pause();
-     return [0,6800,6950,7100,15000,15360,15500].map(time=>{
+     const anim=el.getAnimations().find(animation=>animation.animationName==='coach-moka-blink');anim.pause();
+     return [0,3700,3900,4180,12090,12300,12600].map(time=>{
        anim.currentTime=time;
        return parseFloat(getComputedStyle(el).backgroundPositionX);
      });
    });
    assert.deepEqual(blink,[0,0,40,0,0,40,0]);
+   const lean=await large.evaluate(el=>{
+     const anim=el.getAnimations().find(animation=>animation.animationName==='coach-moka-breathe');anim.pause();
+     return [0,1984,4464,8184,10292].map(time=>{
+       anim.currentTime=time;
+       return parseFloat(getComputedStyle(el).rotate);
+     });
+   });
+   assert.deepEqual(lean,[0,2.2,0,-1.5,0]);
    const group=panel.locator('.coach-group-title').first();
    await group.hover();
    const mouth=large.locator('.coach-moka-speech');
