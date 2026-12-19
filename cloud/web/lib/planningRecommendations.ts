@@ -6,16 +6,55 @@ import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
 
 const hour = 3_600_000;
 const day = 24 * hour;
+const freshCoffeeWindow = 48 * hour;
+const thankFollowupWindow = 7 * day;
+const referralFollowupWindow = 14 * day;
+const planLimits = { today: 3, week: 4 } as const;
 
 export type PlanningReferral = ContactReferralRow & { createdAt: string };
-export type PlanningRecommendation =
-  | { kind: "thank"; id: string; contact: ContactRow; when: string; rank: number; at: number; email?: string; whatsapp?: string }
-  | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; rank: number; at: number; count: number; matchId: string | null };
+type Importance = {
+  level: "high" | "medium" | "base";
+  opportunityStage: number;
+  inPriority: boolean;
+};
+type Urgency =
+  | { level: "today"; reason: "fresh_coffee" }
+  | { level: "week"; reason: "coffee_followup" | "referral_ready" };
+
+export type PlanningRecommendation = { urgency: Urgency; importance: Importance } & (
+  | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; email?: string; whatsapp?: string }
+  | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; at: number; count: number; matchId: string | null }
+);
+
+function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number, now: number): Urgency | null {
+  const age = now - at;
+  if (!Number.isFinite(age) || age < 0) return null;
+  if (kind === "referral") {
+    return age <= referralFollowupWindow ? { level: "week", reason: "referral_ready" } : null;
+  }
+  if (age <= freshCoffeeWindow) return { level: "today", reason: "fresh_coffee" };
+  return age <= thankFollowupWindow ? { level: "week", reason: "coffee_followup" } : null;
+}
+
+function recommendationImportance(opportunityStage: number, inPriority: boolean): Importance {
+  return { level: opportunityStage >= 3 ? "high" : opportunityStage > 0 || inPriority ? "medium" : "base",
+    opportunityStage, inPriority };
+}
+
+const importanceOrder: Record<Importance["level"], number> = { high: 3, medium: 2, base: 1 };
+const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendation) =>
+  importanceOrder[b.importance.level] - importanceOrder[a.importance.level]
+  || b.importance.opportunityStage - a.importance.opportunityStage
+  || Number(b.importance.inPriority) - Number(a.importance.inPriority)
+  || b.at - a.at || a.id.localeCompare(b.id);
 
 /** Explain the recorded evidence and the next action without implying that the user did not act. */
 export function planningRecommendationReason(card: PlanningRecommendation, formatDate: (when: string) => string, hasVisibleMatch = false) {
   if (card.kind === "thank") {
-    return "Tuviste un café el " + formatDate(card.when) + ". Si aún no agradeciste, escríbele mientras la conversación está fresca. Si ya lo hiciste, regístralo.";
+    const action = card.urgency.reason === "fresh_coffee"
+      ? "Si aún no agradeciste, escríbele mientras la conversación está fresca."
+      : "Si aún no agradeciste, retoma algo de la conversación para darle continuidad al vínculo.";
+    return "Tuviste un café el " + formatDate(card.when) + ". " + action + " Si ya lo hiciste, regístralo.";
   }
   const name = card.referral.referredName.trim();
   if (hasVisibleMatch) {
@@ -102,7 +141,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
   for (const referral of referrals) {
     const at = instant(referral.createdAt);
     if (referral.status !== "active" || referral.linkedContactId || !referral.referredName.trim() || !hasReferralChannel(referral)
-      || !Number.isFinite(at) || at < start || at > now || now - at > 14 * day) continue;
+      || at < start || !recommendationUrgency("referral", at, now)) continue;
     const list = referralsByContact.get(referral.referredByContactId) ?? [];
     list.push(referral);
     referralsByContact.set(referral.referredByContactId, list);
@@ -113,8 +152,9 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     if (!contact.is_active || !contact.networking_focus || !tracked?.networking_focus || status !== tracked.networking_status
       || !contact.display_name.trim() || (status !== "Cita concretada" && status !== "Agradecimiento enviado")) continue;
     const opportunity = opportunities.get(id) ?? 0;
+    let thank: Extract<PlanningRecommendation, { kind: "thank" }> | undefined;
     if (contact.is_headhunter && opportunity < 3) continue;
-    const rank = opportunity * 2 + Number(priorityContacts.has(id));
+    const importance = recommendationImportance(opportunity, priorityContacts.has(id));
     if (status === "Cita concretada") {
       const chosen = meetingsByContact.get(id);
       const appointmentId = chosen?.size === 1 ? [...chosen][0] : undefined;
@@ -126,14 +166,18 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       const end = !temporal?.end?.ambiguity && typeof recordedEnd === "string" ? instant(recordedEnd) : NaN;
       const email = contact.contact_emails?.map(row => emailValue(row.email)).find(Boolean);
       const whatsapp = contact.contact_phones?.map(row => whatsappPhoneForLink(row.phone)).find(Boolean);
-      if (meeting?.occurred_at && coffeeEligibility(meeting, sourcesByInteraction.get(meeting.id) ?? []) === "valid"
+      const urgency = recommendationUrgency("thank", at, now);
+      if (urgency && meeting?.occurred_at && coffeeEligibility(meeting, sourcesByInteraction.get(meeting.id) ?? []) === "valid"
         && !temporal?.allDay && /^\d{4}-\d{2}-\d{2}T/i.test(meeting.occurred_at)
-        && Number.isFinite(at) && at >= start && at < now && now - at <= 48 * hour
+        && at >= start && at < now
         && (!Number.isFinite(end) || (end <= now && end <= marked))
         && transition?.next_status === status && marked >= at && marked <= now
         && (latestMessages.get(id) ?? -Infinity) <= at && (email || whatsapp)) {
-        today.push({ kind: "thank", id: "thank:" + id + ":" + meeting.id + ":" + transition.id, contact, rank, at, when: meeting.occurred_at, email, whatsapp });
-        continue;
+        thank = { kind: "thank", id: "thank:" + id + ":" + meeting.id + ":" + transition.id, contact, urgency, importance, at, when: meeting.occurred_at, email, whatsapp };
+        if (urgency.level === "today") {
+          today.push(thank);
+          continue;
+        }
       }
     }
     const children = referralsByContact.get(id)?.flatMap(referral => {
@@ -142,9 +186,20 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       return [{ referral, matchId: matches[0]?.id ?? null }];
     }).sort((a,b) => instant(b.referral.createdAt) - instant(a.referral.createdAt) || a.referral.id.localeCompare(b.referral.id));
     const first = children?.[0];
-    if (first && children) week.push({ kind: "referral", id: "referral:" + id + ":" + first.referral.id, contact, rank,
-      at: instant(first.referral.createdAt), referral: first.referral, count: children.length, matchId: first.matchId });
+    if (first && children) {
+      const at = instant(first.referral.createdAt);
+      const urgency = recommendationUrgency("referral", at, now);
+      if (urgency) {
+        // In Week, a usable referral opens a new contact; prefer it to a coffee already outside its timely window.
+        week.push({ kind: "referral", id: "referral:" + id + ":" + first.referral.id, contact, urgency, importance,
+          at, referral: first.referral, count: children.length, matchId: first.matchId });
+        continue;
+      }
+    }
+    if (thank) week.push(thank);
   }
-  const sort = (a: PlanningRecommendation, b: PlanningRecommendation) => b.rank - a.rank || b.at - a.at || a.id.localeCompare(b.id);
-  return { today: today.sort(sort).slice(0, 3), week: week.sort(sort).slice(0, 4) };
+  return {
+    today: today.sort(compareWithinSection).slice(0, planLimits.today),
+    week: week.sort(compareWithinSection).slice(0, planLimits.week)
+  };
 }

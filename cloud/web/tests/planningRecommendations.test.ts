@@ -139,3 +139,52 @@ test("referral copy explains linking, grouping and why a duplicate check is need
   const [grouped] = planningRecommendations(snapshot, contacts, [first, referral("2", a.id)], [], now).week;
   assert.match(planningRecommendationReason(grouped, () => ""), /2 referidos con datos de contacto sin vincular.*Empieza por Isidora Mella Rojas/);
 });
+
+test("the same coffee recommendation naturally moves from today to week and expires", () => {
+  const contacts = [contact("one")];
+  const { snapshot } = fixture(contacts);
+  const time = Date.parse(yesterday);
+  const hour = 3_600_000;
+  const result = (elapsed: number) => planningRecommendations(snapshot, contacts, [], [], time + elapsed);
+  const today = result(48 * hour).today[0];
+  assert.deepEqual(today.urgency, { level: "today", reason: "fresh_coffee" });
+  const later = result(48 * hour + 1);
+  assert.equal(later.today.length, 0);
+  assert.equal(later.week[0].id, today.id);
+  assert.equal(later.week[0].importance.level, "base");
+  assert.match(planningRecommendationReason(later.week[0], () => "18 dic."), /darle continuidad/);
+  assert.equal(result(7 * 24 * hour + 1).week.length, 0);
+});
+
+test("active opportunity stage changes importance and order, not urgency; resolved referrals disappear", () => {
+  const a = contact("a", "Agradecimiento enviado"), b = contact("b", "Agradecimiento enviado");
+  const contacts = [a, b];
+  const { snapshot } = fixture(contacts);
+  const refs = [referral("r-a", a.id), referral("r-b", b.id, { createdAt: new Date(now - 1000).toISOString() })];
+  const result = () => planningRecommendations(snapshot, contacts, refs, [], now);
+  assert.equal(result().week[0].contact.id, b.id);
+  snapshot.opportunities.push({id:"opp",stage:"in_process",situation:"active",result:null,contact_ids:[a.id],objective_ids:[]});
+  const cards = result();
+  assert.equal(cards.today.length, 0);
+  assert.equal(cards.week[0].contact.id, a.id);
+  assert.equal(cards.week[0].importance.level, "high");
+  assert.equal(cards.week[0].urgency.level, "week");
+  snapshot.opportunities[0].result = "not_selected";
+  assert.equal(result().week[0].contact.id, b.id);
+  refs[1].linkedContactId = a.id;
+  assert.deepEqual(result().week.map(card => card.contact.id), [a.id]);
+  assert.equal(planningRecommendations(snapshot, contacts, refs, [], Date.parse(yesterday) + 14 * 86_400_000 + 1).week.length, 0);
+});
+
+test("a ready referral replaces a late coffee follow-up without filling both slots", () => {
+  const a = contact("one");
+  const contacts = [a];
+  const { snapshot } = fixture(contacts);
+  const refs = [referral("r", a.id)];
+  const fresh = planningRecommendations(snapshot, contacts, refs, [], now);
+  assert.equal(fresh.today[0].kind, "thank");
+  assert.equal(fresh.week.length, 0);
+  const after = planningRecommendations(snapshot, contacts, refs, [], now + 48 * 3_600_000);
+  assert.equal(after.today.length, 0);
+  assert.deepEqual(after.week.map(item => item.kind), ["referral"]);
+});
