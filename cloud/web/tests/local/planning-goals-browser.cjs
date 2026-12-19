@@ -628,8 +628,9 @@ async function verifyFullPlanning(browser, url, width) {
     const weekCard = recommendations.getByRole("region", { name:"Esta semana", exact:true }).locator(".planning-recommendation");
     const write = todayCard.getByRole("button", {name:"Escribir",exact:true});
     const register = todayCard.getByRole("button", {name:"Ya lo hice",exact:true});
-    assert.equal(await todayCard.getByRole("heading",{name:"Agradece el café con Fernanda"}).count(),1);
-    assert.match(await todayCard.locator(".planning-recommendation-clock").innerText(), /En Hoy hasta.*Aviso hasta/);
+    assert.equal(await todayCard.getByRole("heading",{name:"Fernanda Soto Neira",exact:true}).count(),1);
+    assert.match(await todayCard.innerText(), /Agradece el café con Fernanda/);
+    assert.doesNotMatch(await todayCard.innerText(), /En Hoy hasta|Aviso hasta/);
     assert.equal(await todayCard.getByRole("button").count(),2);
     assert.equal(await todayCard.getByRole("link").count(),0);
     await write.click();

@@ -54,21 +54,17 @@ export function planningRecommendationCopy(card: PlanningRecommendation, now: nu
     const days = Math.max(0, Math.floor((now - card.at) / day));
     const age = days === 0 ? "Se reunieron hace menos de un día" : days === 1 ? "Se reunieron hace un día" : "Se reunieron hace " + days + " días";
     return {
-      title: "Agradece el café con " + firstName,
+      action: "Agradece el café con " + firstName,
       reason: age + (card.urgency.reason === "fresh_coffee"
         ? ". Escríbele mientras la conversación está fresca."
         : ". Retoma algo de la conversación para no perder el hilo."),
-      todayUntil: card.urgency.level === "today" ? card.at + freshCoffeeWindow : null,
-      expiresAt: card.at + thankFollowupWindow,
     };
   }
   const name = card.referral.referredName.trim();
   return {
-    title: "Suma a " + name + " a tu red",
+    action: "Suma a " + name + " a tu red",
     reason: firstName + (card.count > 1 ? " te recomendó a " + card.count + " personas. Empieza por aquí y menciona su nombre al escribirle." :
       " te recomendó a esta persona. Menciona su nombre al escribirle para abrir la conversación."),
-    todayUntil: null,
-    expiresAt: card.at + referralFollowupWindow,
   };
 }
 

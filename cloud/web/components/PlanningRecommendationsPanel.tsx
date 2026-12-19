@@ -42,9 +42,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
 
   const cards = !busy && !failed && snapshot && details && referrals
     ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants) : null;
-  const zone = snapshot?.cycle?.timezone_name || "America/Santiago";
-  const formatter = new Intl.DateTimeFormat("es-CL", { timeZone: zone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-
   function returnFocus() {
     const button = opener.current;
     opener.current = null;
@@ -106,18 +103,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const email = card.kind === "thank" && card.email ? "mailto:" + encodeURIComponent(card.email)
       + "?subject=" + encodeURIComponent(thanksSubject) + "&body=" + encodeURIComponent(thanksMessage) : null;
     const whatsapp = card.kind === "thank" && card.whatsapp ? "https://wa.me/" + card.whatsapp + "?text=" + encodeURIComponent(thanksMessage) : null;
-    const time = (at: number) => <time dateTime={new Date(at).toISOString()}>{formatter.format(at)}</time>;
     const matchExpanded = openMatch === card.id;
     return <li key={card.id} className="planning-recommendation">
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
-        <h4 className="planning-recommendation-name">{copy.title}</h4>
-        <p>{copy.reason}</p>
-        <span className="planning-recommendation-meta">{joinCompact([contact.display_name, subtitle])}</span>
-        <small className="planning-recommendation-clock">
-          {copy.todayUntil !== null && <>En Hoy hasta {time(copy.todayUntil)} · </>}
-          Aviso hasta {time(copy.expiresAt)}
-        </small>
+        <h4 className="planning-recommendation-name">{contact.display_name}</h4>
+        {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
+        <p>{copy.action}. {copy.reason}</p>
         {candidate && match && <p className="planning-recommendation-match-evidence">
           Ya tienes a <strong>{candidate.display_name}</strong>{candidateContext ? " · " + candidateContext : ""}.
           {match.email && <> Correo: <strong>{match.email}</strong>.</>}

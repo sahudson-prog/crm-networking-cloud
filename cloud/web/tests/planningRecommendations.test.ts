@@ -118,16 +118,15 @@ test("a headhunter needs an attached open process, not the job title or a focus 
   assert.equal(planningRecommendations(snapshot, contacts, [], [], now).today.length,1);
 });
 
-test("coffee card leads with the action, shows its context and shares the exact recommendation windows", () => {
+test("coffee recommendation message explains the action and context without displaying a deadline", () => {
   const a = contact("one");
   const snapshot = fixture([a]).snapshot;
   const card = planningRecommendations(snapshot, [a], [], [], now).today[0];
   const copy = planningRecommendationCopy(card, now);
-  assert.equal(copy.title, "Agradece el café con Antonia");
+  assert.equal(copy.action, "Agradece el café con Antonia");
   assert.match(copy.reason, /hace un día.*conversación está fresca/);
   assert.doesNotMatch(copy.reason, /ya lo hiciste|no cuenta/);
-  assert.equal(copy.todayUntil, card.at + 48 * 3_600_000);
-  assert.equal(copy.expiresAt, card.at + 7 * 86_400_000);
+  assert.deepEqual(Object.keys(copy), ["action", "reason"]);
 });
 
 test("referral copy gives the reason to act and reveals only the field that matched", () => {
@@ -137,9 +136,8 @@ test("referral copy gives the reason to act and reveals only the field that matc
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas", referredEmail: "target@example.com", referredPhone: "+56900000000"});
   const [card] = planningRecommendations(snapshot, contacts, [first], [], now).week;
   const copy = planningRecommendationCopy(card, now);
-  assert.equal(copy.title, "Suma a Isidora Mella Rojas a tu red");
+  assert.equal(copy.action, "Suma a Isidora Mella Rojas a tu red");
   assert.match(copy.reason, /Antonia te recomendó.*abrir la conversación/);
-  assert.equal(copy.expiresAt, card.at + 14 * 86_400_000);
   assert.deepEqual(referralMatchEvidence(first, b), { email: "target@example.com", phone: undefined });
   assert.deepEqual(referralMatchEvidence(first, {...b, contact_emails: [], contact_phones: [{phone: "+56900000000"}]}),
     { email: undefined, phone: "+56900000000" });
@@ -161,8 +159,6 @@ test("the same coffee recommendation naturally moves from today to week and expi
   assert.equal(later.week[0].importance.level, "base");
   const copy = planningRecommendationCopy(later.week[0], time + 6 * 86_400_000);
   assert.match(copy.reason, /hace 6 días.*no perder el hilo/);
-  assert.equal(copy.todayUntil, null);
-  assert.equal(copy.expiresAt, time + 7 * 86_400_000);
   assert.equal(result(7 * 24 * hour + 1).week.length, 0);
 });
 
