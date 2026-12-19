@@ -45,10 +45,15 @@ test('hero compositions isolate real UI without changing production component st
  assert.match(css,/\.product-inicio .*width: 940px; transform: scale\(1.3\)/);
  assert.match(css,/\.product-stage .*width: 1280px; height: 700px/);
 });
-test('landing Coach has a static open smile without changing the real Coach',()=>{
- const mouth='.product-coach .coach-bot-mouth { height: 9px; bottom: 8px; border-radius: 0 0 10px 10px; }';
- assert.ok(read('tests/local/landing-compositions.css').includes(mouth));
- assert.ok(read('public/landing/coach.svg').includes(mouth));
+test('landing uses the same explicit speaking mouth as the app in a static Moka pose',()=>{
+ const asset=read('public/landing/coach.svg'), avatar=read('components/CoachMokaAvatar.tsx');
+ const path=avatar.match(/<path d="([^"]+)"/)?.[1];
+ assert.ok(path && asset.includes(path));
+ assert.match(asset, /<div class="coach-bot" data-coach-avatar="moka">/);
+ assert.match(asset, /class="coach-moka-speech" data-still="true"/);
+ assert.match(asset, /background: url\("data:image\/webp;base64,/);
+ assert.doesNotMatch(asset, /<div class="coach-bot-antenna"/);
+ assert.match(read('styles/coach-moka.css'), /coach-moka-speak 1\.32s cubic-bezier/);
  assert.match(read('styles/components.css'), /\.coach-bot-mouth \{[^}]*height: 2px;/);
 });
 

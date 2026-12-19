@@ -8,7 +8,7 @@ components at baseline `6ab1913b8412229ffa8ce550b3f39ff888331a40`.
   `StatusBoardCard`, and `NETWORKING_STATUSES`. The composition isolates the
   first three columns with a slight stagger and removes the workspace panel.
 - `coach.svg`: `CoachModule` in suggestions mode; four synthetic status-change
-  recommendations. The production state/evidence JSON format is used.
+  recommendations. The production state/evidence JSON format is used. The approved slide is preserved verbatim apart from the speaking Moka and its scoped styles; the renderer embeds the existing sprite and reuses the runtime mouth path.
 - `inicio.svg` (INT-01): real `GamificationPanel` with a complete synthetic
   route and values calculated by `buildGamification`. Only Cifras, Metas and
   Racha appear: one floating upper block and two lower blocks. No page shell,
@@ -31,8 +31,7 @@ embedded using existing PostCSS/parser dependencies; responsive rules are
 omitted to freeze the source composition at 1280 x 700. Nested SVG elements
 retain their namespace. `landing-compositions.css` adds capture-only cropping,
 scaling and soft shadows; it never changes the private application styles.
-The stage and removed panel backgrounds are transparent. No bitmap screenshot,
-scripts, sessions or backend data are embedded. Keep the generated HTML for
+The stage and removed panel backgrounds are transparent. No bitmap screenshot, scripts, sessions or backend data are embedded. The Coach sprite is a self-contained decorative asset. Keep the generated HTML for
 inspection and review the SVGs as images in the integrated browser, including
 the actual landing at mobile widths. Assets must be regenerated after relevant
 UI changes; they do not update automatically with the product.

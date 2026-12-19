@@ -101,17 +101,20 @@ if(mokaOnly){
    assert.deepEqual(lean,[0,2.2,0,-1.5,0]);
    const group=panel.locator('.coach-group-title').first();
    await group.hover();
-   const mouth=large.locator('.coach-moka-speech');
+   const mouth=large.locator('.coach-moka-speech path');
    await mouth.waitFor();
    const mouthFrames=await mouth.evaluate(el=>{
      const anim=el.getAnimations()[0];anim.pause();
      if(anim.effect.getComputedTiming().iterations!==1) throw new Error('Speech must not loop');
-     return [0,115,310,515,1150].map(time=>{
+     return [0,80,158.4,567.6,1320].map(time=>{
        anim.currentTime=time;
        return Number(getComputedStyle(el).opacity);
      });
    });
-   assert.deepEqual(mouthFrames,[0,1,0,1,0]);
+   assert.equal(mouthFrames[0],0);
+   assert(mouthFrames[1]>0 && mouthFrames[1]<1);
+   assert(mouthFrames[2]>.98 && mouthFrames[3]>.98);
+   assert.equal(mouthFrames[4],0);
    const beforeExpand=await mouth.elementHandle();
    await group.press('Enter');
    await page.waitForFunction(el=>!el.isConnected,beforeExpand);

@@ -32,12 +32,10 @@
 .coach-moka-speech {
   display: none;
   position: absolute;
-  left: 40%;
-  top: 42.76%;
-  width: 13.333%;
-  height: 11.84%;
-  background: url("/brand/coach-moka-speech.webp") no-repeat center / 100% 100%;
-  mask: radial-gradient(ellipse, #000 53%, transparent 73%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .shell-coach-popover[data-state="open"] .coach-moka-full {
@@ -46,8 +44,13 @@
   }
   .coach-moka-speech {
     display: block;
+  }
+  .coach-moka-speech path {
     opacity: 0;
-    animation: coach-moka-speak 1.05s steps(1, end) 1;
+    transform: scaleY(.32);
+    transform-box: fill-box;
+    transform-origin: 50% 18%;
+    animation: coach-moka-speak 1.32s cubic-bezier(.42, 0, .24, 1) 1;
   }
 }
 /* Two small, asymmetric shifts of weight, with room to rest between them. */
@@ -62,6 +65,10 @@
   45.7% { background-position-x: 40%; }
 }
 @keyframes coach-moka-speak {
-  0%, 28%, 62%, 91%, 100% { opacity: 0; }
-  8%, 46%, 75% { opacity: 1; }
+  0%, 100% { opacity: 0; transform: scaleY(.32); }
+  12% { opacity: 1; transform: scaleY(.86); }
+  25% { opacity: .48; transform: scaleY(.56); }
+  43% { opacity: 1; transform: scaleY(1); }
+  62% { opacity: .56; transform: scaleY(.58); }
+  77% { opacity: .92; transform: scaleY(.83); }
 }
