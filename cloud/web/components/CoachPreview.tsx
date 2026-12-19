@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { CoachFace } from "./CoachIcon";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TodoRow } from "../lib/readModel";
 import type { InteractionRow } from "../lib/readModel";
@@ -607,5 +608,3 @@ function todoTime(todo: Pick<TodoRow, "created_at">) {
   const time = new Date(todo.created_at).getTime();
   return Number.isNaN(time) ? 0 : time;
 }
-
-export function CoachFace() { return <div className="coach-bot-head"><div className="coach-bot-eye"/><div className="coach-bot-eye"/><div className="coach-bot-mouth"/></div>; }

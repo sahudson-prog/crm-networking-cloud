@@ -1,28 +1,21 @@
 .planning-recommendations-panel { min-width: 0; border-radius: 16px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title { display: flex; align-items: center; gap: 8px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title svg { width: 18px; height: 18px; flex: 0 0 18px; }
-.planning-recommendations-panel h3 { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; background: var(--brand-cream); color: var(--brand-espresso); }
-.planning-recommendations-panel ul { margin: 0; padding: 0; list-style: none; }
-.planning-recommendations-panel section + section { margin-top: 8px; }
-.planning-recommendation { padding: 12px 0; display: grid; grid-template-columns: 36px minmax(0,1fr) minmax(0,158px); gap: 10px; align-items: start; }
-.planning-recommendation + .planning-recommendation { border-top: 1px solid var(--crm-border); }
-.planning-recommendation-avatar { display: grid; place-items: center; width: 36px; height: 36px; background: var(--brand-cream); color: var(--brand-coffee); border-radius: 100%; font-size: 13px; font-weight: 750; margin-top: 1px; }
+.planning-recommendations-panel .panel-title .shell-coach-face { flex: 0 0 24px; }
+.planning-recommendations-panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--brand-espresso); }
+.planning-recommendations-panel ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.planning-recommendations-panel section + section { margin-top: 14px; }
+.planning-recommendation { padding: 10px 12px; display: grid; grid-template-columns: 36px minmax(0,1fr) 112px; gap: 10px; align-items: start; border: 1px solid color-mix(in srgb, var(--brand-coffee) 19%, var(--crm-surface)); border-radius: 12px; background: color-mix(in srgb, var(--brand-cream) 68%, var(--crm-surface)); }
+.planning-recommendation-avatar { display: grid; place-items: center; width: 36px; height: 36px; background: color-mix(in srgb, var(--brand-coffee) 13%, var(--crm-surface)); color: var(--brand-coffee); border-radius: 100%; font-size: 13px; font-weight: 750; margin-top: 1px; }
 .planning-recommendation-name { margin: 0; font-size: 15px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
-.planning-recommendation-name a { color: var(--crm-text); text-decoration: none; }
-.planning-recommendation-name a:hover { text-decoration: underline; }
 .planning-recommendation-meta { display: block; color: var(--crm-muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .planning-recommendation-body p { margin: 5px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.planning-recommendation-action { display: grid; gap: 2px; min-width: 0; justify-items: stretch; }
+.planning-recommendation-action { align-self: center; display: grid; min-width: 0; }
 .planning-recommendation-action .planning-recommendation-primary { display: flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; color: var(--brand-coffee); font-weight: 650; white-space: normal; text-decoration: none; }
 .planning-recommendation-action .planning-recommendation-primary:hover { border-color: var(--brand-coffee); background: var(--brand-cream); }
-.planning-recommendation-options { display: grid; gap: 0; justify-items: start; }
-.planning-recommendation-options[hidden] { display: none; }
-.planning-recommendation-options a, .planning-recommendation-ficha { display: flex; align-items: center; color: var(--brand-coffee); min-height: 32px; line-height: 1.3; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
-.planning-recommendation-ficha { justify-content: center; text-align: center; }
 .planning-recommendations-panel :is(a, button):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
 @media (max-width: 640px) {
-  .planning-recommendation { grid-template-columns: 36px minmax(0,1fr); gap: 8px; }
-  .planning-recommendation-action { grid-column: 2; }
-  .planning-recommendation-ficha { justify-content: start; text-align: left; }
+  .planning-recommendation { grid-template-columns: 36px minmax(0,1fr); gap: 7px 8px; }
+  .planning-recommendation-action { grid-column: 2; justify-self: start; min-width: 112px; max-width: 100%; }
 }

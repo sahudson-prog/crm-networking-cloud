@@ -48,25 +48,27 @@ export function PlanningWeekPanel({ snapshot, details, failed }: { snapshot: Tra
     if (strip.current) strip.current.scrollLeft = 0;
   }
   return <Panel className="planning-week-panel" title="Mi semana" icon={<CalendarDays aria-hidden="true"/>}
-    headerAction={<div className="planning-week-tools">
-      <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
-        aria-label={selected ? "Agendar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Agendar café en Google Calendar"}>
-        Agendar café <ExternalLink size={14} aria-hidden="true"/>
-      </a>
-      <span className="planning-week-draft-label" aria-live="polite">
-        {selected ? (selected === week?.today ? "Hoy · " : "") + shortDay.format(dateAtNoon(selected)) + " · " : ""}Google Calendar
-      </span>
-    </div>}>
-    {failed ? <p role="status" className="planning-week-notice">No pudimos actualizar tus citas.</p> : null}
-    {week && visible.length > 0 ? <>
-      <div className="planning-week-nav">
+    headerAction={<div className="planning-week-header-actions">
+      {week && visible.length > 0 ? <div className="planning-week-nav">
         <div className="planning-week-range">
           <button type="button" aria-label="Semana anterior" disabled={page === 0} onClick={() => navigate(Math.max(0, page - 1))}><ChevronLeft size={17} aria-hidden="true"/></button>
           <span aria-live="polite">{rangeDate.format(dateAtNoon(visible[0].key))} – {rangeDate.format(dateAtNoon(visible[visible.length - 1].key))}</span>
           <button type="button" aria-label="Semana siguiente" onClick={() => navigate(page + 1)}><ChevronRight size={17} aria-hidden="true"/></button>
         </div>
         <button type="button" className="planning-weekend" aria-pressed={showWeekend} onClick={toggleWeekend}>Mostrar fin de semana</button>
+      </div> : null}
+      <div className="planning-week-tools">
+        <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
+          aria-label={selected ? "Agendar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Agendar café en Google Calendar"}>
+          Agendar café <ExternalLink size={14} aria-hidden="true"/>
+        </a>
+        <span className="planning-week-draft-label" aria-live="polite">
+          {selected ? (selected === week?.today ? "Hoy · " : "") + shortDay.format(dateAtNoon(selected)) + " · " : ""}Google Calendar
+        </span>
       </div>
+    </div>}>
+    {failed ? <p role="status" className="planning-week-notice">No pudimos actualizar tus citas.</p> : null}
+    {week && visible.length > 0 ? <>
       {!failed && hidden > 0 ? <p className="planning-week-notice" role="status">
         {hidden === 1 ? "1 cita de fin de semana oculta." : hidden + " citas de fin de semana ocultas."}
       </p> : null}

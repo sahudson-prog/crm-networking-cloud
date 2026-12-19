@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users } from "lucide-react";
+import { CompactCoachFace } from "./CoachIcon";
 import Link from "next/link";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
@@ -21,7 +21,6 @@ type Props = {
 
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, onRetry }: Props) {
   const [now, setNow] = useState(() => Date.now());
-  const [expanded, setExpanded] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ card: Extract<PlanningRecommendation, {kind: "referral"}>; contacts: DashboardDetails["contacts"] } | null>(null);
   const [pending, setPending] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -67,42 +66,27 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const subtitle = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
     const href = "/contactos?contactId=" + encodeURIComponent(contact.id);
-    const subject = encodeURIComponent("Gracias por el café");
-    const emailHref = card.kind === "thank" && card.email ? "mailto:" + encodeURIComponent(card.email) + "?subject=" + subject : null;
-    const whatsappHref = card.kind === "thank" && card.whatsapp ? "https://wa.me/" + card.whatsapp : null;
-    const chooseChannel = Boolean(emailHref && whatsappHref);
-    const channelOptionsId = "planning-channels-" + contact.id;
     return <li key={card.id} className="planning-recommendation">
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
-        <h4 className="planning-recommendation-name">{card.kind === "thank" ? contact.display_name : <Link href={href}>{contact.display_name}</Link>}</h4>
+        <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
         <p>{card.kind === "thank"
-          ? "Café del " + formatter.format(new Date(card.when)) + " sin agradecimiento registrado."
+          ? "Café del " + formatter.format(new Date(card.when)) + ". ¿Ya le agradeciste?"
           : card.count > 1
-            ? card.count + " referidos con datos de contacto. Empieza por " + card.referral.referredName + "."
-            : "Registraste a " + card.referral.referredName + " como su referido. Falta vincular su ficha."}</p>
+            ? card.count + " referidos con datos de contacto. Revisa a " + card.referral.referredName + "."
+            : card.referral.referredName + " figura como su referido. Revisa cómo incorporarlo."}</p>
       </div>
       <div className="planning-recommendation-action">
-        {card.kind === "thank" ? <>
-          {chooseChannel
-            ? <Button className="planning-recommendation-primary" aria-expanded={expanded === card.id} aria-controls={channelOptionsId}
-                onClick={() => setExpanded(expanded === card.id ? null : card.id)}>Agradecer</Button>
-            : <a className="button secondary planning-recommendation-primary planning-recommendation-link" href={emailHref ?? whatsappHref ?? href}
-              target={whatsappHref ? "_blank" : undefined} rel={whatsappHref ? "noreferrer" : undefined}>Agradecer</a>}
-          {chooseChannel && <div id={channelOptionsId} className="planning-recommendation-options" hidden={expanded !== card.id}>
-            {emailHref && <a href={emailHref}>Redactar correo</a>}
-            {whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
-          </div>}
-          <Link className="planning-recommendation-ficha" href={href}>Marcar agradecimiento en ficha</Link>
-        </> : <Button className="planning-recommendation-primary" disabled={pending} onClick={() => void editReferral(card)}>
-          {card.matchId ? "Vincular contacto" : "Incorporar referido"}
-        </Button>}
+        {card.kind === "thank"
+          ? <Link className="button secondary planning-recommendation-primary" href={href}>Ver ficha</Link>
+          : <Button className="planning-recommendation-primary" disabled={pending} onClick={() => void editReferral(card)}>Ver referido</Button>}
       </div>
     </li>;
   }
 
-  return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<Users aria-hidden="true" />}>
+
+  return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<CompactCoachFace />}>
     {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
       : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
       : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">

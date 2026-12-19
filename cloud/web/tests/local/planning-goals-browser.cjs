@@ -555,6 +555,16 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await week.locator(".planning-week-day").first().getByRole("button",{name:/^Elegir/}).count(),0);
     assert.equal(await selectors.count(),4);
     assert.equal(await schedule.count(),1);
+    assert(await schedule.evaluate(el => Boolean(el.closest(".planning-week-header-actions").querySelector(".planning-week-nav").compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    if (width>=900) {
+      const range=await week.locator(".planning-week-nav").boundingBox(), action=await schedule.boundingBox();
+      assert(range.x + range.width <= action.x && Math.abs(range.y-action.y)<=2);
+    }
+    if (width===1100) {
+      const body=(await week.locator(".planning-week-scroll").boundingBox()).y-(await week.boundingBox()).y;
+      console.log("Calendario: espacio anterior a la tira a 1100 px:",body);
+      assert(body < 134);
+    }
     assert.equal(await selectors.first().getAttribute("aria-pressed"),"true");
     assert.equal(await draftDate(),"20261030/20261031");
     assert.equal(await week.getByText("1 cita de fin de semana oculta.").count(),1);
@@ -568,6 +578,12 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await draftDate(),"20261031/20261101");
     assert.match(await schedule.getAttribute("aria-label"),/31 de octubre de 2026/);
     const event = week.getByRole("button", { name:/Ver cita: .*Julia Mardones Gil/ });
+    assert(await event.evaluate(el => {
+      const name=el.querySelector("strong"), clock=el.querySelector(".planning-week-event-hour");
+      const nameCss=getComputedStyle(name), clockCss=getComputedStyle(clock);
+      return nameCss.whiteSpace==="nowrap" && nameCss.textOverflow==="ellipsis" && clockCss.whiteSpace==="nowrap" &&
+        Math.abs(name.getBoundingClientRect().y-clock.getBoundingClientRect().y)<=1;
+    }));
     await event.press("Enter");
     const eventDetail = page.getByRole("dialog", { name:"Detalle de la cita" });
     await eventDetail.waitFor();
@@ -612,23 +628,23 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(ctas.length, 2);
     if (width >= 900) assert(Math.abs(ctas[0].x - ctas[1].x) <= 1 && Math.abs(ctas[0].width - ctas[1].width) <= 1);
     assert(ctas.every(cta => cta.height >= 44 && cta.right <= width + 1));
-    const thanks = recommendations.getByRole("button", { name:"Agradecer", exact:true });
-    await thanks.click();
-    const email = recommendations.locator('a[href^="mailto:"]');
-    await email.waitFor();
-    assert(decodeURIComponent(await email.getAttribute("href")).startsWith("mailto:qa-fernanda@planificar-qa.example"));
-    assert.equal(await recommendations.locator(".planning-recommendation").count(), 2);
+    const todayCard = recommendations.getByRole("region", { name:"Hoy", exact:true }).locator(".planning-recommendation");
+    const viewContact = todayCard.getByText("Ver ficha", { exact:true });
+    assert.equal(await viewContact.getAttribute("data-fixture-destination"),"/contactos?contactId=qa-fernanda");
+    assert.match(await todayCard.innerText(),/Ya le agradeciste/);
+    assert.equal(await recommendations.locator('a[href^="mailto:"], a[href*="wa.me/"]').count(),0);
+    assert.equal(await recommendations.locator(".shell-coach-face .coach-bot-head").count(),1);
+    assert.equal(await recommendations.locator("h3").first().evaluate(el => getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)");
     await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar.png") });
     assert.match(await recommendations.getByRole("region", { name:"Esta semana" }).innerText(), /2 referidos con datos de contacto/);
-    await recommendations.getByRole("button", { name:"Incorporar referido", exact:true }).click();
+    await recommendations.getByRole("button", { name:"Ver referido", exact:true }).click();
     const referralEditor = page.getByRole("dialog", { name:"Editor de referidos simulado" });
     await referralEditor.getByText("Cristóbal Torres Rojas").waitFor();
     await referralEditor.getByRole("button", { name:"Cerrar" }).click();
     await page.goto(route+"&singleChannel");
-    const directThanks = recommendations.getByRole("link", { name:"Agradecer", exact:true });
-    await directThanks.waitFor();
-    assert(decodeURIComponent(await directThanks.getAttribute("href")).startsWith("mailto:qa-fernanda@planificar-qa.example"));
-    assert.equal(await recommendations.getByText("Marcar agradecimiento en ficha", { exact:true }).getAttribute("aria-disabled"), "true"); // Navigation outside the fixture is blocked.
+    await todayCard.getByText("Ver ficha", { exact:true }).waitFor();
+    assert.equal(await recommendations.locator('a[href^="mailto:"], a[href*="wa.me/"]').count(),0);
+
     await page.goto(route+"&empty");
     await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
     assert.equal(await recommendations.locator(".planning-recommendation").count(), 0);

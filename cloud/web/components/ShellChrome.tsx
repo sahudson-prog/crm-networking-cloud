@@ -14,7 +14,8 @@ import {useShellActions} from "./Shell";
 import {useSystemAccess} from "./SystemAccess";
 import {canRenderSystemSurface} from "../lib/systemAccess";
 import {useWorkspace} from "./WorkspaceState";
-import {CoachModule,CoachFace,groupCoachTodos} from "./CoachPreview";
+import {CoachModule,groupCoachTodos} from "./CoachPreview";
+import {CompactCoachFace} from "./CoachIcon";
 import {readAllInteractions} from "../lib/cloudData";
 import type {InteractionRow} from "../lib/readModel";
 const mobileSnapshot=()=>window.matchMedia('(max-width:760px)').matches;
@@ -34,7 +35,7 @@ export function ShellChrome({children}:{children:ReactNode}){
    <div className="shell-top-region">
    <ShellHeader actions={<>
      <ActivitySyncButton />
-     <Popover.Trigger asChild><button className="button secondary shell-coach-trigger" aria-label={`Coach: ${workspace.error?'total no disponible':workspace.loading?'cargando':groupCount+' grupos pendientes'}`}><span className="shell-coach-face" data-speaking={hasPending||undefined} aria-hidden="true"><span className="shell-coach-art"><span className="coach-bot-antenna"/><CoachFace/></span></span>{hasPending?<span className="shell-coach-count" aria-hidden="true"><MessageCircle/ ><span>{groupCount>99?'99+':groupCount}</span></span>:null}</button></Popover.Trigger>
+     <Popover.Trigger asChild><button className="button secondary shell-coach-trigger" aria-label={`Coach: ${workspace.error?'total no disponible':workspace.loading?'cargando':groupCount+' grupos pendientes'}`}><CompactCoachFace speaking={hasPending}/>{hasPending?<span className="shell-coach-count" aria-hidden="true"><MessageCircle/ ><span>{groupCount>99?'99+':groupCount}</span></span>:null}</button></Popover.Trigger>
      <Menu.Root modal={false}><Menu.Trigger asChild><button ref={account} className="button secondary square" aria-label="Cuenta"><UserRound aria-hidden="true"/></button></Menu.Trigger>
       <Menu.Portal><Menu.Content className="shell-menu" align="end" sideOffset={8} collisionPadding={12}>
        <Menu.Item asChild><Link href="/cuenta">Configuración</Link></Menu.Item>

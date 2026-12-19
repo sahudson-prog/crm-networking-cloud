@@ -1,11 +1,12 @@
 .planning-week-panel { min-width: 0; border-radius: 16px; }
-.planning-week-panel > .panel-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.planning-week-panel > .panel-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.planning-week-header-actions { display: flex; flex: 1 1 auto; min-width: 0; align-items: flex-start; justify-content: end; flex-wrap: wrap; gap: 4px 10px; }
 .planning-week-tools { display: grid; min-width: 0; justify-items: end; gap: 3px; }
 .planning-week-create { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 9px; background: var(--brand-coffee); color: white; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .planning-week-create:hover { background: var(--brand-espresso); }
 .planning-week-draft-label { color: var(--crm-muted); font-size: 11px; line-height: 1.3; text-align: right; }
-.planning-week-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 4px; row-gap: 0; }
-.planning-week-range { display: flex; align-items: center; gap: 0; font-size: 12px; color: var(--crm-text); font-weight: 650; }
+.planning-week-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; column-gap: 4px; row-gap: 0; }
+.planning-week-range { display: flex; flex: none; align-items: center; gap: 0; white-space: nowrap; font-size: 12px; color: var(--crm-text); font-weight: 650; }
 .planning-week-range span { min-width: 85px; text-align: center; }
 .planning-week-nav button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--brand-coffee); cursor: pointer; font: inherit; }
 .planning-week-range button { min-width: 44px; padding: 0; }
@@ -30,9 +31,9 @@ button.planning-week-date:hover { background: var(--brand-cream); }
 .planning-week-events[data-many] { max-block-size: 145px; overflow-y: auto; }
 .planning-week-event { min-width: 0; overflow-wrap: anywhere; }
 .planning-week-event + .planning-week-event { border-top: 1px solid var(--crm-border); }
-.planning-week-event-trigger { display: grid; width: 100%; min-height: 36px; padding: 3px 2px; border: 0; background: transparent; color: var(--crm-text); font: inherit; font-size: 12px; line-height: 1.2; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.planning-week-event-trigger strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.planning-week-event .planning-week-event-hour { color: var(--crm-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.planning-week-event-trigger { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px; align-items: center; width: 100%; min-height: 36px; padding: 3px 2px; border: 0; background: transparent; color: var(--crm-text); font: inherit; font-size: 12px; line-height: 1.2; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.planning-week-event-trigger strong { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.planning-week-event .planning-week-event-hour { color: var(--crm-muted); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .planning-week-event-trigger:hover strong { text-decoration: underline; }
 .planning-week-event-details { display: grid; gap: 6px; z-index: 1300; width: max-content; max-width: min(300px, calc(100vw - 24px)); max-height: var(--radix-popover-content-available-height, calc(100vh - 24px)); overflow-y: auto; padding: 12px; border: 1px solid var(--crm-border); border-radius: 10px; background: var(--crm-surface); box-shadow: var(--crm-shadow-panel); color: var(--crm-text); overflow-wrap: anywhere; }
 .planning-week-event-details span { font-size: 12px; color: var(--crm-muted); }
@@ -45,4 +46,5 @@ button.planning-week-date:hover { background: var(--brand-cream); }
 @media (min-width: 900px) { .planning-layout { grid-template-columns: minmax(0, 1fr) minmax(0, min(46%, 560px)); } }
 @media (max-width: 899px) { .planning-week-days { grid-template-columns: repeat(var(--planning-day-count, 5), minmax(87px,1fr)); } }
 
+@media (max-width: 520px) { .planning-week-header-actions, .planning-week-nav { justify-content: start; } .planning-week-tools { margin-inline-start: auto; } }
 @media (max-width: 374px) { .planning-week-draft-label { max-width: 132px; } }

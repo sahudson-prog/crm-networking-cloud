@@ -182,6 +182,6 @@ function push(href: string) {
 export const useRouter = () => ({ push: forbidden });
 export default forwardRef<HTMLAnchorElement, ComponentProps<"a">>(function LocalLink({ href, ...props }, ref) {
   const target = href && ["/", "/planificar"].includes(href.split("?")[0]) ? href : undefined;
-  return <a {...props} ref={ref} href={target} aria-disabled={!target || undefined}
+  return <a {...props} ref={ref} href={target} data-fixture-destination={href} aria-disabled={!target || undefined}
     onClick={event => { event.preventDefault(); if (target) push(target); }} />;
 });
