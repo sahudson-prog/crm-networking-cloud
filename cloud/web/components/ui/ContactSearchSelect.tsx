@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatContactCompanyRole, joinCompact } from "../../lib/format";
 import type { ContactRow } from "../../lib/readModel";
 
 type ContactSearchSelectProps = {
   contacts: ContactRow[];
+  focusOnOpen?: boolean;
   disabled?: boolean;
   emptyOption?: { title: string; caption: string } | null;
   onChange: (contactId: string) => void;
@@ -18,6 +19,7 @@ const MAX_VISIBLE_OPTIONS = 8;
 export function ContactSearchSelect({
   contacts,
   disabled = false,
+  focusOnOpen = false,
   emptyOption = { title: "Sin vinculo", caption: "Guardar solo el referido" },
   onChange,
   placeholder = "Buscar contacto",
@@ -26,6 +28,8 @@ export function ContactSearchSelect({
   const selected = useMemo(() => contacts.find((contact) => contact.id === value) ?? null, [contacts, value]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (focusOnOpen) inputRef.current?.focus(); }, [focusOnOpen]);
 
   useEffect(() => {
     setQuery(selected ? contactOptionLabel(selected) : "");
@@ -54,6 +58,7 @@ export function ContactSearchSelect({
       }
     }}>
       <input
+        ref={inputRef}
         disabled={disabled}
         aria-label={placeholder}
         onChange={(event) => {

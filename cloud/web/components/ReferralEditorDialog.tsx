@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   isValidEmail,
   isValidPhone,
@@ -27,6 +27,7 @@ type ReferralEditorDialogProps = {
   referrerContact: ContactRow;
   onClose: () => void;
   suggestedContactId?: string;
+  entryIntent?: "create" | "select";
   onContactSaved?: () => void;
   onSaved?: () => void;
 };
@@ -39,6 +40,7 @@ export function ReferralEditorDialog({
   referral,
   referrerContact,
   suggestedContactId,
+  entryIntent,
   onClose,
   onContactSaved,
   onSaved
@@ -53,8 +55,9 @@ export function ReferralEditorDialog({
   const [linkedContactId, setLinkedContactId] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [contactEditorOpen, setContactEditorOpen] = useState(false);
-  const [contactEditorInitial, setContactEditorInitial] = useState<Partial<ContactEditorInput> | undefined>();
+  const [contactEditorOpen, setContactEditorOpen] = useState(entryIntent === "create");
+  const directCreationSaved = useRef(false);
+  const [contactEditorInitial, setContactEditorInitial] = useState<Partial<ContactEditorInput> | undefined>(() => entryIntent === "create" ? newReferralContactInput(referral) : undefined);
   const [quickUpdates, setQuickUpdates] = useState<Set<QuickUpdateKey>>(new Set());
 
   useEffect(() => {
@@ -68,10 +71,11 @@ export function ReferralEditorDialog({
     setNotes(referral?.notes || "");
     setLinkedContactId(referral?.linkedContactId || suggestedContactId || "");
     setMessage("");
-    setContactEditorOpen(false);
-    setContactEditorInitial(undefined);
+    directCreationSaved.current = false;
+    setContactEditorOpen(entryIntent === "create");
+    setContactEditorInitial(entryIntent === "create" ? newReferralContactInput(referral) : undefined);
     setQuickUpdates(new Set());
-  }, [open, referral, suggestedContactId]);
+  }, [open, referral, suggestedContactId, entryIntent]);
 
   useEffect(() => {
     setQuickUpdates(new Set());
@@ -109,7 +113,7 @@ export function ReferralEditorDialog({
       referredPhone.trim() ||
       notes.trim()
   );
-  const canSave = hasReferralContent && emailIsValid && !saving && !contactEditorOpen;
+  const canSave = hasReferralContent && emailIsValid && !saving && !contactEditorOpen && (!entryIntent && !suggestedContactId || Boolean(linkedContactId));
   const fieldsDisabled = saving || contactEditorOpen;
 
   if (!open) return null;
@@ -154,20 +158,28 @@ export function ReferralEditorDialog({
       return;
     }
 
-    setContactEditorInitial({
-      displayName: referredName,
-      company: referredCompany,
-      role: referredRole,
-      networkingStatus: "Pendiente",
-      networkingFocus: true,
-      isHeadhunter: false,
-      headhunterDomains: [],
-      emails: cleanEmail ? [cleanEmail] : [],
-      phones: referredPhone.trim() ? [referredPhone.trim()] : [],
-      source: "referral_editor"
-    });
+    setContactEditorInitial(newReferralContactInput({
+      referredName, referredCompany, referredRole, referredEmail, referredPhone
+    }));
     setContactEditorOpen(true);
   }
+
+  const contactEditor = <ContactEditorDialog
+    contact={selectedContact}
+    initialValues={contactEditorInitial}
+    open={contactEditorOpen}
+    onClose={() => {
+      setContactEditorOpen(false);
+      if (entryIntent === "create" && !directCreationSaved.current) onClose();
+    }}
+    onSaved={(contactId) => {
+      directCreationSaved.current = true;
+      setLinkedContactId(contactId);
+      setContactEditorOpen(false);
+      onContactSaved?.();
+    }}
+  />;
+  if (entryIntent === "create" && contactEditorOpen && !directCreationSaved.current) return contactEditor;
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -242,6 +254,7 @@ export function ReferralEditorDialog({
               <ContactSearchSelect
                 contacts={contacts}
                 disabled={fieldsDisabled}
+                focusOnOpen={entryIntent === "select"}
                 onChange={setLinkedContactId}
                 placeholder="Buscar contacto existente"
                 value={linkedContactId}
@@ -271,7 +284,7 @@ export function ReferralEditorDialog({
             )}
 
             <div className="referral-contact-actions">
-              <Button icon={selectedContact ? "edit" : "plus"} disabled={Boolean(suggestedContactId && !selectedContact)} onClick={openContactEditor}>
+              <Button icon={selectedContact ? "edit" : "plus"} disabled={Boolean((suggestedContactId || entryIntent === "select" || (entryIntent === "create" && directCreationSaved.current)) && !selectedContact)} onClick={openContactEditor}>
                 {selectedContact ? "Editar contacto" : "Crear contacto"}
               </Button>
               <Button disabled={fieldsDisabled || !linkedContactId} onClick={() => setLinkedContactId("")}>
@@ -291,17 +304,7 @@ export function ReferralEditorDialog({
           </Button>
         </footer>
 
-        <ContactEditorDialog
-          contact={selectedContact}
-          initialValues={contactEditorInitial}
-          open={contactEditorOpen}
-          onClose={() => setContactEditorOpen(false)}
-          onSaved={(contactId) => {
-            setLinkedContactId(contactId);
-            setContactEditorOpen(false);
-            onContactSaved?.();
-          }}
-        />
+        {contactEditor}
       </section>
     </div>
   );
@@ -447,4 +450,16 @@ function buildQuickContactInput(contact: ContactRow, referralData: QuickReferral
   if (quickUpdates.has("email") && referralData.email) patch.emailsToAdd = [referralData.email];
   if (quickUpdates.has("phone") && referralData.phone) patch.phonesToAdd = [referralData.phone];
   return buildContactEditorInputWithPatch(contact, patch);
+}
+
+function newReferralContactInput(data?: Pick<ContactReferralRow,
+  "referredName" | "referredCompany" | "referredRole" | "referredEmail" | "referredPhone"> | null): Partial<ContactEditorInput> {
+  const email = normalizeEmail(data?.referredEmail ?? "");
+  const phone = data?.referredPhone.trim() ?? "";
+  return {
+    displayName: data?.referredName === "Referido sin nombre" ? "" : data?.referredName ?? "",
+    company: cleanContactCompany(data?.referredCompany), role: cleanContactRole(data?.referredRole),
+    networkingStatus: "Pendiente", networkingFocus: true, isHeadhunter: false, headhunterDomains: [],
+    emails: email ? [email] : [], phones: phone ? [phone] : [], source: "referral_editor"
+  };
 }

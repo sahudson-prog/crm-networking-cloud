@@ -15,6 +15,7 @@ type InteractionEditorDialogProps = {
   contact: Pick<ContactRow, "id" | "display_name"> & Partial<Pick<ContactRow, "company" | "role">>;
   lastInteractionAt?: string | null;
   interaction?: InteractionRow | null; coffeePreset?: boolean;
+  thanksType?: "email" | "message";
   open: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -39,7 +40,7 @@ const INTERACTION_ICONS: Record<InteractionRow["interaction_type"], IconName> = 
 };
 const INTERACTION_ORDER = ["message", "call", "manual", "email", "calendar"] as const;
 
-export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, open, onClose, onSaved }: InteractionEditorDialogProps) {
+export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, thanksType, open, onClose, onSaved }: InteractionEditorDialogProps) {
   const [interactionType, setInteractionType] = useState<InteractionRow["interaction_type"]>("message");
   const [direction, setDirection] = useState<NonNullable<InteractionRow["direction"]>>("unknown");
   const [occurredAt, setOccurredAt] = useState("");
@@ -74,18 +75,18 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
 
   useEffect(() => {
     if (!open) { setNowFor(null); return; }
-    setInteractionType(interaction?.interaction_type || (coffeePreset?"calendar":"message"));
-    setDirection((interaction?.direction as NonNullable<InteractionRow["direction"]>) || "unknown");
+    setInteractionType(interaction?.interaction_type || (coffeePreset ? "calendar" : thanksType ?? "message"));
+    setDirection((interaction?.direction as NonNullable<InteractionRow["direction"]>) || (thanksType ? "outbound" : "unknown"));
     const localTimestamp = formatDateTimeLocal(interaction?.occurred_at) || formatDateTimeLocal(new Date().toISOString());
     setOccurredAt(localTimestamp);
     setNowFor(interaction ? null : modeKey);
-    setSubject(interaction?.subject || (coffeePreset?"Café con "+contact.display_name:""));
+    setSubject(interaction?.subject || (coffeePreset ? "Café con " + contact.display_name : thanksType ? "Agradecimiento por el café" : ""));
     setNotes(interaction?.user_notes_raw || "");
     setPreventReimport(Boolean(interaction?.metadata?.prevent_reimport));
     setConfirmingDelete(false);
     setDeleting(false);
     setMessage("");
-  }, [interaction, open, coffeePreset, contact.display_name, modeKey]);
+  }, [interaction, open, coffeePreset, thanksType, contact.display_name, modeKey]);
 
   useEffect(() => {
     if (!open || !useNow) return;

@@ -5,17 +5,23 @@
 .planning-recommendations-panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--brand-espresso); }
 .planning-recommendations-panel ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .planning-recommendations-panel section + section { margin-top: 14px; }
-.planning-recommendation { padding: 10px 12px; display: grid; grid-template-columns: 36px minmax(0,1fr) 112px; gap: 10px; align-items: start; border: 1px solid color-mix(in srgb, var(--brand-coffee) 19%, var(--crm-surface)); border-radius: 12px; background: color-mix(in srgb, var(--brand-cream) 68%, var(--crm-surface)); }
+.planning-recommendation { padding: 10px 12px; display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 10px; align-items: start; border: 1px solid color-mix(in srgb, var(--brand-coffee) 19%, var(--crm-surface)); border-radius: 12px; background: color-mix(in srgb, var(--brand-cream) 68%, var(--crm-surface)); }
 .planning-recommendation-avatar { display: grid; place-items: center; width: 36px; height: 36px; background: color-mix(in srgb, var(--brand-coffee) 13%, var(--crm-surface)); color: var(--brand-coffee); border-radius: 100%; font-size: 13px; font-weight: 750; margin-top: 1px; }
 .planning-recommendation-name { margin: 0; font-size: 15px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
 .planning-recommendation-meta { display: block; color: var(--crm-muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .planning-recommendation-body p { margin: 5px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.planning-recommendation-action { align-self: center; display: grid; min-width: 0; }
+.planning-recommendation-action { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .planning-recommendation-action .planning-recommendation-primary { display: flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; color: var(--brand-coffee); font-weight: 650; white-space: normal; text-decoration: none; }
 .planning-recommendation-action .planning-recommendation-primary:hover { border-color: var(--brand-coffee); background: var(--brand-cream); }
+.planning-recommendation-action .planning-recommendation-primary.primary { color: white; border-color: var(--brand-coffee); background: var(--brand-coffee); }
+.planning-recommendation-action .planning-recommendation-primary.primary:hover { border-color: var(--brand-espresso); background: var(--brand-espresso); }
+.planning-recommendation-match { flex-basis: 100%; margin-top: 2px; }
+.planning-recommendation-match-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.planning-recommendation-match strong { font-size: 13px; }
+.planning-recommendation-match p { margin-top: 2px; }
 .planning-recommendations-panel :is(a, button):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
 @media (max-width: 640px) {
   .planning-recommendation { grid-template-columns: 36px minmax(0,1fr); gap: 7px 8px; }
-  .planning-recommendation-action { grid-column: 2; justify-self: start; min-width: 112px; max-width: 100%; }
+  .planning-recommendation-action { grid-column: 2; justify-self: start; max-width: 100%; }
 }

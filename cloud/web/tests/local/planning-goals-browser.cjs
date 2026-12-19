@@ -44,9 +44,9 @@ async function bundle() {
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: [loader] }] },
     plugins: [
       replace(/^next\/(link|navigation)$/),
-      replace(/^\.\/(PlanningPriorityCards|AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed|ReferralEditorDialog)$/),
+      replace(/^\.\/(PlanningPriorityCards|AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
       // Only these app imports are replaced; boundary may re-export the real pure formatters.
-      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient|planningReferralRead)(\.ts)?$/)
+      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient|planningReferralRead|interactionActions|referralActions|calendarSourceLifecycle|sharedCalendarClient|headhunterCompanyActions)(\.ts)?$/)
     ]
   });
   const stats = await new Promise((resolve, reject) => compiler.run((error, result) =>
@@ -54,7 +54,7 @@ async function bundle() {
   if (stats.hasErrors() || stats.hasWarnings()) throw Error(stats.toString({ all: false, errors: true, warnings: true }));
   const sources = [...stats.compilation.modules].map(m => m.resource?.replaceAll("\\", "/")).filter(Boolean);
   for (const entry of ["/app/planificar/page.tsx", "/components/ReadOnlyDashboard.tsx", "/components/Shell.tsx",
-    "/components/ShellToolbar.tsx", "/lib/cycleObjectiveActions.ts", "/components/PlanningPriorityCards.tsx"]) {
+    "/components/ShellToolbar.tsx", "/components/InteractionEditorDialog.tsx", "/components/ReferralEditorDialog.tsx", "/components/ContactEditorDialog.tsx", "/lib/cycleObjectiveActions.ts", "/components/PlanningPriorityCards.tsx"]) {
     assert(sources.some(s => s.endsWith(entry)), "Missing live component " + entry);
   }
   assert.deepEqual(sources.filter(s => /\/(@supabase\/|CalendarEntryRead\.|sharedCalendarClient\.|supabaseClient\.|activitySyncExecution\.|CoachPreview\.)/.test(s)), []);
@@ -623,27 +623,77 @@ async function verifyFullPlanning(browser, url, width) {
       assert(await week.locator(".planning-week-scroll").evaluate(el => el.scrollWidth > el.clientWidth));
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    const ctas = await recommendations.locator(".planning-recommendation-primary").evaluateAll(elements =>
-      elements.map(element => element.getBoundingClientRect().toJSON()));
-    assert.equal(ctas.length, 2);
-    if (width >= 900) assert(Math.abs(ctas[0].x - ctas[1].x) <= 1 && Math.abs(ctas[0].width - ctas[1].width) <= 1);
-    assert(ctas.every(cta => cta.height >= 44 && cta.right <= width + 1));
     const todayCard = recommendations.getByRole("region", { name:"Hoy", exact:true }).locator(".planning-recommendation");
-    const viewContact = todayCard.getByText("Ver ficha", { exact:true });
-    assert.equal(await viewContact.getAttribute("data-fixture-destination"),"/contactos?contactId=qa-fernanda");
-    assert.match(await todayCard.innerText(),/Ya le agradeciste/);
-    assert.equal(await recommendations.locator('a[href^="mailto:"], a[href*="wa.me/"]').count(),0);
+    const weekCard = recommendations.getByRole("region", { name:"Esta semana", exact:true }).locator(".planning-recommendation");
+    const email = todayCard.getByRole("link", { name:"Redactar correo", exact:true });
+    const media = todayCard.getByRole("link", {name:"Abrir WhatsApp",exact:true});
+    const register = todayCard.getByRole("button", {name:"Registrar agradecimiento",exact:true});
+    assert.match(decodeURIComponent(await email.getAttribute("href")),/^mailto:qa-fernanda@planificar-qa.example\?/);
+    assert.equal(new URL(await media.getAttribute("href")).hostname,"wa.me");
+    assert.match(new URL(await media.getAttribute("href")).searchParams.get("text"),/gracias por el café/);
+    assert.equal(await todayCard.locator(".planning-recommendation-primary").count(),3);
+    assert.equal(await weekCard.locator(".planning-recommendation-primary").count(),2);
+    const ctas=await recommendations.locator(".planning-recommendation-primary").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()));
+    assert(ctas.every(cta=>cta.height>=44&&cta.right<=width+1));
     assert.equal(await recommendations.locator(".shell-coach-face .coach-bot-head").count(),1);
-    assert.equal(await recommendations.locator("h3").first().evaluate(el => getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)");
-    await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar.png") });
-    assert.match(await recommendations.getByRole("region", { name:"Esta semana" }).innerText(), /2 referidos con datos de contacto/);
-    await recommendations.getByRole("button", { name:"Ver referido", exact:true }).click();
-    const referralEditor = page.getByRole("dialog", { name:"Editor de referidos simulado" });
-    await referralEditor.getByText("Cristóbal Torres Rojas").waitFor();
-    await referralEditor.getByRole("button", { name:"Cerrar" }).click();
+    await register.click();
+    const interaction=page.getByRole("dialog",{name:/Registrar interacci.n/});
+    await interaction.getByPlaceholder("Café con Alex en Falabella").waitFor();
+    assert.equal(await interaction.getByPlaceholder("Café con Alex en Falabella").inputValue(),"Agradecimiento por el café");
+    assert.equal(await interaction.getByRole("button",{name:"Correo",exact:true}).getAttribute("aria-pressed"),"true");
+    await interaction.getByRole("button",{name:"Mensaje",exact:true}).click();
+    assert.equal(await interaction.getByRole("button",{name:"Mensaje",exact:true}).getAttribute("aria-pressed"),"true");
+    await interaction.getByRole("button",{name:"Cancelar",exact:true}).click();
+    assert.equal(await todayCard.count(),1);
+    assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
+    await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar-acciones.png") });
+    await weekCard.getByRole("button",{name:"Vincular contacto",exact:true}).click();
+    const referral=page.getByRole("dialog",{name:"Referidos y contactos"});
+    const finder=referral.getByRole("textbox",{name:"Buscar contacto existente"});
+    await finder.waitFor();
+    assert(await finder.evaluate(el=>el===document.activeElement));
+    assert.equal(await finder.inputValue(),"");
+    await referral.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).click();
+    const contactEditor=page.getByRole("dialog",{name:"Crear contacto",exact:true});
+    await contactEditor.getByPlaceholder("Nombre del contacto").waitFor();
+    assert.equal(await contactEditor.getByPlaceholder("Nombre del contacto").inputValue(),"Cristóbal Torres Rojas");
+    assert.equal(await page.evaluate(()=>window.goalTest.contactWrites),0);
+    await contactEditor.getByRole("button",{name:"Crear contacto",exact:true}).click();
+    await referral.waitFor();
+    assert.equal(await page.evaluate(()=>window.goalTest.contactWrites),1);
+    assert.equal(await page.evaluate(()=>window.goalTest.referralWrites),0);
+    await referral.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await page.goto(route+"&referralMatch");
+    const question=weekCard.getByRole("button",{name:"¿Es la misma persona?",exact:true});
+    await question.waitFor();
+    assert.equal(await question.getAttribute("aria-expanded"),"false");
+    assert.equal(await weekCard.getByRole("button").count(),1);
+    await question.press("Enter");
+    assert.equal(await question.getAttribute("aria-expanded"),"true");
+    assert.equal(await weekCard.getByRole("button").count(),3);
+    await question.click();
+    assert.equal(await weekCard.getByRole("button").count(),1);
+    await question.click();
+    await weekCard.getByText(/Julia Mardones Gil/).waitFor();
+    assert.equal(await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).count(),0);
+    assert.equal(await referral.count(),0);
+    await weekCard.getByRole("button",{name:"Elegir otra ficha",exact:true}).click();
+    await finder.waitFor();
+    assert(await finder.evaluate(el=>el===document.activeElement));
+    assert.equal(await finder.inputValue(),"");
+    await referral.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await weekCard.getByRole("button",{name:"Vincular ficha",exact:true}).click();
+    await finder.waitFor();
+    assert.match(await finder.inputValue(),/Julia Mardones Gil/);
+    assert.equal(await page.evaluate(()=>window.goalTest.referralWrites),0);
+    await referral.getByRole("button",{name:"Cancelar",exact:true}).click();
     await page.goto(route+"&singleChannel");
-    await todayCard.getByText("Ver ficha", { exact:true }).waitFor();
-    assert.equal(await recommendations.locator('a[href^="mailto:"], a[href*="wa.me/"]').count(),0);
+    await todayCard.getByRole("link",{name:"Redactar correo",exact:true}).waitFor();
+    assert.equal(await todayCard.locator(".planning-recommendation-primary").count(),2);
+    await page.goto(route+"&newerOutbound");
+    await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).waitFor();
+    assert.equal(await todayCard.count(),0);
 
     await page.goto(route+"&empty");
     await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();

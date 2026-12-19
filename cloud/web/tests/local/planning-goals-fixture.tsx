@@ -3,7 +3,7 @@ import { forwardRef, useMemo, useSyncExternalStore, type ComponentProps, type Re
 import { Button } from "../../components/ui/Button";
 import { coffee, trackingFixture } from "../trackingFixtures";
 import { defaultCoffeeGoal } from "../../lib/planningCoffeeGoals";
-import type { ProductObjectiveType } from "../../lib/readModel";
+import type { ContactRow, ProductObjectiveType } from "../../lib/readModel";
 import { validateTrackingSnapshot, type TrackingSnapshot } from "../../lib/trackingModel";
 export { NETWORKING_STATUSES } from "../../lib/networkingStatuses";
 export { buildHeadhunterCompanies } from "../../lib/cloudData";
@@ -78,7 +78,7 @@ if (planningSmoke) {
   for (const row of cohort) {
     const domain = "planificar-qa.example";
     source.contacts.push({ id: row.id, company: row.company, networking_status: row.status,
-      networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: [{ email: row.id + "@" + domain, domain }] });
+      networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
   }
   coffee(source, "qa-date-fernanda", daysAgo(1), "qa-fernanda");
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
@@ -99,7 +99,7 @@ if (planningSmoke) {
 const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.get(c.id)?.name ?? ("Contacto " + c.id),
   company: knownContacts.get(c.id)?.company ?? "", role: knownContacts.get(c.id)?.role ?? "", is_active: true,
   updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
-const test = { reads: 0, calls: 0, failure: false, stale: false };
+const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0 };
 Object.assign(window, { goalTest: test });
 
 export const expectedNetworkingContext = async () => ({ cycleId: test.stale ? "different" : cycle.id, token: "snapshot" });
@@ -126,8 +126,8 @@ export const expectedNetworkingCycleId = async () => cycle.id;
 export const readAllActiveContacts = async () => contacts;
 export const readWorkspaceTodos = async () => [];
 export const readObjectives = async () => source.priorities;
-export const readAllInteractions = async () => source.interactions;
-export const readInteractionParticipants = async () => source.participants;
+export const readAllInteractions = async () => params.has("newerOutbound") ? [...source.interactions,{ id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : source.interactions;
+export const readInteractionParticipants = async () => params.has("newerOutbound") ? [...source.participants,{ interaction_id:"later-mail",contact_id:"qa-fernanda" }] : source.participants;
 export const readExternalSourcesForInteractions = async () => [];
 export const readDashboardReferrals = async () => [];
 export const readPlanningReferrals = async () => {
@@ -135,8 +135,34 @@ export const readPlanningReferrals = async () => {
   return planningSmoke && !params.has("empty") ? fixtureReferrals : [];
 };
 export const readPlanningReferral = async (id: string) => fixtureReferrals.find(r => r.id === id) ?? null;
-export const ReferralEditorDialog = ({ open, referral, onClose }: { open: boolean; referral?: { referredName: string }; onClose: () => void }) => open
-  ? <div role="dialog" aria-label="Editor de referidos simulado"><p>{referral?.referredName}</p><button type="button" onClick={onClose}>Cerrar</button></div> : null;
+export { normalizeEmail, isValidEmail } from "../../lib/emailValidation";
+export { isValidPhone } from "../../lib/phoneValidation";
+export const normalizePhone = (phone: string) => phone.replace(/[^\d+]/g, "");
+export const readHeadhunterCompanyMaster = async () => [];
+export const lifecycleEnabled = false;
+export const lifecycleAvailable = async () => false;
+export const manualRequest = forbidden;
+export const dismissInteraction = forbidden, deactivateContacts = forbidden;
+export function contactToEditorInput(contact: ContactRow) {
+  const emails = (contact.contact_emails ?? []).map(row => row.email);
+  return { contactId: contact.id, displayName: contact.display_name, company: contact.company, role: contact.role,
+    networkingStatus: contact.networking_status, networkingFocus: contact.networking_focus, isHeadhunter: contact.is_headhunter,
+    headhunterDomains: contact.headhunter_domains ?? [], originalEmails: emails, emails,
+    phones: (contact.contact_phones ?? []).map(row => row.phone),
+    objectiveIds: (contact.contact_objective_assignments ?? []).map(row => row.objective_id), source: "contact_profile" };
+}
+export async function saveContactFromEditor(input: { displayName: string; company: string; role: string; emails: string[]; phones: string[] }) {
+  test.contactWrites++;
+  const contactId = "qa-created-" + test.contactWrites;
+  contacts.push({ id: contactId, display_name: input.displayName, company: input.company, role: input.role, is_active: true, networking_focus: true,
+    networking_status: "Pendiente", is_headhunter: false, headhunter_domains: [], updated_at: source.as_of,
+    contact_emails: input.emails.map(email=>({email,domain:email.split("@")[1]})),
+    contact_phones: input.phones.map(phone=>({phone})), contact_objective_assignments: [] });
+  return { contactId };
+}
+export function saveInteractionFromEditor() { test.interactionWrites++; return forbidden(); }
+export function saveReferralFromEditor() { test.referralWrites++; return forbidden(); }
+
 export const readSharedView = <T,>(_: string, read: () => Promise<T>) => read();
 export const peekSharedView = () => null, peekTrackingSnapshot = () => null;
 

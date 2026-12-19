@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { ContactRow } from "../lib/readModel.ts";
+import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { planningRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+
+function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
+  interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
+  return evaluateRecommendations(snapshot, contacts, referrals, interactions, now, participants);
+}
 
 const now = Date.parse("2026-12-19T16:00:00Z");
 const yesterday = "2026-12-18T15:00:00Z";
@@ -64,10 +69,13 @@ test("an appointment still in progress, cancelled, date-only or outside the 48h 
 test("a newer communication suppresses rather than assuming what the user wrote", () => {
   const contacts = [contact("one")];
   const { snapshot } = fixture(contacts);
-  snapshot.participants.push({interaction_id: "later", contact_id: "one"});
-  assert.equal(planningRecommendations(snapshot, contacts, [], [{
-    id: "later", interaction_type: "message", occurred_at: "2026-12-18T19:00:00Z", direction: "unknown", subject: null
-  }], now).today.length, 0);
+  const communication: InteractionRow = { id: "later", interaction_type: "email", occurred_at: "2026-12-18T19:00:00Z",
+    direction: "unknown", subject: null };
+  assert(!snapshot.participants.some(p=>p.interaction_id==="later"), "tracking snapshot does not carry this participant");
+  const detail = [{interaction_id:"later",contact_id:"one"}, {interaction_id:"later",contact_id:null}];
+  assert.equal(planningRecommendations(snapshot, contacts, [], [communication], now, detail).today.length, 0);
+  assert.equal(planningRecommendations(snapshot, contacts, [], [{...communication,direction:"internal"}], now, detail).today.length, 1);
+  assert.equal(planningRecommendations(snapshot, contacts, [], [{...communication,metadata:{dismissed:true}}], now, detail).today.length, 1);
 });
 
 test("referrals are grouped, close independently, and respect matching by usable channels", () => {

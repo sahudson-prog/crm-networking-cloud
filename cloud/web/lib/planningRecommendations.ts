@@ -1,7 +1,7 @@
 import { isValidEmail, normalizeEmail } from "./emailValidation.ts";
 import { phoneIdentitySet, phoneMatchesSet } from "./phoneIdentity.ts";
 import { isValidPhone, whatsappPhoneForLink } from "./phoneValidation.ts";
-import type { ContactReferralRow, ContactRow, InteractionRow } from "./readModel.ts";
+import type { ContactReferralRow, ContactRow, InteractionParticipantRow, InteractionRow } from "./readModel.ts";
 import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
 
 const hour = 3_600_000;
@@ -35,7 +35,8 @@ function instant(at?: string | null) {
 }
 
 export function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
-  interactions: readonly InteractionRow[], now: number) {
+  interactions: readonly InteractionRow[], now: number,
+  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[]) {
   const today: PlanningRecommendation[] = [], week: PlanningRecommendation[] = [];
   const start = instant(snapshot.cycle?.started_at);
   const evidence = snapshot.coffeeHistory;
@@ -74,7 +75,8 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
   }
   const latestMessages = new Map<string, number>();
   const interactionById = new Map(interactions.map(i => [i.id, i]));
-  for (const participant of snapshot.participants) {
+  for (const participant of participants) {
+    if (!participant.contact_id) continue;
     const item = interactionById.get(participant.interaction_id);
     if (!item || (item.interaction_type !== "message" && item.interaction_type !== "email" && item.interaction_type !== "call")
       || item.metadata?.deleted || item.metadata?.dismissed || item.direction === "internal") continue;

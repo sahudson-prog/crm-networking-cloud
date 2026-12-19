@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CompactCoachFace } from "./CoachIcon";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
 import { matchingReferralContacts, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { readPlanningReferral } from "../lib/planningReferralRead";
 import type { TrackingSnapshot } from "../lib/trackingModel";
+import { CompactCoachFace } from "./CoachIcon";
+import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
 import { Button } from "./ui/Button";
 import { Panel } from "./ui/Panel";
@@ -18,12 +18,20 @@ type Props = {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null;
   referrals: PlanningReferral[] | null; busy: boolean; failed: boolean; onRetry: () => void;
 };
+type ReferralCard = Extract<PlanningRecommendation, { kind: "referral" }>;
+type ThankCard = Extract<PlanningRecommendation, { kind: "thank" }>;
+type ReferralIntent = "create" | "select" | "confirm";
+const thanksMessage = "Hola, gracias por el café y por tu tiempo.";
+const thanksSubject = "Agradecimiento por el café";
 
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, onRetry }: Props) {
   const [now, setNow] = useState(() => Date.now());
-  const [editor, setEditor] = useState<{ card: Extract<PlanningRecommendation, {kind: "referral"}>; contacts: DashboardDetails["contacts"] } | null>(null);
+  const [editor, setEditor] = useState<{ card: ReferralCard; contacts: DashboardDetails["contacts"]; intent: ReferralIntent } | null>(null);
+  const [thanks, setThanks] = useState<ThankCard | null>(null);
+  const [openMatch, setOpenMatch] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     const refresh = () => setNow(Date.now());
     const interval = window.setInterval(refresh, 30_000);
@@ -32,16 +40,23 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }, []);
 
   const cards = !busy && !failed && snapshot && details && referrals
-    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now) : null;
+    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants) : null;
   const zone = snapshot?.cycle?.timezone_name || "America/Santiago";
   const formatter = new Intl.DateTimeFormat("es-CL", { timeZone: zone, day: "numeric", month: "short" });
 
-  async function editReferral(card: Extract<PlanningRecommendation, {kind: "referral"}>) {
+  function returnFocus() {
+    const button = opener.current;
+    opener.current = null;
+    requestAnimationFrame(() => { if (button?.isConnected) button.focus(); });
+  }
+
+  async function editReferral(card: ReferralCard, intent: ReferralIntent, button: HTMLButtonElement) {
     if (pending) return;
+    opener.current = button;
     setPending(true);
     setAnnouncement("");
     try {
-      const [referral, contacts] = await Promise.all([readPlanningReferral(card.referral.id, card.contact.id),readAllActiveContacts(true)]);
+      const [referral, contacts] = await Promise.all([readPlanningReferral(card.referral.id, card.contact.id), readAllActiveContacts(true)]);
       if (!referral) {
         setAnnouncement("Este referido ya no está pendiente.");
         onRetry();
@@ -55,36 +70,73 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         onRetry();
         return;
       }
-      setEditor({ card: { ...card, contact: currentReferrer, referral, matchId: matches[0]?.id ?? null }, contacts });
+      if ((intent === "create" && matches.length > 0) || (intent === "confirm" && (!card.matchId || matches[0]?.id !== card.matchId))) {
+        setAnnouncement("Cambió la posible coincidencia. Revisa la sugerencia actualizada.");
+        onRetry();
+        return;
+      }
+      setEditor({ card: { ...card, contact: currentReferrer, referral, matchId: matches[0]?.id ?? null },
+        contacts: contacts.filter(contact => contact.id !== currentReferrer.id), intent });
     } catch {
       setAnnouncement("No pudimos abrir el referido. Intenta de nuevo.");
     } finally { setPending(false); }
+  }
+
+  function reloadContactOptions() {
+    const referralId = editor?.card.referral.id;
+    if (!referralId) return;
+    void readAllActiveContacts(true).then(contacts => setEditor(current => current?.card.referral.id === referralId
+      ? { ...current, contacts: contacts.filter(contact => contact.id !== current.card.contact.id) } : current)).catch(() => {
+        setAnnouncement("No pudimos actualizar las fichas. La ficha ya creada no se vuelve a crear.");
+    });
   }
 
   function row(card: PlanningRecommendation) {
     const { contact } = card;
     const subtitle = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
-    const href = "/contactos?contactId=" + encodeURIComponent(contact.id);
+    const candidate = card.kind === "referral" && card.matchId ? details?.contacts.find(item => item.id === card.matchId) : undefined;
+    const candidateContext = candidate ? joinCompact([cleanContactRole(candidate.role), cleanContactCompany(candidate.company)]) : "";
+    const matchId = "planning-referral-match-" + card.id;
+    const matchExpanded = openMatch === card.id;
     return <li key={card.id} className="planning-recommendation">
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
         <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
         <p>{card.kind === "thank"
-          ? "Café del " + formatter.format(new Date(card.when)) + ". ¿Ya le agradeciste?"
+          ? "Café del " + formatter.format(new Date(card.when)) + ". Agradécele el tiempo."
           : card.count > 1
             ? card.count + " referidos con datos de contacto. Revisa a " + card.referral.referredName + "."
-            : card.referral.referredName + " figura como su referido. Revisa cómo incorporarlo."}</p>
+            : card.referral.referredName + " figura como su referido."}</p>
       </div>
       <div className="planning-recommendation-action">
-        {card.kind === "thank"
-          ? <Link className="button secondary planning-recommendation-primary" href={href}>Ver ficha</Link>
-          : <Button className="planning-recommendation-primary" disabled={pending} onClick={() => void editReferral(card)}>Ver referido</Button>}
+        {card.kind === "thank" ? <>
+          {card.email && <a className="button primary planning-recommendation-primary"
+            href={"mailto:" + encodeURIComponent(card.email) + "?subject=" + encodeURIComponent(thanksSubject) + "&body=" + encodeURIComponent(thanksMessage)}>Redactar correo</a>}
+          {card.whatsapp && <a className={`button ${card.email ? "secondary" : "primary"} planning-recommendation-primary`} target="_blank" rel="noreferrer"
+            href={"https://wa.me/" + card.whatsapp + "?text=" + encodeURIComponent(thanksMessage)}>Abrir WhatsApp</a>}
+          <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
+            opener.current = event.currentTarget;
+            setThanks(card);
+          }}>Registrar agradecimiento</Button>
+        </> : candidate ? <>
+          <Button className="planning-recommendation-primary" tone={matchExpanded ? "secondary" : "primary"} aria-expanded={matchExpanded} aria-controls={matchId}
+            onClick={() => setOpenMatch(matchExpanded ? null : card.id)}>¿Es la misma persona?</Button>
+          <div className="planning-recommendation-match" id={matchId} hidden={!matchExpanded}>
+            <p><strong>{candidate.display_name}</strong>{candidateContext ? " · " + candidateContext : ""}. Coincide un correo o teléfono.</p>
+            <div className="planning-recommendation-match-actions">
+              <Button className="planning-recommendation-primary" tone="primary" disabled={pending} onClick={event => void editReferral(card, "confirm", event.currentTarget)}>Vincular ficha</Button>
+              <Button className="planning-recommendation-primary" disabled={pending} onClick={event => void editReferral(card, "select", event.currentTarget)}>Elegir otra ficha</Button>
+            </div>
+          </div>
+        </> : <>
+          <Button className="planning-recommendation-primary" tone="primary" disabled={pending} onClick={event => void editReferral(card, "create", event.currentTarget)}>Crear contacto</Button>
+          <Button className="planning-recommendation-primary" disabled={pending} onClick={event => void editReferral(card, "select", event.currentTarget)}>Vincular contacto</Button>
+        </>}
       </div>
     </li>;
   }
-
 
   return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<CompactCoachFace />}>
     {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
@@ -94,7 +146,12 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
         {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
     {announcement && <p className="planning-recommendation-feedback" role="status">{announcement}</p>}
-    {editor && details && <ReferralEditorDialog open contacts={editor.contacts} referral={editor.card.referral} suggestedContactId={editor.card.matchId ?? undefined}
-      referrerContact={editor.card.contact} onClose={() => setEditor(null)} onSaved={onRetry}/>}
+    {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"} open
+      onClose={() => { setThanks(null); returnFocus(); }} onSaved={onRetry}/>}
+    {editor && <ReferralEditorDialog open contacts={editor.contacts} referral={editor.card.referral}
+      entryIntent={editor.intent === "confirm" ? undefined : editor.intent}
+      suggestedContactId={editor.intent === "confirm" ? editor.card.matchId ?? undefined : undefined}
+      referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }}
+      onContactSaved={reloadContactOptions} onSaved={onRetry}/>}
   </Panel>;
 }
