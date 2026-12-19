@@ -95,8 +95,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
     const candidate = card.kind === "referral" && card.matchId ? details?.contacts.find(item => item.id === card.matchId) : undefined;
     const candidateContext = candidate ? joinCompact([cleanContactRole(candidate.role), cleanContactCompany(candidate.company)]) : "";
-    const copy = planningRecommendationCopy(card, now);
     const match = candidate && card.kind === "referral" ? referralMatchEvidence(card.referral, candidate) : null;
+    const copy = planningRecommendationCopy(card, Boolean(match?.email || match?.phone));
     const matchId = "planning-referral-match-" + card.id;
     const writeId = "planning-write-" + card.id;
     const writeExpanded = openWrite === card.id;
@@ -109,11 +109,11 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       <div className="planning-recommendation-body">
         <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{copy.action}. {copy.reason}</p>
+        <p>{copy}</p>
         {candidate && match && <p className="planning-recommendation-match-evidence">
-          Ya tienes a <strong>{candidate.display_name}</strong>{candidateContext ? " · " + candidateContext : ""}.
-          {match.email && <> Correo: <strong>{match.email}</strong>.</>}
-          {match.phone && <> Teléfono: <strong>{match.phone}</strong>.</>}
+          Posible coincidencia: <strong>{candidate.display_name}</strong>{candidateContext ? " · " + candidateContext : ""}
+          {match.email && <> · Correo: <strong>{match.email}</strong></>}
+          {match.phone && <> · Teléfono: <strong>{match.phone}</strong></>}
         </p>}
       </div>
       <div className="planning-recommendation-action">
@@ -136,7 +136,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           <Button className="planning-recommendation-primary" tone={matchExpanded ? "secondary" : "primary"} aria-expanded={matchExpanded} aria-controls={matchId}
             onClick={() => setOpenMatch(matchExpanded ? null : card.id)}>¿Es la misma persona?</Button>
           <div className="planning-recommendation-match" id={matchId} hidden={!matchExpanded}>
-            <p>Confirma para no guardar dos veces a la misma persona.</p>
             <div className="planning-recommendation-match-actions">
               <Button className="planning-recommendation-primary" tone="primary" disabled={pending} onClick={event => void editReferral(card, "confirm", event.currentTarget)}>Vincular ficha</Button>
               <Button className="planning-recommendation-primary" disabled={pending} onClick={event => void editReferral(card, "select", event.currentTarget)}>Elegir otra ficha</Button>

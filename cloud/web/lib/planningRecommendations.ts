@@ -48,24 +48,18 @@ const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendati
   || Number(b.importance.inPriority) - Number(a.importance.inPriority)
   || b.at - a.at || a.id.localeCompare(b.id);
 
-export function planningRecommendationCopy(card: PlanningRecommendation, now: number) {
+export function planningRecommendationCopy(card: PlanningRecommendation, possibleMatch = false): string {
   const firstName = card.contact.display_name.trim().split(/\s+/)[0];
   if (card.kind === "thank") {
-    const days = Math.max(0, Math.floor((now - card.at) / day));
-    const age = days === 0 ? "Se reunieron hace menos de un día" : days === 1 ? "Se reunieron hace un día" : "Se reunieron hace " + days + " días";
-    return {
-      action: "Agradece el café con " + firstName,
-      reason: age + (card.urgency.reason === "fresh_coffee"
-        ? ". Escríbele mientras la conversación está fresca."
-        : ". Retoma algo de la conversación para no perder el hilo."),
-    };
+    return "Agradece a " + firstName + " el café " + (card.urgency.reason === "fresh_coffee"
+      ? "mientras la conversación sigue fresca."
+      : "retomando algo de lo que conversaron.");
   }
   const name = card.referral.referredName.trim();
-  return {
-    action: "Suma a " + name + " a tu red",
-    reason: firstName + (card.count > 1 ? " te recomendó a " + card.count + " personas. Empieza por aquí y menciona su nombre al escribirle." :
-      " te recomendó a esta persona. Menciona su nombre al escribirle para abrir la conversación."),
-  };
+  if (possibleMatch) return "Revisa si " + name + " ya está en tu red para no duplicar el contacto.";
+  return card.count > 1
+    ? "De las " + card.count + " personas que te recomendó " + firstName + ", puedes sumar a " + name + " a tu red."
+    : "Suma a " + name + " a tu red para escribirle mencionando la recomendación de " + firstName + ".";
 }
 
 function emailValue(value: string) {

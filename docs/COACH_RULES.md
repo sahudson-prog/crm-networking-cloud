@@ -218,6 +218,6 @@ Algunas familias y agrupaciones existen en UI/configuración, pero la lógica de
 
 ## Texto de «A quién contactar» (candidato DEV)
 
-- El encabezado de la tarjeta es el nombre del contacto, acompañado por su cargo y empresa cuando están disponibles. La acción, el hecho y el beneficio van en el mensaje. No se muestran la hora de reclasificación ni el vencimiento del aviso; las ventanas del motor no cambian.
+- El encabezado de la tarjeta es el nombre del contacto, acompañado por su cargo y empresa cuando están disponibles. El mensaje propone un paso en una sola frase. Si hay una posible coincidencia, invita a comprobar la identidad en vez de proponer agregar a esa persona. No se muestran la hora de reclasificación ni el vencimiento del aviso; las ventanas del motor no cambian.
 - R04 usa la fecha de la cita confirmada: 48 horas en Hoy y 7 días de aviso. «Escribir» abre el canal disponible o la elección de canal; «Ya lo hice» abre el registro prellenado y no guarda al pulsar. El café ya cuenta por su estado; el mensaje no promete recordatorios aún no implementados.
 - R05 usa el referido guardado y su referente; el aviso dura hasta 14 días desde el registro. Si hay una sola posible coincidencia, se muestra el correo o teléfono exacto que coincide antes de «¿Es la misma persona?». No se muestran ahí canales que no coincidieron. Las acciones vuelven a comprobar los datos antes de abrir el editor.

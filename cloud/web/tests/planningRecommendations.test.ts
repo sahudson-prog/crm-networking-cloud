@@ -122,11 +122,7 @@ test("coffee recommendation message explains the action and context without disp
   const a = contact("one");
   const snapshot = fixture([a]).snapshot;
   const card = planningRecommendations(snapshot, [a], [], [], now).today[0];
-  const copy = planningRecommendationCopy(card, now);
-  assert.equal(copy.action, "Agradece el café con Antonia");
-  assert.match(copy.reason, /hace un día.*conversación está fresca/);
-  assert.doesNotMatch(copy.reason, /ya lo hiciste|no cuenta/);
-  assert.deepEqual(Object.keys(copy), ["action", "reason"]);
+  assert.equal(planningRecommendationCopy(card), "Agradece a Antonia el café mientras la conversación sigue fresca.");
 });
 
 test("referral copy gives the reason to act and reveals only the field that matched", () => {
@@ -135,14 +131,13 @@ test("referral copy gives the reason to act and reveals only the field that matc
   const snapshot = fixture(contacts).snapshot;
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas", referredEmail: "target@example.com", referredPhone: "+56900000000"});
   const [card] = planningRecommendations(snapshot, contacts, [first], [], now).week;
-  const copy = planningRecommendationCopy(card, now);
-  assert.equal(copy.action, "Suma a Isidora Mella Rojas a tu red");
-  assert.match(copy.reason, /Antonia te recomendó.*abrir la conversación/);
+  assert.equal(planningRecommendationCopy(card), "Suma a Isidora Mella Rojas a tu red para escribirle mencionando la recomendación de Antonia.");
+  assert.equal(planningRecommendationCopy(card, true), "Revisa si Isidora Mella Rojas ya está en tu red para no duplicar el contacto.");
   assert.deepEqual(referralMatchEvidence(first, b), { email: "target@example.com", phone: undefined });
   assert.deepEqual(referralMatchEvidence(first, {...b, contact_emails: [], contact_phones: [{phone: "+56900000000"}]}),
     { email: undefined, phone: "+56900000000" });
   const [grouped] = planningRecommendations(snapshot, contacts, [first, referral("2", a.id)], [], now).week;
-  assert.match(planningRecommendationCopy(grouped, now).reason, /2 personas.*Empieza por aquí/);
+  assert.equal(planningRecommendationCopy(grouped), "De las 2 personas que te recomendó Antonia, puedes sumar a Isidora Mella Rojas a tu red.");
 });
 
 test("the same coffee recommendation naturally moves from today to week and expires", () => {
@@ -157,8 +152,7 @@ test("the same coffee recommendation naturally moves from today to week and expi
   assert.equal(later.today.length, 0);
   assert.equal(later.week[0].id, today.id);
   assert.equal(later.week[0].importance.level, "base");
-  const copy = planningRecommendationCopy(later.week[0], time + 6 * 86_400_000);
-  assert.match(copy.reason, /hace 6 días.*no perder el hilo/);
+  assert.equal(planningRecommendationCopy(later.week[0]), "Agradece a Antonia el café retomando algo de lo que conversaron.");
   assert.equal(result(7 * 24 * hour + 1).week.length, 0);
 });
 
