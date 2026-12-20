@@ -163,6 +163,8 @@ export async function saveContactFromEditor(input: { displayName: string; compan
 export function saveInteractionFromEditor() { test.interactionWrites++; return forbidden(); }
 export function saveReferralFromEditor() { test.referralWrites++; return forbidden(); }
 
+export const getSharedReadOwner = () => params.get("fixtureOwner") ?? "planning-qa-owner";
+export const subscribeSharedReadOwner = () => noop;
 export const readSharedView = <T,>(_: string, read: () => Promise<T>) => read();
 export const peekSharedView = () => null, peekTrackingSnapshot = () => null;
 

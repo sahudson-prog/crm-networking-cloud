@@ -213,7 +213,7 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
       {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
-    {view === "planning" ? <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} /> : null}
+    {view === "planning" ? <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} /> : null}
     {view === "planning" ? <div className="planning-layout">
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />

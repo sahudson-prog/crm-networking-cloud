@@ -188,3 +188,19 @@ test("a ready referral replaces a late coffee follow-up without filling both slo
   assert.equal(after.today.length, 0);
   assert.deepEqual(after.week.map(item => item.kind), ["referral"]);
 });
+
+test("omitting an episode fills the slot and keeps different referral episodes eligible", () => {
+  const contacts = [contact("one"), contact("two"), contact("three"), contact("four"), contact("referrer", "Agradecimiento enviado")];
+  const { snapshot } = fixture(contacts);
+  const children = [referral("first", "referrer"), referral("second", "referrer")];
+  const result = evaluateRecommendations(snapshot, contacts, children, [], now, []);
+  assert.equal(result.today.length, 3);
+  assert.equal(result.week.length, 1);
+  const omitted = new Set([result.today[0].id, result.week[0].id]);
+  const after = evaluateRecommendations(snapshot, contacts, children, [], now, [], omitted);
+  assert.equal(after.today.length, 3);
+  assert(!after.today.some(card => omitted.has(card.id)));
+  assert.equal(after.week.length, 1);
+  assert.notEqual(after.week[0].id, result.week[0].id);
+  assert.equal(after.week[0].kind === "referral" && after.week[0].count, 1);
+});

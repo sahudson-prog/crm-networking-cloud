@@ -13,7 +13,6 @@ import { ProgressBar } from "./ui/ProgressBar";
 
 const types = OBJECTIVE_TYPES.map(t => t.value);
 const labels = Object.fromEntries(OBJECTIVE_TYPES.map(t => [t.value, t.label])) as Record<ProductObjectiveType, string>;
-const badges = { INDUSTRY: "Industria", COMPANY: "Empresa", ROLE: "Cargo" };
 const dayFormat = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 type Draft = { id: string; version: string; value: string };
 type Props = {
@@ -27,7 +26,6 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
   const id = useId();
   const cards = useMemo(() => planningPriorities(model, snapshot), [model, snapshot]);
   const [type, setType] = useState<ProductObjectiveType>("INDUSTRY");
-  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -60,7 +58,7 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
 
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
-  }, [type, expanded]);
+  }, [type]);
 
   useLayoutEffect(() => {
     if (draft && !editing) setDraft(null);
@@ -101,12 +99,10 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
     }
   }
 
-  return <div className="planning-goals" data-density={expanded ? "expanded" : "compact"}>
+  return <div className="planning-goals">
     <div className="planning-goal-toolbar">
       <ImportTabs id={id} label="Prioridades" items={types} labels={labels} value={type} disabled={saving}
         onChange={next => { if (next !== type) { setType(next); setDraft(null); setFailed(false); } }} commonPanel />
-      <Button tone="ghost" className="planning-goal-density" aria-expanded={expanded} aria-controls={id + "-panel"}
-        onClick={() => setExpanded(value => !value)}>{expanded ? "Compactar" : "Expandir"}</Button>
     </div>
     <div ref={list} role="tabpanel" tabIndex={0} id={id + "-panel"} aria-labelledby={id + "-" + type} className="planning-goal-grid">
       {!visible.length && <EmptyValue>sin prioridades para mostrar</EmptyValue>}
@@ -116,7 +112,7 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
         const coverage = p.goal ? p.coffeeCount + " de " + p.goal : p.coffeeCount + " " + unit;
         const titleId = id + "-" + p.id;
         return <article className="planning-goal" key={p.id} aria-labelledby={titleId}>
-          <header><h3 id={titleId} title={p.objective_name}>{p.objective_name}</h3><span className="planning-goal-badge">{badges[type]}</span></header>
+          <header><h3 id={titleId} title={p.objective_name}>{p.objective_name}</h3></header>
           {draft?.id === p.id ? <form className="planning-goal-edit" onSubmit={save} aria-busy={saving}
             onKeyDown={event => { if (event.key === "Escape" && !lock.current) { event.preventDefault(); close(); } }}>
             <label className="field"><input ref={input} autoFocus onFocus={event => event.target.select()} inputMode="numeric" required

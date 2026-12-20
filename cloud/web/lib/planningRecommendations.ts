@@ -94,7 +94,7 @@ function instant(at?: string | null) {
 
 export function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number,
-  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[]) {
+  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[], omitted: ReadonlySet<string> = new Set()) {
   const today: PlanningRecommendation[] = [], week: PlanningRecommendation[] = [];
   const start = instant(snapshot.cycle?.started_at);
   const evidence = snapshot.coffeeHistory;
@@ -178,13 +178,15 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
         && transition?.next_status === status && marked >= at && marked <= now
         && (latestMessages.get(id) ?? -Infinity) <= at && (email || whatsapp)) {
         thank = { kind: "thank", id: "thank:" + id + ":" + meeting.id + ":" + transition.id, contact, urgency, importance, at, when: meeting.occurred_at, email, whatsapp };
-        if (urgency.level === "today") {
+        if (omitted.has(thank.id)) thank = undefined;
+        if (thank && urgency.level === "today") {
           today.push(thank);
           continue;
         }
       }
     }
     const children = referralsByContact.get(id)?.flatMap(referral => {
+      if (omitted.has("referral:" + id + ":" + referral.id)) return [];
       const matches = matchingReferralContacts(referral, contacts);
       if (matches.length > 1 || matches[0]?.id === id) return [];
       return [{ referral, matchId: matches[0]?.id ?? null }];

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
 import { matchingReferralContacts, planningRecommendationCopy, planningRecommendations, referralMatchEvidence, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { readAllActiveContacts } from "../lib/cloudData";
+import { getSharedReadOwner, subscribeSharedReadOwner } from "../lib/indicatorReads";
 import { readPlanningReferral } from "../lib/planningReferralRead";
 import type { TrackingSnapshot } from "../lib/trackingModel";
 import { CoachMokaAvatar } from "./CoachMokaAvatar";
@@ -24,7 +25,21 @@ type ReferralIntent = "create" | "select" | "confirm";
 const thanksMessage = "Hola, gracias por el café y por tu tiempo.";
 const thanksSubject = "Agradecimiento por el café";
 
+const omissionPrefix = "coffeecito.planificar.omit.v1:";
+const noOwner = () => null;
+const noOmissions: ReadonlySet<string> = new Set();
+function readOmissions(owner: string): Record<string, number> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(omissionPrefix + owner) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter(([id, expiration]) => /^(thank|referral):/.test(id) &&
+      typeof expiration === "number" && Number.isFinite(expiration) && expiration > Date.now()));
+  } catch { return {}; }
+}
+
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, onRetry }: Props) {
+  const owner = useSyncExternalStore(subscribeSharedReadOwner, getSharedReadOwner, noOwner);
+  const [omissions, setOmissions] = useState<{ owner: string; entries: Record<string, number> } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [editor, setEditor] = useState<{ card: ReferralCard; contacts: DashboardDetails["contacts"]; intent: ReferralIntent } | null>(null);
   const [thanks, setThanks] = useState<ThankCard | null>(null);
@@ -40,8 +55,32 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     return () => { window.clearInterval(interval); window.removeEventListener("focus", refresh); };
   }, []);
 
+  useEffect(() => {
+    if (!owner) return;
+    const sync = () => setOmissions({ owner, entries: readOmissions(owner) });
+    const onStorage = (event: StorageEvent) => { if (event.key === omissionPrefix + owner || event.key === null) sync(); };
+    sync();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [owner]);
+  const scoped = owner && omissions?.owner === owner ? omissions : null;
+  const omitted = scoped ? new Set(Object.keys(scoped.entries)) : noOmissions;
+  function omit(card: PlanningRecommendation, button: HTMLButtonElement) {
+    if (!scoped || getSharedReadOwner() !== scoped.owner) return;
+    const entries = { ...readOmissions(scoped.owner), ...scoped.entries, [card.id]: Date.now() + 90 * 86_400_000 };
+    try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
+    catch { /* In-memory only if this browser blocks localStorage. */ }
+    setOmissions({ owner: scoped.owner, entries });
+    setAnnouncement("Se omitió esta sugerencia en este navegador.");
+    const panel = button.closest(".planning-recommendations-panel");
+    requestAnimationFrame(() => {
+      const next = [...(panel?.querySelectorAll<HTMLElement>(".planning-recommendation-primary:not([disabled])") ?? [])].find(el => el.getClientRects().length);
+      (next ?? panel?.querySelector<HTMLElement>(".planning-recommendation-feedback[role=status]"))?.focus();
+    });
+  }
+
   const cards = !busy && !failed && snapshot && details && referrals
-    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants) : null;
+    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted) : null;
   function returnFocus() {
     const button = opener.current;
     opener.current = null;
@@ -145,6 +184,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           <Button className="planning-recommendation-primary" tone="primary" disabled={pending} onClick={event => void editReferral(card, "create", event.currentTarget)}>Crear contacto</Button>
           <Button className="planning-recommendation-primary" disabled={pending} onClick={event => void editReferral(card, "select", event.currentTarget)}>Vincular contacto</Button>
         </>}
+        {scoped && <button className="planning-recommendation-omit" type="button" aria-label={"Omitir sugerencia para " + contact.display_name}
+          onClick={event => omit(card, event.currentTarget)}>Omitir</button>}
       </div>
     </li>;
   }
@@ -156,7 +197,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
       : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
         {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
-    {announcement && <p className="planning-recommendation-feedback" role="status">{announcement}</p>}
+    {announcement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{announcement}</p>}
     {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"} open
       onClose={() => { setThanks(null); returnFocus(); }} onSaved={onRetry}/>}
     {editor && <ReferralEditorDialog open contacts={editor.contacts} referral={editor.card.referral}

@@ -27,3 +27,16 @@
   .planning-recommendation { grid-template-columns: 36px minmax(0,1fr); gap: 7px 8px; }
   .planning-recommendation-action { grid-column: 2; justify-self: start; max-width: 100%; }
 }
+
+.planning-recommendation-omit {
+  align-self: center;
+  min-height: 36px;
+  padding: 5px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--crm-muted);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

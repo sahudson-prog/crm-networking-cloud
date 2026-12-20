@@ -29,3 +29,17 @@ test("la ventana avanza exactamente al cambiar la fecha civil, incluso en año n
   assert.deepEqual(after.days.map(day => day.key), ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06"]);
   assert.equal(after.days.find(day => day.current)?.key, "2027-01-01");
 });
+
+test("mobile shows three consecutive visible days and preserves a real Saturday appointment today", () => {
+  const shared: Pick<TrackingSnapshot, "as_of" | "interactions" | "participants" | "sources"> = {
+    as_of: "2026-12-19T16:00:00Z",
+    interactions: [{id:"today", interaction_type:"calendar", occurred_at:"2026-12-19T18:00:00Z", metadata:{}}],
+    participants:[], sources:[]
+  };
+  const visible = (page:number, showWeekend:boolean, input=shared) =>
+    planningWeek(input, "America/Santiago", page, {showWeekend}).days.map(day=>day.key);
+  assert.deepEqual(visible(0,false),["2026-12-18","2026-12-19","2026-12-21"]);
+  assert.deepEqual(visible(1,false),["2026-12-22","2026-12-23","2026-12-24"]);
+  assert.deepEqual(visible(0,true),["2026-12-18","2026-12-19","2026-12-20"]);
+  assert.deepEqual(visible(0,false,{...shared,interactions:[]}),["2026-12-18","2026-12-21","2026-12-22"]);
+});

@@ -149,22 +149,11 @@ async function verify(browser, url, width) {
     const token = percent === 100 ? metrics.success : metrics.pending;
     assert.equal(metrics.color, "rgb(" + token.slice(1).match(/../g).map(hex => parseInt(hex,16)).join(", ") + ")");
   }
-  async function verifyType(name, type, wrapped = false) {
+  async function verifyType(name) {
     const header = card(name).locator("header");
-    assert.equal(await header.locator(".planning-goal-badge").textContent(), type);
-    const fit = await header.evaluate(el => {
-      const [title, badge] = el.children;
-      const row = el.getBoundingClientRect(), a = title.getBoundingClientRect(), b = badge.getBoundingClientRect();
-      return { width: row.width, height: row.height, needed: a.width + parseFloat(getComputedStyle(el).columnGap) + b.width,
-        left: a.left === row.left, full: [title, badge].every(n => n.scrollHeight <= n.clientHeight + 1 &&
-          n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().right <= row.right + 1),
-        inline: Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 2 && b.left > a.right,
-        below: b.top >= a.bottom && b.left === row.left, nowrap: getComputedStyle(badge).whiteSpace === "nowrap" };
-    });
-    assert(fit.left && fit.full && fit.nowrap);
-    assert.equal(fit.needed > fit.width, wrapped);
-    assert(wrapped ? fit.below : fit.inline);
-    if (longName) console.log("Header", width, type, fit.width, fit.height, wrapped ? "wrapped" : "inline");
+    assert.equal(await header.locator(".planning-goal-badge").count(),0);
+    assert.equal(await header.locator("h3").textContent(),name);
+    assert(await header.locator("h3").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   }
   async function verifySelector(selected, keyboard = false) {
     await tabs.evaluate(group => Promise.all(group.getAnimations({ subtree: true }).map(a => a.finished)));
@@ -546,15 +535,16 @@ async function verifyFullPlanning(browser, url, width) {
     const dates = () => week.locator(".planning-week-date time").evaluateAll(nodes => nodes.map(n=>n.dateTime));
     const schedule = week.getByRole("link", { name:/Agendar caf. en Google Calendar para/ });
     const draftDate = async () => new URL(await schedule.getAttribute("href")).searchParams.get("dates");
-    const weekend = week.getByRole("button", { name:"Mostrar fin de semana" });
-    const back = week.getByRole("button", { name:"Semana anterior" });
-    const next = week.getByRole("button", { name:"Semana siguiente" });
-    assert.equal(await weekend.getAttribute("aria-pressed"),"false");
+    const mobile = width <= 760;
+    const weekend = week.getByRole("switch", { name:"Fin de semana" });
+    const back = week.getByRole("button", { name:mobile ? "Tres días anteriores" : "Semana anterior" });
+    const next = week.getByRole("button", { name:mobile ? "Tres días siguientes" : "Semana siguiente" });
+    assert.equal(await weekend.isChecked(),false);
     assert(await back.isDisabled());
-    assert.deepEqual(await dates(),["2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04"]);
+    assert.deepEqual(await dates(),mobile ? ["2026-10-29","2026-10-30","2026-11-02"] : ["2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04"]);
     assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-30");
     assert.equal(await week.locator(".planning-week-day").first().getByRole("button",{name:/^Elegir/}).count(),0);
-    assert.equal(await selectors.count(),4);
+    assert.equal(await selectors.count(),mobile ? 2 : 4);
     assert.equal(await schedule.count(),1);
     assert(await schedule.evaluate(el => Boolean(el.closest(".planning-week-header-actions").querySelector(".planning-week-nav").compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
     if (width>=900) {
@@ -568,11 +558,11 @@ async function verifyFullPlanning(browser, url, width) {
     }
     assert.equal(await selectors.first().getAttribute("aria-pressed"),"true");
     assert.equal(await draftDate(),"20261030/20261031");
-    assert.equal(await week.getByText("1 cita de fin de semana oculta.").count(),1);
+    assert.equal(await week.getByText(/cita.*oculta/).count(),0);
     assert.equal(await week.getByText("Julia Mardones Gil").count(),0);
-    await weekend.press("Enter");
-    assert.equal(await weekend.getAttribute("aria-pressed"),"true");
-    assert.deepEqual(await dates(),["2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04"]);
+    await weekend.press("Space");
+    assert.equal(await weekend.isChecked(),true);
+    assert.deepEqual(await dates(),mobile ? ["2026-10-29","2026-10-30","2026-10-31"] : ["2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04"]);
     await selectors.nth(1).press("Enter");
     assert.equal(await selectors.first().getAttribute("aria-pressed"),"false");
     assert.equal(await selectors.nth(1).getAttribute("aria-pressed"),"true");
@@ -589,28 +579,33 @@ async function verifyFullPlanning(browser, url, width) {
     const eventDetail = page.getByRole("dialog", { name:"Detalle de la cita" });
     await eventDetail.waitFor();
     await eventDetail.getByText("Julia Mardones Gil").waitFor();
-    assert.equal(await eventDetail.getByText("Ver ficha", { exact:true }).getAttribute("aria-disabled"),"true"); // Fixture blocks navigation outside the route.
+    assert.equal(await eventDetail.getByText("Julia Mardones Gil", { exact:true }).getAttribute("data-fixture-destination"),"/contactos?contactId=qa-julia");
+    assert.doesNotMatch(await eventDetail.innerText(),/13:00|octubre/);
     assert(await eventDetail.evaluate(el => el.getBoundingClientRect().right <= innerWidth + 1 && el.getBoundingClientRect().left >= -1));
     await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-cita-popover.png") });
     await page.keyboard.press("Escape");
     await eventDetail.waitFor({state:"hidden"});
     assert(await event.evaluate(el => el === document.activeElement));
     assert.equal(await draftDate(),"20261031/20261101");
+    await event.press("Enter");
+    await eventDetail.getByRole("button",{name:"Editar cita en Coffeecito"}).click();
+    const editAppointment=page.getByRole("dialog",{name:/Editar interacci.n/});
+    await editAppointment.getByText("Julia Mardones Gil",{exact:false}).waitFor();
+    assert(await editAppointment.getByRole("button",{name:"Cerrar editor de interaccion"}).evaluate(el=>el===document.activeElement));
+    await editAppointment.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await page.waitForFunction(()=>document.activeElement?.matches(".planning-week-event-trigger"));
+    assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
     await weekend.click();
     assert.equal(await draftDate(),"20261030/20261031");
     await next.press("Enter");
-    assert.equal(await draftDate(),"20261105/20261106");
+    assert.equal(await draftDate(),mobile ? "20261103/20261104" : "20261105/20261106");
     assert(await back.isEnabled());
-    assert.equal(await week.getByText("1 cita de fin de semana oculta.").count(),1);
-    await weekend.click();
-    assert.equal(await event.count(),1);
-    await next.click();
-    assert.equal(await draftDate(),"20261112/20261113");
-    await back.click();
     await back.click();
     assert(await back.isDisabled());
     assert.equal(await draftDate(),"20261030/20261031");
-    await weekend.click();
+    assert.equal(await week.locator(".planning-week-draft-label").count(),0);
+    assert.equal(await priorities.locator(".planning-goal-density, .planning-goal header .planning-goal-badge").count(),0);
+    assert(await priorities.locator(".planning-coverage").first().isVisible());
 
     const [top,left,right] = await Promise.all([week.boundingBox(),recommendations.boundingBox(),priorities.boundingBox()]);
     assert(top.y + top.height <= left.y + 1);
@@ -621,7 +616,7 @@ async function verifyFullPlanning(browser, url, width) {
     } else {
       assert(Math.abs(left.x - right.x) <= 1);
       assert(left.y + left.height <= right.y + 1);
-      assert(await week.locator(".planning-week-scroll").evaluate(el => el.scrollWidth > el.clientWidth));
+      assert(await week.locator(".planning-week-scroll").evaluate(el => el.scrollWidth <= el.clientWidth+1));
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const todayCard = recommendations.getByRole("region", { name:"Hoy", exact:true }).locator(".planning-recommendation");
@@ -631,7 +626,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await todayCard.getByRole("heading",{name:"Fernanda Soto Neira",exact:true}).count(),1);
     assert.match(await todayCard.innerText(), /Agradece a Fernanda el café mientras la conversación sigue fresca/);
     assert.doesNotMatch(await todayCard.innerText(), /En Hoy hasta|Aviso hasta/);
-    assert.equal(await todayCard.getByRole("button").count(),2);
+    assert.equal(await todayCard.getByRole("button").count(),3);
     assert.equal(await todayCard.getByRole("link").count(),0);
     await write.click();
     const email = todayCard.getByRole("link", { name:"Correo", exact:true });
@@ -678,12 +673,12 @@ async function verifyFullPlanning(browser, url, width) {
     await question.waitFor();
     assert.match(await weekCard.locator(".planning-recommendation-match-evidence").innerText(), /Correo: cristobal@planificar-qa\.example/);
     assert.equal(await question.getAttribute("aria-expanded"),"false");
-    assert.equal(await weekCard.getByRole("button").count(),1);
+    assert.equal(await weekCard.getByRole("button").count(),2);
     await question.press("Enter");
     assert.equal(await question.getAttribute("aria-expanded"),"true");
-    assert.equal(await weekCard.getByRole("button").count(),3);
+    assert.equal(await weekCard.getByRole("button").count(),4);
     await question.click();
-    assert.equal(await weekCard.getByRole("button").count(),1);
+    assert.equal(await weekCard.getByRole("button").count(),2);
     await question.click();
     await weekCard.getByText(/Julia Mardones Gil/).waitFor();
     assert.equal(await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).count(),0);
@@ -705,6 +700,17 @@ async function verifyFullPlanning(browser, url, width) {
     await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).waitFor();
     assert.equal(await todayCard.count(),0);
 
+    await page.goto(route);
+    await recommendations.getByRole("button",{name:/Omitir sugerencia para Fernanda/}).click();
+    await recommendations.getByText("Se omitió esta sugerencia en este navegador.").waitFor();
+    await page.waitForFunction(()=>document.activeElement?.matches(".planning-recommendation-primary"));
+    assert.equal(await todayCard.count(),0);
+    await page.reload();
+    await weekCard.getByRole("button",{name:"Crear contacto",exact:true}).waitFor();
+    assert.equal(await todayCard.count(),0);
+    await page.goto(route+"&fixtureOwner=other");
+    await todayCard.getByRole("heading",{name:/Fernanda/}).waitFor();
+
     await page.goto(route+"&empty");
     await recommendations.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
     assert.equal(await recommendations.locator(".planning-recommendation").count(), 0);
@@ -717,7 +723,7 @@ async function verifyFullPlanning(browser, url, width) {
     await page.clock.setFixedTime(new Date("2026-10-31T16:00:00Z"));
     await page.goto(route+"&todayWeekend");
     await weekend.waitFor();
-    assert.equal(await weekend.getAttribute("aria-pressed"),"false");
+    assert.equal(await weekend.isChecked(),false);
     assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-31");
     assert.equal(await draftDate(),"20261031/20261101");
     await event.waitFor();

@@ -16,6 +16,7 @@ type InteractionEditorDialogProps = {
   lastInteractionAt?: string | null;
   interaction?: InteractionRow | null; coffeePreset?: boolean;
   thanksType?: "email" | "message";
+  focusOnOpen?: boolean;
   open: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -40,7 +41,9 @@ const INTERACTION_ICONS: Record<InteractionRow["interaction_type"], IconName> = 
 };
 const INTERACTION_ORDER = ["message", "call", "manual", "email", "calendar"] as const;
 
-export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, thanksType, open, onClose, onSaved }: InteractionEditorDialogProps) {
+export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, thanksType, focusOnOpen = false, open, onClose, onSaved }: InteractionEditorDialogProps) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open && focusOnOpen) closeButton.current?.focus(); }, [open, focusOnOpen]);
   const [interactionType, setInteractionType] = useState<InteractionRow["interaction_type"]>("message");
   const [direction, setDirection] = useState<NonNullable<InteractionRow["direction"]>>("unknown");
   const [occurredAt, setOccurredAt] = useState("");
@@ -173,7 +176,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
             <h2 id="interaction-editor-title">{title}</h2>
             <p>{contactContext}</p>
           </div>
-          <Button icon="close" square aria-label="Cerrar editor de interaccion" onClick={onClose} />
+          <Button ref={closeButton} icon="close" square aria-label="Cerrar editor de interaccion" onClick={onClose} />
         </header>
 
         <div className="interaction-editor-body">

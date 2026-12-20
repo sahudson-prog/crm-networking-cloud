@@ -142,13 +142,6 @@
   border-radius: 999px;
   padding: 3px 10px;
 }
-.planning-goal header .planning-goal-badge {
-  font-size: 10px;
-  padding: 2px 8px;
-  text-transform: uppercase;
-  background: color-mix(in srgb, var(--brand-apricot) 26%, var(--crm-surface));
-  color: var(--brand-coffee);
-}
 .planning-goal-value, .planning-goal-edit {
   font-size: 12px;
   min-height: 44px;
@@ -280,7 +273,6 @@
   gap: 4px;
 }
 .planning-goals .planning-goal-toolbar .vcard-help-tabs { flex: 1 1 auto; min-width: 0; }
-.planning-goal-toolbar .planning-goal-density,
 .planning-goal-manage {
   flex: none;
   min-height: 44px;
@@ -288,7 +280,6 @@
   color: var(--brand-coffee);
   white-space: nowrap;
 }
-.planning-goal-toolbar .planning-goal-density { padding-inline: 6px; }
 .planning-goal-manage {
   display: inline-flex;
   align-items: center;
@@ -296,45 +287,9 @@
   text-underline-offset: 3px;
 }
 .planning-goal-manage:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
-
-/* Same cards and actions in both views: only the scan layout changes. */
-.planning-goals[data-density="compact"] .planning-goal-grid { gap: 5px; }
-.planning-goals[data-density="compact"] .planning-goal {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "name value" "bar freshness";
-  align-items: center;
-  column-gap: 10px;
-  padding: 2px 10px 5px;
-}
-.planning-goals[data-density="compact"] .planning-goal header { grid-area: name; min-width: 0; display: block; }
-.planning-goals[data-density="compact"] .planning-goal h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.planning-goals[data-density="compact"] .planning-goal header .planning-goal-badge,
-.planning-goals[data-density="compact"] :is(.planning-coverage, .planning-median) { display: none; }
-.planning-goals[data-density="compact"] .planning-goal-value { grid-area: value; margin: 0; }
-.planning-goals[data-density="compact"] .planning-goal .progress-stack { grid-area: bar; margin: 0; }
-.planning-goals[data-density="compact"] .planning-goal .progress-stack.compact .progress-track { height: 4px; }
-.planning-goals[data-density="compact"] .planning-freshness { grid-area: freshness; margin: 0; min-height: 0; justify-content: flex-end; }
-.planning-goals[data-density="compact"] .planning-temperature .planning-goal-badge { padding-block: 0; }
-.planning-goals[data-density="compact"] .planning-goal:has(.planning-goal-edit) {
-  grid-template-areas: "name name" "value value" "bar freshness";
-  row-gap: 2px;
-}
-.planning-goals[data-density="compact"] .planning-goal:has(.planning-goal-edit) header { padding-top: 6px; }
-.planning-goals[data-density="compact"] .planning-goal-edit { grid-area: value; margin: 0; justify-self: end; }
 @media (max-width: 380px) {
   .planning-goals .vcard-help-tabs .button { font-size: 11px; }
-  .planning-goal-toolbar .planning-goal-density { padding-inline: 4px; }
-}
-
-/* Reserve room for several objectives even when other panels shift this panel down. */
-.panel.planning-goals-panel:has(.planning-goals[data-density="compact"]) {
-  max-height: none;
-}
-.planning-goals[data-density="compact"] .planning-goal-grid {
-  max-height: 295px;
 }
 @media (max-width: 760px) {
-  .planning-goals[data-density="compact"] .planning-goal-grid { max-height: 223px; }
   .panel.planning-goals-panel > .panel-header > div:first-child { flex: 1 1 auto; min-width: 0; }
 }

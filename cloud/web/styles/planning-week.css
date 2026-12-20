@@ -4,7 +4,6 @@
 .planning-week-tools { display: grid; min-width: 0; justify-items: end; gap: 3px; }
 .planning-week-create { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 9px; background: var(--brand-coffee); color: white; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .planning-week-create:hover { background: var(--brand-espresso); }
-.planning-week-draft-label { color: var(--crm-muted); font-size: 11px; line-height: 1.3; text-align: right; }
 .planning-week-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; column-gap: 4px; row-gap: 0; }
 .planning-week-range { display: flex; flex: none; align-items: center; gap: 0; white-space: nowrap; font-size: 12px; color: var(--crm-text); font-weight: 650; }
 .planning-week-range span { min-width: 85px; text-align: center; }
@@ -12,8 +11,12 @@
 .planning-week-range button { min-width: 44px; padding: 0; }
 .planning-week-nav button:hover { background: var(--brand-cream); }
 .planning-week-nav button:disabled { color: var(--crm-muted-soft); cursor: default; background: transparent; }
-.planning-week-nav .planning-weekend { padding: 0 4px; color: var(--crm-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
-.planning-week-nav .planning-weekend[aria-pressed="true"] { background: var(--brand-cream); color: var(--brand-coffee); font-weight: 650; text-decoration: none; }
+.planning-weekend { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; cursor: pointer; color: var(--crm-muted); font-size: 12px; }
+.planning-weekend input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.planning-weekend-track { display: inline-flex; align-items: center; width: 30px; height: 18px; padding: 2px; border-radius: 10px; background: var(--crm-muted); pointer-events: none; }
+.planning-weekend-track::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: white; }
+.planning-weekend input:checked + .planning-weekend-track { background: var(--brand-coffee); justify-content: end; }
+.planning-weekend input:focus-visible + .planning-weekend-track { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-week-scroll { min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; }
 .planning-week-days, .planning-week-events { padding: 0; margin: 0; list-style: none; }
 .planning-week-days { display: grid; grid-template-columns: repeat(var(--planning-day-count, 5), minmax(0, 1fr)); background: color-mix(in srgb, var(--brand-cream) 40%, var(--crm-surface)); border: 1px solid var(--crm-border); border-radius: 8px; min-height: 94px; }
@@ -39,7 +42,6 @@ button.planning-week-date:hover { background: var(--brand-cream); }
 .planning-week-event-details span { font-size: 12px; color: var(--crm-muted); }
 .planning-week-event-details p { margin: 0; font-size: 14px; }
 .planning-week-event-details a { color: var(--brand-coffee); }
-.planning-week-event-close { justify-self: start; min-height: 34px; padding: 4px 0; color: var(--crm-muted); border: 0; background: transparent; text-decoration: underline; cursor: pointer; }
 .planning-week-panel :is(a, button, .planning-week-scroll, [data-many]):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
 .planning-week-notice { color: var(--crm-muted); margin: 2px 0 6px; font-size: 12px; }
 .planning-layout { display: grid; gap: var(--crm-section-gap); align-items: start; }
@@ -47,4 +49,7 @@ button.planning-week-date:hover { background: var(--brand-cream); }
 @media (max-width: 899px) { .planning-week-days { grid-template-columns: repeat(var(--planning-day-count, 5), minmax(87px,1fr)); } }
 
 @media (max-width: 520px) { .planning-week-header-actions, .planning-week-nav { justify-content: start; } .planning-week-tools { margin-inline-start: auto; } }
-@media (max-width: 374px) { .planning-week-draft-label { max-width: 132px; } }
+
+.planning-week-scroll[data-three-days] .planning-week-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.planning-week-event-contact { font-weight: 700; overflow-wrap: anywhere; }
+.planning-week-event-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
