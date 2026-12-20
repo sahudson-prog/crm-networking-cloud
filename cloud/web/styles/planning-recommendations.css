@@ -5,6 +5,19 @@
   min-width: 0;
   border-radius: 16px;
 }
+/* Keep the mobile pair when both panels have enough content. If only one
+   has two or more cards, let that panel grow without stretching the other. */
+@media (max-width: 760px) {
+  .planning-layout:not(:has(.planning-goal + .planning-goal))
+    > .planning-recommendations-panel:has(.planning-recommendations-content > section + section, .planning-recommendation + .planning-recommendation) {
+    block-size: auto;
+    max-block-size: var(--planning-two-recommendations);
+  }
+  .planning-layout:has(.planning-goal + .planning-goal)
+    > .planning-recommendations-panel:not(:has(.planning-recommendations-content > section + section, .planning-recommendation + .planning-recommendation)) {
+    block-size: auto;
+  }
+}
 .planning-recommendations-scroll { min-inline-size: 0; min-block-size: 0; overflow-y: auto; }
 .planning-recommendations-scroll:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
 .planning-recommendations-content { display: flow-root; }

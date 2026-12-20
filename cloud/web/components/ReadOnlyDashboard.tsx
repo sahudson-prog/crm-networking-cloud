@@ -217,7 +217,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     onRetry: refreshHome
   };
   const prioritiesPanel = view === "planning" ? <Panel status={operationalStatus}
-      headerAction={<Link className="planning-goal-manage" href="/objetivos#priorities-title">Ir a Prioridades</Link>}
+      headerAction={<Link className="planning-goal-manage" href="/objetivos#priorities-title">Editar prioridades</Link>}
       title="Avance por prioridad" icon={<Icon name="tag" />} className="functional-block planning-goals-panel">
       {planningHasGoals && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
         onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({

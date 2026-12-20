@@ -992,9 +992,9 @@ async function checkPlanningPair(browser, url, width, height) {
   const priority=page.locator(".planning-goals-panel");
   const coach=page.locator(".planning-recommendations-panel");
   const scroller=coach.getByRole("region",{name:"Lista de sugerencias"});
-  const ready = async () => {
+  const ready = async (paired=true) => {
     await priority.locator(".planning-goal-grid").waitFor();
-    await page.waitForFunction(()=>{
+    if(paired) await page.waitForFunction(()=>{
       const rect = sel=>document.querySelector(sel).getBoundingClientRect();
       const a=rect(".planning-goals-panel"), b=rect(".planning-recommendations-panel");
       return Math.abs(a.height-b.height)<1;
@@ -1012,8 +1012,9 @@ async function checkPlanningPair(browser, url, width, height) {
       await page.goto(route+"&empty");
       await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
       await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-466.47)<2);
-      const original=await ready();
-      console.log("Emparejado, sin sugerencias 600×1050:",original);
+      const original=await ready(false);
+      console.log("Prioridades, sin sugerencias 600×1050:",original);
+      assert((await coach.boundingBox()).height<160);
       assert(Math.abs(original-466.47)<2,"tall, empty original Avance height");
       const samples=await priority.evaluate(el=>new Promise(resolve=>{
         const heights=[];
@@ -1022,15 +1023,33 @@ async function checkPlanningPair(browser, url, width, height) {
       }));
       assert(samples.every(value=>Math.abs(value-original)<1),"paired height cannot oscillate");
       await page.setViewportSize({width:600,height:844});
-      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-320)<1);
-      assert(Math.abs(await ready()-320)<1);
+      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-450)<1);
+      assert(Math.abs(await ready(false)-450)<1);
     } else {
+      const typicalHeight=width===320 ? 550 : 450;
+      const firstTwoFit = (region,selector) => region.evaluate((el,sel)=>{
+        const rails=el.getBoundingClientRect(), rows=el.querySelectorAll(sel);
+        return rows.length>=2 && rows[1].getBoundingClientRect().bottom<=rails.bottom+1;
+      },selector);
+      if(width<900) {
+        await page.goto(route+"&single");
+        await coach.locator(".planning-recommendation").nth(1).waitFor();
+        assert(Math.abs(await ready()-typicalHeight)<1);
+        const goalList=priority.locator(".planning-goal-grid");
+        assert(await firstTwoFit(goalList,".planning-goal"));
+        assert(await firstTwoFit(scroller,".planning-recommendation"));
+        await priority.getByRole("tab",{name:"Cargos"}).click();
+        assert.equal(await goalList.locator(".planning-goal").count(),1);
+        assert((await priority.boundingBox()).height < typicalHeight);
+        assert(await firstTwoFit(scroller,".planning-recommendation"));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      }
       await page.goto(route+"&pairOverflow");
       await coach.locator(".planning-recommendation").nth(4).waitFor();
       const height=await ready();
       console.log("Emparejado, recomendaciones con scroll:",width,height);
       if(width===1440) assert(Math.abs(height-475.14)<2);
-      else assert(Math.abs(height-320)<1);
+      else assert(Math.abs(height-typicalHeight)<1);
       assert(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight && el.scrollWidth<=el.clientWidth+1));
       await scroller.scrollIntoViewIfNeeded();
       const heading=coach.getByRole("heading",{name:/A qui.n contactar/});
@@ -1056,13 +1075,17 @@ async function checkPlanningPair(browser, url, width, height) {
       }
       await page.goto(route+"&empty&single");
       await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
+      if(width<900){
+        assert(await firstTwoFit(priority.locator(".planning-goal-grid"),".planning-goal"));
+        assert((await coach.boundingBox()).height<160);
+      }
       await priority.getByRole("tab",{name:"Cargos"}).click();
       assert.equal(await priority.locator(".planning-goal").count(),1);
       assert(await ready()<=height+1);
       assert(await scroller.evaluate(el=>el.scrollHeight<=el.clientHeight+1));
     }
     assert.deepEqual(errors,[]);
-    console.log("PASS paired panels",width,height,"reference preserved, footer visible and scroll independent");
+    console.log("PASS paired panels",width,height,"two visible when available, footer visible and scroll independent");
   } finally { await context.close(); }
 }
 
@@ -1183,7 +1206,7 @@ async function verifyPlanningBoot(browser, url) {
       await ready();
       await panel.getByRole("status",{name:"Prioridades",exact:true}).waitFor();
       assert.equal(await panel.locator(".planning-goal").count(), 0);
-      assert.equal(await panel.locator(".planning-goal-manage").textContent(),"Ir a Prioridades");
+      assert.equal(await panel.locator(".planning-goal-manage").textContent(),"Editar prioridades");
       await release();
       await panel.locator(".planning-goal").first().waitFor();
       await noFlash();

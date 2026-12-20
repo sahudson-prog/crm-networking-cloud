@@ -22,7 +22,7 @@
 }
 .panel.planning-goals-panel {
   --planning-bottom: 16px;
-  max-height: max(320px, calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));
+  max-height: max(var(--planning-minimum, 320px), calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));
   grid-template-rows: auto minmax(0, 1fr);
 }
 .planning-goals {
@@ -236,9 +236,21 @@
   .planning-goal .progress-stack.compact .progress-track { height: 4px; }
 }
 @media (max-width: 760px) {
+  .planning-layout { --planning-two-goals: 450px; --planning-two-recommendations: 450px; }
+  .planning-layout > .planning-goals-panel:has(.planning-goal + .planning-goal) {
+    --planning-minimum: var(--planning-two-goals);
+  }
+  .planning-layout:has(.planning-recommendations-content > section + section, .planning-recommendation + .planning-recommendation)
+    > .planning-goals-panel:has(.planning-goal + .planning-goal) {
+    --planning-minimum: var(--planning-two-recommendations);
+    min-block-size: var(--planning-minimum);
+  }
   .panel.planning-goals-panel { padding-block: 10px; gap: 10px; }
   .planning-goals { gap: 8px; }
   .planning-goal-grid { max-height: calc(3 * 148px + 2 * 8px); }
+}
+@media (max-width: 360px) {
+  .planning-layout { --planning-two-goals: 470px; --planning-two-recommendations: 550px; }
 }
 @media (max-width: 760px) and (min-height: 501px) {
   .panel.planning-goals-panel { --planning-bottom: calc(76px + env(safe-area-inset-bottom)); }
