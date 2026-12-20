@@ -299,8 +299,7 @@ async function verify(browser, url, width) {
     }));
     assert.equal(new Set(states.map(s=>s.color)).size, 4);
     for (const state of states) {
-      const expected = state.name === "Sin datos" ? state.neutral :
-        state.name === "Enfriando" ? "rgb(0, 101, 128)" :
+      const expected = state.name === "Enfriando" ? "rgb(0, 101, 128)" :
         "rgb(" + state.token.slice(1).match(/../g).map(hex => parseInt(hex,16)).join(", ") + ")";
       if (state.name === "Enfriando") assert.equal(state.background, "rgb(215, 241, 248)");
       assert.equal(state.color, expected);
@@ -350,7 +349,7 @@ async function verify(browser, url, width) {
     assert.deepEqual(await cards.getByRole("progressbar").evaluateAll(els => els.map(el => el.getAttribute("aria-valuenow"))),
       ["10", "15", "15", "45", "45", "70", "100"]);
     assert.deepEqual(await cards.locator("[data-temperature]").allTextContents(),
-      ["Frío", "Al día", "Sin datos", "Enfriando", "Al día", "Al día", "Al día"]);
+      ["Frío", "Al día", "Enfriando", "Al día", "Al día", "Al día"]);
     assert.equal(await page.locator(".planning-goals > .meta").textContent(),
       "Barra: contactos con café sobre la meta del objetivo. Termómetro: esos mismos contactos, mediana de días desde su última interacción.");
     await fits();
@@ -490,7 +489,8 @@ async function verify(browser, url, width) {
       await page.goto(url+"/planificar?readonly&unrated");
       await card("Alimentos").waitFor();
       assert.equal(await cards.locator("button").count(),0);
-      assert.deepEqual(await cards.locator("[data-temperature]").allTextContents(),["Sin datos"]);
+      assert.deepEqual(await cards.locator("[data-temperature]").allTextContents(),[]);
+      await verifyExplanation("Construcción",null);
       assert.match(await card("Energía").innerText(),/88 días/);
     }
     if (width <= 390) await verifyFit120();
@@ -707,8 +707,17 @@ async function verifyFullPlanning(browser, url, width) {
     assert(await priorities.getByRole("progressbar").first().isVisible());
     const undated=priorities.getByRole("article",{name:"Construcción",exact:true});
     assert.equal(await undated.locator(".planning-count").innerText(),"3 de 20 cafés");
-    assert.equal(await undated.locator(".planning-goal-badge").innerText(),"Sin datos");
+    assert.equal(await undated.locator(".planning-freshness :is(svg,.planning-goal-badge)").count(),0);
     assert.equal(await undated.locator(".planning-median").innerText(),"No hay fechas para calcular la última interacción");
+    const dated=priorities.getByRole("article",{name:"Servicios financieros",exact:true});
+    assert.equal(await dated.locator(".planning-freshness svg").count(),1);
+    assert.equal(await dated.locator(".planning-median strong").innerText(),"12 días o más");
+    await priorities.getByRole("tab",{name:"Cargos",exact:true}).click();
+    const zero=priorities.getByRole("article",{name:"Dirección comercial",exact:true});
+    assert.equal(await zero.locator(".planning-count").innerText(),"0 de 10 cafés");
+    assert.equal(await zero.locator(".planning-median").innerText(),"Coordina tu primer café");
+    assert.equal(await zero.locator(".planning-freshness :is(svg,.planning-goal-badge)").count(),0);
+    await priorities.getByRole("tab",{name:"Industrias",exact:true}).click();
 
     const [top,left,right] = await Promise.all([week.boundingBox(),recommendations.boundingBox(),priorities.boundingBox()]);
     assert(top.y + top.height <= left.y + 1);

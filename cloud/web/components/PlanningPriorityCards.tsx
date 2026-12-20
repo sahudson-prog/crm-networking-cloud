@@ -89,7 +89,7 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
     <div ref={list} role="tabpanel" tabIndex={0} id={id + "-panel"} aria-labelledby={id + "-" + type} className="planning-goal-grid">
       {!visible.length && <EmptyValue>sin prioridades para mostrar</EmptyValue>}
       {visible.map(p => {
-        const label = p.medianDays == null ? "Sin datos" : freshnessLabel(p.medianDays, bands);
+        const label = freshnessLabel(p.medianDays, bands);
         const unit = (p.goal ?? p.coffeeCount) === 1 ? "café" : "cafés";
         const coverage = p.goal ? p.coffeeCount + " de " + p.goal : p.coffeeCount + " " + unit;
         const titleId = id + "-" + p.id;
@@ -119,14 +119,17 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
             {failed && <span role="alert" className="danger-text">No pudimos guardar las prioridades. Inténtalo de nuevo</span>}
           </form> : null}
           <div className="planning-freshness">
-            <span className="planning-temperature" data-temperature={label}>
-              <Thermometer aria-hidden size={17} />
-              {label && <span className="planning-goal-badge">{label}</span>}
-            </span>
-            <span className="planning-median">
-              {p.medianDays == null ? (p.coffeeCount > 0 ? "No hay fechas para calcular la última interacción" : "Nadie tiene interacción registrada") :
-                <>La mitad lleva <strong>{dayFormat.format(p.medianDays)} {p.medianDays === 1 ? "día" : "días"} o más</strong> sin interacción</>}
-            </span>
+            {!p.coffeeCount || p.medianDays == null ? <span className="planning-median">
+              {p.coffeeCount === 0 ? "Coordina tu primer café" : "No hay fechas para calcular la última interacción"}
+            </span> : <>
+              <span className="planning-temperature" data-temperature={label}>
+                <Thermometer aria-hidden size={17} />
+                {label && <span className="planning-goal-badge">{label}</span>}
+              </span>
+              <span className="planning-median">
+                La mitad lleva <strong>{dayFormat.format(p.medianDays)} {p.medianDays === 1 ? "día" : "días"} o más</strong> sin interacción
+              </span>
+            </>}
           </div>
         </article>;
       })}

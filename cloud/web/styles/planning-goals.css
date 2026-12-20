@@ -212,9 +212,6 @@
 .planning-temperature .planning-goal-badge { background: var(--temperature-surface); }
 .planning-median { flex: 1 1 12em; line-height: 1.4; text-wrap: pretty; }
 .planning-median strong { white-space: nowrap; color: var(--crm-text); }
-.planning-temperature[data-temperature="Sin datos"] {
-  --temperature-surface: color-mix(in srgb, var(--crm-muted) 14%, var(--crm-surface));
-}
 .planning-temperature[data-temperature="Al día"] { color: var(--crm-positive); --temperature-surface: var(--crm-status-agendado-soft); }
 .planning-temperature[data-temperature="Enfriando"] { color: #006580; --temperature-surface: #d7f1f8; }
 .planning-temperature[data-temperature="Frío"] { color: var(--crm-status-agradecimiento); --temperature-surface: var(--crm-status-agradecimiento-soft); }
