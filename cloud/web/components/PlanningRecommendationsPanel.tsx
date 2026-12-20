@@ -32,7 +32,7 @@ function readOmissions(owner: string): Record<string, number> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(omissionPrefix + owner) ?? "{}");
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter(([id, expiration]) => /^(thank|referral):/.test(id) &&
+    return Object.fromEntries(Object.entries(raw).filter(([id, expiration]) => /^(thank|referral|radar):/.test(id) &&
       typeof expiration === "number" && Number.isFinite(expiration) && expiration > Date.now()));
   } catch { return {}; }
 }
@@ -100,7 +100,14 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const omitted = scoped ? new Set(Object.keys(scoped.entries)) : noOmissions;
   function omit(card: PlanningRecommendation, button: HTMLButtonElement) {
     if (!scoped || getSharedReadOwner() !== scoped.owner) return;
-    const entries = { ...readOmissions(scoped.owner), ...scoped.entries, [card.id]: Date.now() + 90 * 86_400_000 };
+    const entries = { ...readOmissions(scoped.owner), ...scoped.entries };
+    if (card.kind === "radar") {
+      // Keep only the last dismissed Radar anchor per person, without reviving
+      // an unchanged recommendation at the existing 90-day generic expiry.
+      const key = "radar:" + card.contact.id + ":";
+      for (const id of Object.keys(entries)) if (id.startsWith(key)) delete entries[id];
+    }
+    entries[card.id] = card.kind === "radar" ? Number.MAX_SAFE_INTEGER : Date.now() + 90 * 86_400_000;
     try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
     catch { /* In-memory only if this browser blocks localStorage. */ }
     setOmissions({ owner: scoped.owner, entries });
@@ -152,9 +159,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const copy = planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
     const writeId = "planning-write-" + card.id;
     const writeExpanded = openWrite === card.id;
-    const channels = card.kind === "thank" ? card : planningContactChannels(contact);
-    const subject = card.kind === "thank" ? thanksSubject : "Datos de contacto del referido";
+    const channels = card.kind === "referral" ? planningContactChannels(contact) : card;
+    const subject = card.kind === "thank" ? thanksSubject : card.kind === "radar" ? "Una novedad profesional" : "Datos de contacto del referido";
     const message = card.kind === "thank" ? thanksMessage
+      : card.kind === "radar" ? "Hola, espero que estés bien. Quería contarte una novedad profesional:\n\n[Completa tu novedad aquí]"
       : "Hola, ¿me podrías compartir los datos de contacto de " + card.referral.referredName.trim().replace(/\s+/g, " ") + "? ¡Gracias!";
     const email = channels.email ? "mailto:" + encodeURIComponent(channels.email)
       + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message) : null;
@@ -174,8 +182,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         {card.kind === "thank" ? <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
           opener.current = event.currentTarget;
           setThanks(card);
-        }}>Registrar</Button> : <Button className="planning-recommendation-primary" disabled={pending}
-          onClick={event => void editReferral(card, event.currentTarget)}>Actualizar referido</Button>}
+        }}>Registrar</Button> : card.kind === "referral" ? <Button className="planning-recommendation-primary" disabled={pending}
+          onClick={event => void editReferral(card, event.currentTarget)}>Actualizar referido</Button> : null}
         {scoped && <button className="planning-recommendation-omit" type="button" aria-label={"Omitir sugerencia para " + contact.display_name}
           onClick={event => omit(card, event.currentTarget)}>Omitir</button>}
         {email && whatsapp && <div className="planning-recommendation-channels" hidden={!writeExpanded} id={writeId}>

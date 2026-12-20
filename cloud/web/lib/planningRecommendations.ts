@@ -2,7 +2,7 @@ import { isValidEmail, normalizeEmail } from "./emailValidation.ts";
 import { localDateTimeValue } from "./networkingCycleTime.ts";
 import { isValidPhone, whatsappPhoneForLink } from "./phoneValidation.ts";
 import type { ContactReferralRow, ContactRow, InteractionParticipantRow, InteractionRow } from "./readModel.ts";
-import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
+import { coffeeEligibility, coffeeStates, contactedStates, type TrackingSnapshot } from "./trackingModel.ts";
 
 const hour = 3_600_000;
 const day = 24 * hour;
@@ -12,6 +12,7 @@ const criticalCoffeeWindow = 36 * hour;
 const planningDefaultZone = "America/Santiago";
 const thankFollowupWindow = 7 * day;
 const referralFollowupWindow = 14 * day;
+const radarWaitingPeriod = 35 * day;
 const planLimits = { today: 3, week: 4 } as const;
 
 export type PlanningReferral = ContactReferralRow & { createdAt: string; updatedAt?: string };
@@ -23,16 +24,18 @@ type Importance = {
 type Attention = "neutral" | "approaching" | "critical";
 type Urgency =
   | { level: "today"; reason: "fresh_coffee"; attention: Attention }
-  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel"; attention: "neutral" };
+  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel" | "headhunter_radar"; attention: "neutral" };
 
 export type PlanningRecommendation = { urgency: Urgency; importance: Importance } & (
   | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; email?: string; whatsapp?: string }
   | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; at: number; count: number }
+  | { kind: "radar"; id: string; contact: ContactRow; at: number; email?: string; whatsapp?: string }
 );
 
 function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number, now: number): Urgency | null {
   const age = now - at;
   if (!Number.isFinite(age) || age < 0) return null;
+  if (kind === "radar") return age >= radarWaitingPeriod ? { level: "week", reason: "headhunter_radar", attention: "neutral" } : null;
   if (kind === "referral") {
     return age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel", attention: "neutral" } : null;
   }
@@ -50,7 +53,8 @@ function recommendationImportance(opportunityStage: number, inPriority: boolean)
 
 const importanceOrder: Record<Importance["level"], number> = { high: 3, medium: 2, base: 1 };
 const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendation) =>
-  importanceOrder[b.importance.level] - importanceOrder[a.importance.level]
+  Number(a.kind === "radar") - Number(b.kind === "radar")
+  || importanceOrder[b.importance.level] - importanceOrder[a.importance.level]
   || b.importance.opportunityStage - a.importance.opportunityStage
   || Number(b.importance.inPriority) - Number(a.importance.inPriority)
   || b.at - a.at || a.id.localeCompare(b.id);
@@ -84,11 +88,15 @@ export function planningUrgencyDetail(card: PlanningRecommendation, now: number)
 }
 
 export function planningRecommendationCopy(card: PlanningRecommendation, now: number, zone?: string | null) {
-  const prefix = planningElapsedLabel(card.at, now, zone ?? planningDefaultZone);
+  if (card.kind === "radar") {
+    const days = Math.floor((now - card.at) / day);
+    return { prefix: null, detail: "Hace " + days + " días fue tu último contacto registrado. Si tienes una novedad profesional, cuéntasela para seguir en su radar." };
+  }
   if (card.kind === "referral") {
     const referrer = card.contact.display_name.trim().split(/\s+/)[0];
     return { prefix: null, detail: "Te falta el dato de contacto de un referido" + (referrer ? " de " + referrer : ".") };
   }
+  const prefix = planningElapsedLabel(card.at, now, zone ?? planningDefaultZone);
   const next = card.urgency.attention === "critical" ? "agradécele hoy y menciona algo que te sirvió."
     : card.urgency.attention === "approaching" ? "agradécele pronto y menciona algo que te sirvió."
     : card.urgency.reason === "fresh_coffee" ? "agradécele y menciona algo que te sirvió."
@@ -112,6 +120,10 @@ export function hasReferralChannel(referral: PlanningReferral) {
 
 function instant(at?: string | null) {
   return at ? Date.parse(at) : NaN;
+}
+
+function datedInteraction(value: string | null | undefined) {
+  return value && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? instant(value) : NaN;
 }
 
 export function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
@@ -154,6 +166,14 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     meetingsByContact.set(participant.contact_id, ids);
   }
   const latestMessages = new Map<string, number>();
+  const latestRadarProof = new Map<string, number>();
+  const latestUncertainTouch = new Map<string, number>();
+  const futureCalendarIds = new Set<string>();
+  const futureExcluded = new Set(snapshot.sources.filter(source => source.sync_status === "deleted_at_source").map(source => source.interaction_id));
+  for (const item of snapshot.interactions) {
+    if (!futureExcluded.has(item.id) && instant(item.occurred_at) > now && coffeeEligibility(item, sourcesByInteraction.get(item.id) ?? []) === "valid") futureCalendarIds.add(item.id);
+  }
+  const upcomingByContact = new Set(snapshot.participants.filter(p => futureCalendarIds.has(p.interaction_id)).map(p => p.contact_id));
   const interactionById = new Map(interactions.map(i => [i.id, i]));
   for (const participant of participants) {
     if (!participant.contact_id) continue;
@@ -162,6 +182,12 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       || item.metadata?.deleted || item.metadata?.dismissed || item.direction === "internal") continue;
     const at = instant(item.occurred_at);
     if (Number.isFinite(at) && at <= now) latestMessages.set(participant.contact_id, Math.max(latestMessages.get(participant.contact_id) ?? -Infinity, at));
+    const proofTime = datedInteraction(item.occurred_at);
+    const historical = historyById.get(item.id);
+    if (item.is_deleted || historical?.is_deleted || historical?.metadata?.deleted || historical?.metadata?.dismissed
+      || !Number.isFinite(proofTime) || proofTime > now) continue;
+    const radar = item.direction === "inbound" || item.direction === "outbound" ? latestRadarProof : latestUncertainTouch;
+    radar.set(participant.contact_id, Math.max(radar.get(participant.contact_id) ?? -Infinity, proofTime));
   }
   const referralsByContact = new Map<string, PlanningReferral[]>();
   for (const referral of referrals) {
@@ -220,6 +246,37 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       }
     }
     if (thank) week.push(thank);
+  }
+  // The active cycle above is selected by the tracking RPC. Radar is the only
+  // family that permits an explicit headhunter without an active opportunity.
+  if (!snapshot.coffeeHistoryError) {
+    const alreadyRecommended = new Set([...today, ...week].map(card => card.contact.id));
+    for (const contact of contacts) {
+      const { id, networking_status: status } = contact, tracked = currentScope.get(id);
+      if (!contact.is_headhunter || !tracked?.is_headhunter || !contact.is_active || !contact.networking_focus || !tracked.networking_focus
+        || !contact.display_name.trim() || status !== tracked.networking_status || !contactedStates.has(status)
+        || alreadyRecommended.has(id) || upcomingByContact.has(id)) continue;
+      let at = latestRadarProof.get(id) ?? -Infinity;
+      if (coffeeStates.has(status)) {
+        const chosen = meetingsByContact.get(id);
+        const meeting = chosen?.size === 1 ? historyById.get([...chosen][0]) : undefined;
+        const coffeeAt = datedInteraction(meeting?.occurred_at);
+        const transition = transitionByContact.get(id), marked = instant(transition?.changed_at);
+        const detail = meeting?.metadata?.ics_import as { allDay?: unknown; end?: { instant?: string; ambiguity?: unknown } } | undefined;
+        const end = datedInteraction(detail?.end?.instant);
+        if (meeting && coffeeAt < now && transition?.next_status === status && marked >= coffeeAt && marked <= now
+          && !detail?.allDay && !detail?.end?.ambiguity && (!Number.isFinite(end) || end <= marked)
+          && coffeeEligibility(meeting, sourcesByInteraction.get(meeting.id) ?? []) === "valid") at = Math.max(at, coffeeAt);
+      }
+      // A later real communication without direction blocks an older claim. It
+      // does not establish a new anchor until there is reliable provenance.
+      if ((latestUncertainTouch.get(id) ?? -Infinity) > at) continue;
+      const urgency = recommendationUrgency("radar", at, now), cardId = "radar:" + id + ":" + at;
+      const { email, whatsapp } = planningContactChannels(contact);
+      if (!urgency || omitted.has(cardId) || (!email && !whatsapp)) continue;
+      week.push({ kind: "radar", id: cardId, contact, urgency, at, email, whatsapp, importance: recommendationImportance(0, false) });
+      alreadyRecommended.add(id);
+    }
   }
   return {
     today: today.sort(compareWithinSection).slice(0, planLimits.today),

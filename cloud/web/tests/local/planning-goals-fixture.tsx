@@ -73,7 +73,8 @@ const cohort = [
   { id: "qa-bruno", name: "Bruno Orellana Lira", role: "Jefe de transporte", company: "Ruta de Cobre", status: "Cita concretada" },
   { id: "qa-matias", name: "Matías Oyarzún Lagos", role: "Jefe de expansión", company: "Paseo Cordillera", status: "Agradecimiento enviado" },
   { id: "qa-julia", name: "Julia Mardones Gil", role: "Gerenta de ingeniería", company: "Código Bahía", status: "Agendado" },
-  ...overflowCohort
+  ...overflowCohort,
+  ...(params.has("headhunterRadar") ? [{ id:"qa-radar", name:"Paula Valdés Soto", role:"Consultora de selección", company:"Cordillera Talento", status:"Contactado" }] : [])
 ];
 const knownContacts = new Map(cohort.map(c => [c.id, c]));
 const planningSmoke = params.has("planificarSmoke");
@@ -89,7 +90,7 @@ if (planningSmoke) {
   for (const row of cohort) {
     const domain = "planificar-qa.example";
     source.contacts.push({ id: row.id, company: row.company, networking_status: row.status,
-      networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: row.id === "qa-matias" && params.has("noReferrerChannel") ? [{ email: "correo inválido", domain: "" }] : [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
+      networking_focus: true, is_headhunter: row.id === "qa-radar", headhunter_domains: [], contact_emails: row.id === "qa-matias" && params.has("noReferrerChannel") ? [{ email: "correo inválido", domain: "" }] : [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
   }
   coffee(source, "qa-date-fernanda", new Date(now - coffeeAge * 3600000).toISOString(), "qa-fernanda");
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
@@ -146,14 +147,18 @@ export const expectedNetworkingCycleId = async () => cycle.id;
 export const readAllActiveContacts = async () => contacts;
 export const readWorkspaceTodos = async () => [];
 export const readObjectives = async () => source.priorities;
+const radarCommunication = { id:"qa-radar-contact", interaction_type:"email" as const, direction:"outbound" as const,
+  occurred_at: daysAgo(params.has("radarYoung") ? 34 : 35), subject:null };
 export const readAllInteractions = async () => {
   if (params.has("appointmentReadFailure")) throw Error("Synthetic appointment details failure");
   const origin = params.get("appointmentOrigin");
   const items = source.interactions.map(item => item.id === "qa-date-julia" ? { ...item,
     provider: origin === "shared" ? "shared_calendar" : origin === "unknown" ? null : "app" } : item);
+  if (params.has("headhunterRadar")) return [...items, radarCommunication];
   return params.has("newerOutbound") ? [...items, { id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : items;
 };
-export const readInteractionParticipants = async () => params.has("newerOutbound") ? [...source.participants,{ interaction_id:"later-mail",contact_id:"qa-fernanda" }] : source.participants;
+export const readInteractionParticipants = async () => params.has("headhunterRadar")
+  ? [...source.participants, { interaction_id: radarCommunication.id, contact_id:"qa-radar" }] : params.has("newerOutbound") ? [...source.participants,{ interaction_id:"later-mail",contact_id:"qa-fernanda" }] : source.participants;
 export const readExternalSourcesForInteractions = async () => [];
 export const readDashboardReferrals = async () => [];
 export const readPlanningReferrals = async () => {

@@ -234,3 +234,73 @@ test("omitting an episode fills the slot and keeps different referral episodes e
   assert.notEqual(after.week[0].id, result.week[0].id);
   assert.equal(after.week[0].kind === "referral" && after.week[0].count, 1);
 });
+
+const radarDay=86_400_000;
+function radarAction(id: string, age = 35, direction: InteractionRow["direction"] = "outbound"): InteractionRow {
+  return { id, direction, subject: null, interaction_type: "email", occurred_at: new Date(now-age*radarDay).toISOString() };
+}
+
+test("Radar starts at exactly 35 elapsed days with real contact, no open process required", () => {
+  const hh={...contact("hh","Contactado"),is_headhunter:true};
+  const {snapshot}=fixture([hh]);
+  const known=radarAction("known");
+  const pins=[{ interaction_id: known.id, contact_id: hh.id }];
+  const evaluate=(at:number, rows:InteractionRow[]=[known])=>planningRecommendations(snapshot,[hh],[],rows,at,pins);
+  assert.equal(evaluate(now-radarDay).week.length,0);
+  assert.equal(evaluate(now-1).week.length,0);
+  const card=evaluate(now).week[0];
+  assert.equal(card.kind,"radar");
+  assert.equal(evaluate(now).today.length,0);
+  assert.equal(card.id,evaluate(now+radarDay).week[0].id);
+  assert.equal(planningUrgencyDetail(card,now),null);
+  assert.deepEqual(planningRecommendationCopy(card,now),{prefix:null,detail:"Hace 35 días fue tu último contacto registrado. Si tienes una novedad profesional, cuéntasela para seguir en su radar."});
+  for (const row of [{...known,direction:"unknown" as const},{...known,direction:"internal" as const},{...known,is_deleted:true},
+    {...known,metadata:{dismissed:true}},{...known,occurred_at:"2026-11-10"},{...known,occurred_at:new Date(now+1).toISOString()}])
+    assert.equal(evaluate(now,[row]).week.length,0);
+  assert.equal(evaluateRecommendations(snapshot,[hh],[],[known],now,pins,new Set([card.id])).week.length,0);
+  for (const ineligible of [{...hh,is_headhunter:false},{...hh,is_active:false},{...hh,networking_focus:false},
+    {...hh,networking_status:"Pendiente"},{...hh,contact_emails:[]}]) {
+    assert.equal(planningRecommendations(fixture([ineligible]).snapshot,[ineligible],[],[known],now,pins).week.length,0);
+  }
+  assert.equal(planningRecommendations({...snapshot,cycle:null},[hh],[],[known],now,pins).week.length,0);
+});
+
+test("Radar resets to fresh confirmed activity, suppresses later uncertain contact and yields to a future appointment", () => {
+  const hh={...contact("hh","Contactado"),is_headhunter:true};
+  const {snapshot}=fixture([hh]);
+  const old=radarAction("old",50), fresh=radarAction("fresh",1,"inbound");
+  const pins=[old,fresh].map(x=>({interaction_id:x.id,contact_id:hh.id}));
+  const cards=(items:InteractionRow[], at=now)=>planningRecommendations(snapshot,[hh],[],items,at,pins).week;
+  const oldId=cards([old])[0].id;
+  assert.equal(cards([old,fresh]).length,0);
+  assert.equal(cards([old,{...fresh,direction:"unknown"}],now+40*radarDay).length,0);
+  assert.equal(cards([old,{...fresh,direction:"internal"}])[0].id,oldId);
+  assert.notEqual(cards([old,fresh],now+34*radarDay)[0].id,oldId);
+  snapshot.interactions.push({id:"future",interaction_type:"calendar",occurred_at:new Date(now+radarDay).toISOString(),metadata:{}});
+  snapshot.participants.push({interaction_id:"future",contact_id:hh.id});
+  assert.equal(cards([old]).length,0);
+  snapshot.sources.push({interaction_id:"future",provider:"google",source_service:"calendar",sync_status:"deleted_at_source",is_active:true});
+  assert.equal(cards([old])[0].id,oldId);
+});
+
+test("Radar accepts a selected confirmed coffee, stays below concrete steps and respects the four-week cap", () => {
+  const hh={...contact("hh","Agradecimiento enviado"),is_headhunter:true};
+  const coach=contact("referrer","Agradecimiento enviado");
+  const more=Array.from({length:4},(_,i)=>({...contact("h"+i,"Contactado"),is_headhunter:true}));
+  const all=[hh,coach,...more], {snapshot,coffeeHistory}=fixture(all);
+  coffeeHistory.interactions[0].occurred_at = radarAction("anchor",43).occurred_at;
+  const other=more.map((h,i)=>radarAction(h.id,49+i));
+  const pins=more.map(h=>({interaction_id:h.id,contact_id:h.id}));
+  const first=referral("concrete",coach.id);
+  const cards=()=>planningRecommendations(snapshot,all,[first],other,now,pins);
+  const result=cards();
+  assert.equal(result.today.length,0);
+  assert.equal(result.week.length,4);
+  assert.equal(result.week[0].kind,"referral");
+  assert(result.week.some(card=>card.kind==="radar" && card.contact.id===hh.id));
+  coffeeHistory.participants[0].is_coffee_date=false;
+  assert(!cards().week.some(card=>card.contact.id===hh.id));
+  coffeeHistory.participants[0].is_coffee_date=true;
+  coffeeHistory.transitions[0].event_kind="initialized";
+  assert(!cards().week.some(card=>card.contact.id===hh.id));
+});

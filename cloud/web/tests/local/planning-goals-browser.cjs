@@ -865,6 +865,48 @@ async function verifyFullPlanning(browser, url, width) {
 
 
 
+async function verifyHeadhunterRadar(browser,url) {
+  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const errors=[];
+  await context.route("**/*", route=>{
+    const target=new URL(route.request().url());
+    if(target.origin===url && route.request().method()==="GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    errors.push(target.href); return route.abort();
+  });
+  const page=await context.newPage();
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+  try {
+    const route=url+"/planificar?planificarSmoke&headhunterRadar";
+    const panel=page.locator(".planning-recommendations-panel");
+    const week=panel.getByRole("region",{name:"Esta semana",exact:true});
+    const radar=week.locator(".planning-recommendation").filter({hasText:"Paula Valdés Soto"});
+    await page.goto(route+"&radarYoung");
+    await week.getByText(/Te falta el dato de contacto/).waitFor();
+    assert.equal(await radar.count(),0);
+    await page.goto(route);
+    await radar.waitFor();
+    assert.equal(await week.locator(".planning-recommendation").last().locator("h4").innerText(),"Paula Valdés Soto");
+    assert.equal(await radar.locator(".planning-recommendation-body p").innerText(),"Hace 35 días fue tu último contacto registrado. Si tienes una novedad profesional, cuéntasela para seguir en su radar.");
+    assert.equal(await radar.locator(".planning-recommendation-age-trigger").count(),0);
+    const draft=radar.getByRole("link",{name:"Escribir",exact:true});
+    const href=new URL(await draft.getAttribute("href"));
+    assert.equal(href.protocol,"mailto:");
+    assert.equal(decodeURIComponent(href.pathname),"qa-radar@planificar-qa.example");
+    assert.match(href.searchParams.get("body"),/Completa tu novedad/);
+    assert.equal(await radar.getByRole("button").count(),1);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await radar.getByRole("button",{name:"Omitir sugerencia para Paula Valdés Soto"}).click();
+    await radar.waitFor({state:"detached"});
+    await page.reload();
+    await week.getByText(/Te falta el dato de contacto/).waitFor();
+    assert.equal(await radar.count(),0);
+    assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
+    assert.deepEqual(errors,[]);
+    console.log("PASS Radar 34/35 días, solo Semana, debajo de referido, borrador no enviado y omisión persistente");
+  } finally { await context.close(); }
+}
+
 async function verifyCalendarStripControls(browser,url,width) {
   const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
   await context.route("**/*",route=>{
@@ -1420,6 +1462,7 @@ async function main() {
     if (planningBoot) return;
     if (fullPlanning) {
       await verifyCalendarEditOrigin(browser,url);
+      await verifyHeadhunterRadar(browser,url);
       for(const width of [320,390,850,1440]) await verifyCalendarStripControls(browser,url,width);
       await verifyCoachUrgency(browser,url);
       for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
