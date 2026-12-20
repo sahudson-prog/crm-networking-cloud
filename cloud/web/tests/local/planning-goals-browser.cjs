@@ -131,7 +131,8 @@ async function verify(browser, url, width) {
   const focused = el => el === document.activeElement;
   async function checkTarget(name, value, label) {
     const button = gear(name);
-    assert.equal(await button.textContent(), value);
+    assert.equal(await button.locator("strong").textContent(), value);
+    assert.equal(await button.textContent(), label.replace(" · "," "));
     assert.equal(await button.getAttribute("aria-label"), "Editar · " + name + " · " + label);
     const rect = await button.boundingBox();
     assert(rect.width >= 44 && rect.height >= 44);
@@ -206,7 +207,7 @@ async function verify(browser, url, width) {
       const rect = p.getBoundingClientRect();
       return { width: rect.width, top: rect.top, bottomGap: innerHeight - rect.bottom,
         left: rect.left - p.parentElement.getBoundingClientRect().left,
-        fonts: [".panel-title","h3",".planning-goal-number",".planning-coverage","header .planning-goal-badge",
+        fonts: [".panel-title","h3",".planning-goal-number",
           ".planning-goals > .meta",".planning-median",".planning-temperature .planning-goal-badge","[role=tab]"]
           .map(q=>parseFloat(getComputedStyle(p.querySelector(q)).fontSize)),
         pad: getComputedStyle(card).padding, gap: getComputedStyle(list).rowGap,
@@ -214,12 +215,12 @@ async function verify(browser, url, width) {
     });
     console.log("Layout", width, JSON.stringify(metrics));
     assert.equal(metrics.left, 0);
-    assert.deepEqual(metrics.fonts, [18,14,14,10,10,11,12,11,13]);
+    assert.deepEqual(metrics.fonts, [18,14,14,11,12,11,13]);
     await verifySelector("Industrias");
     if (desktop) {
       assert.equal(metrics.width, 560);
       assert(metrics.bottomGap >= 15);
-      assert.equal(metrics.pad, "14px");
+      assert.equal(metrics.pad, "8px 14px");
     } else {
       const nav = await page.getByRole("navigation").boundingBox(), note = await footer.boundingBox();
       assert(note.y + note.height < nav.y);
@@ -476,7 +477,7 @@ async function verify(browser, url, width) {
     await clickNav("Inicio");
     await clickNav("Planificar");
     await button.waitFor();
-    assert.equal(await button.textContent(),"2 de 1");
+    assert.equal(await button.textContent(),"2 de 1 café");
     await page.getByRole("button",{name:"Filtros",exact:true}).click();
     await page.keyboard.press("Escape");
     if (width===1280) {
@@ -702,7 +703,8 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await draftDate(),"20261030/20261031");
     assert.equal(await week.locator(".planning-week-draft-label").count(),0);
     assert.equal(await priorities.locator(".planning-goal-density, .planning-goal header .planning-goal-badge").count(),0);
-    assert(await priorities.locator(".planning-coverage").first().isVisible());
+    assert.equal(await priorities.getByText("Cobertura",{exact:true}).count(),0);
+    assert(await priorities.getByRole("progressbar").first().isVisible());
 
     const [top,left,right] = await Promise.all([week.boundingBox(),recommendations.boundingBox(),priorities.boundingBox()]);
     assert(top.y + top.height <= left.y + 1);
@@ -838,6 +840,86 @@ async function verifyFullPlanning(browser, url, width) {
     if (errors.length) console.error(errors.slice(0, 3));
     await context.close();
   }
+}
+
+
+async function verifyCompactCoverage(browser,url,width) {
+  const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const errors=[];
+  await context.route("**/*", route=>{
+    const target=new URL(route.request().url());
+    if(target.origin===url && route.request().method()==="GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    errors.push(target.origin+target.pathname); return route.abort();
+  });
+  const page=await context.newPage();
+  page.on("pageerror",error=>errors.push(error.message));
+  const panel=page.locator(".planning-goals-panel");
+  const card=name=>panel.getByRole("article",{name,exact:true});
+  const measurements=()=>panel.locator(".planning-goal").evaluateAll(rows=>rows.map(el=>{
+    const bars=el.querySelector(".progress-track").getBoundingClientRect();
+    const count=el.querySelector(".planning-count").getBoundingClientRect();
+    return {height:el.getBoundingClientRect().height,track:bars.width,countWidth:count.width,
+      aligned:Math.abs(bars.y+bars.height/2-count.y-count.height/2)<=1,
+      separated:bars.right<=count.left, countHeight:count.height, contentFits:el.scrollWidth<=el.clientWidth+1};
+  }));
+  const equalRows = rows=>{
+    assert(rows.length>=7);
+    assert(rows.every(r=>r.aligned&&r.separated&&r.contentFits&&r.countHeight>=44));
+    assert(rows.every(r=>Math.abs(r.track-rows[0].track)<1 && Math.abs(r.countWidth-rows[0].countWidth)<1));
+    assert(rows[0].track>70);
+  };
+  try {
+    await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+    const base=url+"/planificar?planificarSmoke";
+    await page.goto(base);
+    await panel.locator(".planning-goal").first().waitFor();
+    const dense=await measurements();
+    equalRows(dense);
+    const prior={1440:127.5,390:135.5,320:145.09375}[width];
+    assert(dense[0].height<=prior*.86);
+    console.log("PASS compact goals",width,"card",prior,"→",dense[0].height,"track",dense[0].track);
+    await page.goto(base+"&compactGoals");
+    const tech=card("Tecnología"), salud=card("Salud"), alimentos=card("Alimentos"), construction=card("Construcción");
+    const readout=name=>card(name).locator(".planning-count").textContent();
+    await tech.getByRole("progressbar").waitFor();
+    assert.equal(await panel.getByText("Cobertura",{exact:true}).count(),0);
+    assert.equal(await readout("Tecnología"),"22 de 999 cafés");
+    assert.equal(await readout("Salud"),"14 de 1 café");
+    assert.equal(await readout("Construcción"),"0 cafés Sin meta");
+    assert.equal(await readout("Alimentos"),"2 cafés Sin meta");
+    assert.equal(await tech.getByRole("progressbar").getAttribute("aria-valuenow"),"2");
+    assert.equal(await salud.getByRole("progressbar").getAttribute("aria-valuenow"),"100");
+    assert.equal(await construction.getByRole("progressbar").getAttribute("aria-valuenow"),"0");
+    assert.equal(await alimentos.getByRole("progressbar").getAttribute("aria-valuenow"),"0");
+    assert(await salud.locator(".progress-stack.tone-success").count());
+    assert(await tech.locator(".progress-stack.tone-primary").count());
+    assert(await alimentos.locator(".planning-freshness").count());
+    const before=await measurements();
+    equalRows(before);
+    const editor=tech.getByRole("button",{name:/Editar.*999 cafés/});
+    await editor.press("Enter");
+    const input=tech.getByRole("textbox",{name:/Meta/});
+    await input.waitFor();
+    assert.equal(await input.inputValue(),"999");
+    assert(await input.evaluate(el=>document.activeElement===el));
+    const editing=await measurements();
+    equalRows(editing);
+    assert(Math.abs(editing[0].track-before[0].track)<1);
+    const buttons=await Promise.all([tech.getByRole("button",{name:"Guardar"}),tech.getByRole("button",{name:"Cancelar"})].map(el=>el.boundingBox()));
+    assert(buttons.every(b=>b.width>=44&&b.height>=44));
+    await input.press("Escape");
+    await editor.waitFor();
+    assert(await editor.evaluate(el=>document.activeElement===el));
+    await editor.click();
+    await input.fill("1");
+    await tech.getByRole("button",{name:"Guardar"}).click();
+    await page.waitForFunction(()=>[...document.querySelectorAll(".planning-goal")].find(el=>el.querySelector("h3").textContent==="Tecnología")?.querySelector(".planning-count").textContent==="22 de 1 café");
+    assert.equal(await page.evaluate(()=>window.goalTest.calls),1);
+    assert.equal(await tech.getByRole("progressbar").getAttribute("aria-valuenow"),"100");
+    equalRows(await measurements());
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
 }
 
 async function checkPlanningPair(browser, url, width, height) {
@@ -1100,6 +1182,7 @@ async function main() {
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
     if (fullPlanning) {
+      for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
       await verifyTodayAlignment(browser,url);
       for (const [width,height] of [[1440,900],[390,844],[320,844],[600,1050]]) await checkPlanningPair(browser,url,width,height);
       for (const width of [320, 390, 450, 650, 1100, 1440]) await verifyFullPlanning(browser, url, width);

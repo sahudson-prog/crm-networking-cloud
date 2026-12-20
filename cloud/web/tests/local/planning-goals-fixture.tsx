@@ -28,7 +28,8 @@ source.assignments = [];
 source.transitions = [];
 source.opportunities = [];
 source.priorities = [];
-const missingGoals: Record<string, number | null> = params.has("withoutGoal")
+const missingGoals: Record<string, number | null> = params.has("compactGoals")
+  ? { tech: 999, salud: 1, alimentos: null, construccion: 0 } : params.has("withoutGoal")
   ? { alimentos: null, cobalto: 0, ops: null } : {};
 const daysAgo = (days: number) => new Date(now - days * 86400000).toISOString();
 function add(id: string, name: string, type: ProductObjectiveType, count: number, age?: number) {
@@ -53,7 +54,7 @@ add("fin", "Servicios financieros", "INDUSTRY", 3);
 [12, 28, 54].forEach((age, i) => coffee(source, "cita-fin" + i, daysAgo(age), "fin" + i));
 source.interactions.push({ id: "mensaje-fin2", interaction_type: "message", metadata: {}, occurred_at: daysAgo(2) });
 source.participants.push({ interaction_id: "mensaje-fin2", contact_id: "fin2" });
-add("construccion", "Construcción", "INDUSTRY", 3); // Legacy statuses without dated history.
+add("construccion", "Construcción", "INDUSTRY", params.has("compactGoals") ? 0 : 3); // Legacy statuses without dated history.
 add("anden", "Andén Nativo", "COMPANY", 4, 14);
 add("cobalto", "Bodega Cobalto", "COMPANY", 1, params.has("withoutGoal") ? 1 : 7);
 add("ops", params.has("longName")

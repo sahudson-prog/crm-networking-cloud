@@ -93,30 +93,31 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
         const unit = (p.goal ?? p.coffeeCount) === 1 ? "café" : "cafés";
         const coverage = p.goal ? p.coffeeCount + " de " + p.goal : p.coffeeCount + " " + unit;
         const titleId = id + "-" + p.id;
+        const current = draft?.id === p.id ? draft : null;
+        const count = <><strong>{coverage}</strong>{" "}<span className={p.goal ? "planning-count-units" : "meta"}>{p.goal ? unit : "Sin meta"}</span></>;
         return <article className="planning-goal" key={p.id} aria-labelledby={titleId}>
           <header><h3 id={titleId} title={p.objective_name}>{p.objective_name}</h3></header>
-          {draft?.id === p.id ? <form className="planning-goal-edit" onSubmit={save} aria-busy={saving}
-            onKeyDown={event => { if (event.key === "Escape" && !lock.current) { event.preventDefault(); close(); } }}>
-            <label className="field"><input ref={input} autoFocus onFocus={event => event.target.select()} inputMode="numeric" required
-              aria-label={"Meta · " + p.objective_name} pattern="[1-9][0-9]{0,2}" value={draft.value}
-              readOnly={saving} aria-invalid={Boolean(draft.value && !valid)}
-              onChange={event => { setDraft({ ...draft, value: event.target.value }); setFailed(false); }} /></label>
-            <Button type="submit" icon="check" square tone="primary" aria-label="Guardar" disabled={!valid || saving} />
-            <Button icon="close" square aria-label="Cancelar" onClick={close} disabled={saving} />
-            {failed && <span role="alert" className="danger-text">No pudimos guardar las prioridades. Inténtalo de nuevo</span>}
-          </form> : <div className="planning-goal-value">
-            <span className="planning-coverage">Cobertura</span>
-            <span className="planning-count">{p.coffee_goal_editable ?
+          <div className="planning-goal-value">
+            <ProgressBar compact value={p.goal ? p.coffeeCount : 0} max={p.goal ?? 1} tone={p.coverage >= 1 ? "success" : "primary"} />
+            <span className="planning-count">{p.coffee_goal_editable && !current ?
               <button type="button" className="planning-goal-number" title="Editar"
                 aria-label={"Editar · " + p.objective_name + " · " + coverage + (p.goal ? " " + unit : " · Sin meta")}
                 ref={button => { if (button) triggers.current.set(p.id, button); else triggers.current.delete(p.id); }}
                 disabled={!!editing} onClick={() => setDraft({ id: p.id, version: p.coffee_goal_version!, value: String(p.goal ?? defaultCoffeeGoal[type]) })}>
-                {coverage}
-              </button> : <strong>{coverage}</strong>}
-              <span aria-hidden={p.coffee_goal_editable} className={p.goal ? undefined : "meta"}> {p.goal ? unit : "Sin meta"}</span>
+                {count}
+              </button> : <span>{count}</span>}
             </span>
-          </div>}
-          <ProgressBar compact value={p.goal ? p.coffeeCount : 0} max={p.goal ?? 1} tone={p.coverage >= 1 ? "success" : "primary"} />
+          </div>
+          {current ? <form className="planning-goal-edit" onSubmit={save} aria-busy={saving}
+            onKeyDown={event => { if (event.key === "Escape" && !lock.current) { event.preventDefault(); close(); } }}>
+            <label className="field"><input ref={input} autoFocus onFocus={event => event.target.select()} inputMode="numeric" required
+              aria-label={"Meta · " + p.objective_name} pattern="[1-9][0-9]{0,2}" value={current.value}
+              readOnly={saving} aria-invalid={Boolean(current.value && !valid)}
+              onChange={event => { setDraft({ ...current, value: event.target.value }); setFailed(false); }} /></label>
+            <Button type="submit" icon="check" square tone="primary" aria-label="Guardar" disabled={!valid || saving} />
+            <Button icon="close" square aria-label="Cancelar" onClick={close} disabled={saving} />
+            {failed && <span role="alert" className="danger-text">No pudimos guardar las prioridades. Inténtalo de nuevo</span>}
+          </form> : null}
           <div className="planning-freshness">
             <span className="planning-temperature" data-temperature={label}>
               <Thermometer aria-hidden size={17} />
