@@ -133,6 +133,8 @@
 }
 .planning-goal header {
   gap: 10px;
+  /* Reuse the visual space surrounding the progress rail, retaining row heights. */
+  margin-block: 4px -4px;
 }
 .planning-goal h3 {
   margin: 0;
@@ -203,6 +205,7 @@
   color: var(--goal-muted);
   min-height: 20px;
 }
+.planning-goal:not(:has(.planning-goal-edit)) > .planning-freshness { margin-block: -4px 4px; }
 .planning-temperature {
   display: inline-flex;
   align-items: center;
