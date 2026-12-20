@@ -124,7 +124,7 @@ test("coffee recommendation message explains the action and context without disp
   const a = contact("one");
   const snapshot = fixture([a]).snapshot;
   const card = planningRecommendations(snapshot, [a], [], [], now).today[0];
-  assert.equal(planningRecommendationCopy(card), "Agradece a Antonia el café mientras la conversación sigue fresca.");
+  assert.equal(planningRecommendationCopy(card), "Agradécele el café mientras la conversación está fresca.");
 });
 
 test("referral copy asks only to complete the contact channel", () => {
@@ -132,7 +132,7 @@ test("referral copy asks only to complete the contact channel", () => {
   const snapshot = fixture([a]).snapshot;
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas"});
   const [card] = planningRecommendations(snapshot, [a], [first], [], now).week;
-  assert.equal(planningRecommendationCopy(card), "Completa el correo o teléfono de Isidora Mella Rojas para abrir la conversación.");
+  assert.equal(planningRecommendationCopy(card), "Te dio un referido y aún no tienes sus datos de contacto.");
 });
 
 test("the same coffee recommendation naturally moves from today to week and expires", () => {
@@ -147,7 +147,7 @@ test("the same coffee recommendation naturally moves from today to week and expi
   assert.equal(later.today.length, 0);
   assert.equal(later.week[0].id, today.id);
   assert.equal(later.week[0].importance.level, "base");
-  assert.equal(planningRecommendationCopy(later.week[0]), "Agradece a Antonia el café retomando algo de lo que conversaron.");
+  assert.equal(planningRecommendationCopy(later.week[0]), "Agradécele el café y retoma algo de lo que conversaron.");
   assert.equal(result(7 * 24 * hour + 1).week.length, 0);
 });
 

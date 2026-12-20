@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
-import { hasReferralChannel, planningRecommendationCopy, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { hasReferralChannel, planningContactChannels, planningRecommendationCopy, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { getSharedReadOwner, subscribeSharedReadOwner } from "../lib/indicatorReads";
 import { readPlanningReferral } from "../lib/planningReferralRead";
@@ -117,9 +117,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const copy = planningRecommendationCopy(card);
     const writeId = "planning-write-" + card.id;
     const writeExpanded = openWrite === card.id;
-    const email = card.kind === "thank" && card.email ? "mailto:" + encodeURIComponent(card.email)
-      + "?subject=" + encodeURIComponent(thanksSubject) + "&body=" + encodeURIComponent(thanksMessage) : null;
-    const whatsapp = card.kind === "thank" && card.whatsapp ? "https://wa.me/" + card.whatsapp + "?text=" + encodeURIComponent(thanksMessage) : null;
+    const channels = card.kind === "thank" ? card : planningContactChannels(contact);
+    const subject = card.kind === "thank" ? thanksSubject : "Datos de contacto del referido";
+    const message = card.kind === "thank" ? thanksMessage
+      : "Hola, ¿me podrías compartir los datos de contacto de " + card.referral.referredName.trim().replace(/\s+/g, " ") + "? ¡Gracias!";
+    const email = channels.email ? "mailto:" + encodeURIComponent(channels.email)
+      + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message) : null;
+    const whatsapp = channels.whatsapp ? "https://wa.me/" + channels.whatsapp + "?text=" + encodeURIComponent(message) : null;
     return <li key={card.id} className="planning-recommendation">
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
@@ -128,25 +132,21 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         <p>{copy}</p>
       </div>
       <div className="planning-recommendation-action">
-        {card.kind === "thank" ? <>
-          {email && whatsapp ? <Button className="planning-recommendation-primary" tone="primary"
-            aria-expanded={writeExpanded} aria-controls={writeId} onClick={() => setOpenWrite(writeExpanded ? null : card.id)}>Escribir</Button>
-            : email ? <a className="button primary planning-recommendation-primary" href={email}>Escribir</a>
-            : whatsapp ? <a className="button primary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>Escribir</a> : null}
-          <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
-            opener.current = event.currentTarget;
-            setThanks(card);
-          }}>Registrar</Button>
-          {email && whatsapp && <div className="planning-recommendation-match" hidden={!writeExpanded} id={writeId}>
-            <div className="planning-recommendation-match-actions">
-              <a className="button secondary planning-recommendation-primary" href={email}>Correo</a>
-              <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>WhatsApp</a>
-            </div>
-          </div>}
-        </> : <Button className="planning-recommendation-primary" tone="primary" disabled={pending}
+        {email && whatsapp ? <Button className="planning-recommendation-primary"
+          aria-expanded={writeExpanded} aria-controls={writeId} onClick={() => setOpenWrite(writeExpanded ? null : card.id)}>Escribir</Button>
+          : email ? <a className="button secondary planning-recommendation-primary" href={email}>Escribir</a>
+          : whatsapp ? <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>Escribir</a> : null}
+        {card.kind === "thank" ? <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
+          opener.current = event.currentTarget;
+          setThanks(card);
+        }}>Registrar</Button> : <Button className="planning-recommendation-primary" disabled={pending}
           onClick={event => void editReferral(card, event.currentTarget)}>Actualizar referido</Button>}
         {scoped && <button className="planning-recommendation-omit" type="button" aria-label={"Omitir sugerencia para " + contact.display_name}
           onClick={event => omit(card, event.currentTarget)}>Omitir</button>}
+        {email && whatsapp && <div className="planning-recommendation-channels" hidden={!writeExpanded} id={writeId}>
+          <a className="button secondary planning-recommendation-primary" href={email}>Correo</a>
+          <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>WhatsApp</a>
+        </div>}
       </div>
     </li>;
   }

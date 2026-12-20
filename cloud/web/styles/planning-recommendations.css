@@ -12,14 +12,19 @@
 .planning-recommendation-meta { display: block; color: var(--crm-muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .planning-recommendation-body p { margin: 5px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .planning-recommendation-action { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.planning-recommendation-action .planning-recommendation-primary { display: flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; color: var(--brand-coffee); font-weight: 650; white-space: normal; text-decoration: none; }
-.planning-recommendation-action .planning-recommendation-primary:hover { border-color: var(--brand-coffee); background: var(--brand-cream); }
-.planning-recommendation-action .planning-recommendation-primary.primary { color: white; border-color: var(--brand-coffee); background: var(--brand-coffee); }
-.planning-recommendation-action .planning-recommendation-primary.primary:hover { border-color: var(--brand-espresso); background: var(--brand-espresso); }
-.planning-recommendation-match { flex-basis: 100%; margin-top: 2px; }
-.planning-recommendation-match-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-.planning-recommendation-match strong { font-size: 13px; }
-.planning-recommendation-match p { margin-top: 2px; }
+.planning-recommendation-action .planning-recommendation-primary {
+  position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; padding: 0 9px; border: 0; background: transparent;
+  text-align: center; color: var(--brand-espresso); font-size: 13px; font-weight: 650; white-space: normal; text-decoration: none;
+}
+.planning-recommendation-action .planning-recommendation-primary::before {
+  content: ""; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--brand-coffee);
+  border-radius: 8px; background: var(--crm-surface);
+}
+.planning-recommendation-action .planning-recommendation-primary:not(:disabled):hover { transform: none; }
+.planning-recommendation-action .planning-recommendation-primary:not(:disabled):hover::before { background: var(--brand-cream); }
+.planning-recommendation-channels { display: flex; flex-basis: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.planning-recommendation-channels[hidden] { display: none; }
 .planning-recommendations-panel :is(a, button):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
 @media (max-width: 640px) {
@@ -28,7 +33,8 @@
 
 .planning-recommendation-omit {
   align-self: center;
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 5px 6px;
   border: 0;
   background: transparent;

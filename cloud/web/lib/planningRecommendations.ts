@@ -48,19 +48,23 @@ const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendati
   || b.at - a.at || a.id.localeCompare(b.id);
 
 export function planningRecommendationCopy(card: PlanningRecommendation): string {
-  const firstName = card.contact.display_name.trim().split(/\s+/)[0];
   if (card.kind === "thank") {
-    return "Agradece a " + firstName + " el café " + (card.urgency.reason === "fresh_coffee"
-      ? "mientras la conversación sigue fresca."
-      : "retomando algo de lo que conversaron.");
+    return card.urgency.reason === "fresh_coffee"
+      ? "Agradécele el café mientras la conversación está fresca."
+      : "Agradécele el café y retoma algo de lo que conversaron.";
   }
-  const name = card.referral.referredName.trim();
-  return "Completa el correo o teléfono de " + name + " para abrir la conversación."
+  return "Te dio un referido y aún no tienes sus datos de contacto.";
 }
 
 function emailValue(value: string) {
   const email = normalizeEmail(value);
   return email && isValidEmail(email) ? email : undefined;
+}
+export function planningContactChannels(contact: ContactRow) {
+  return {
+    email: contact.contact_emails?.map(row => emailValue(row.email)).find(Boolean),
+    whatsapp: contact.contact_phones?.map(row => whatsappPhoneForLink(row.phone)).find(Boolean),
+  };
 }
 export function hasReferralChannel(referral: PlanningReferral) {
   return Boolean(emailValue(referral.referredEmail) || (referral.referredPhone.trim() && isValidPhone(referral.referredPhone)));
@@ -146,8 +150,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       const temporal = meeting?.metadata?.ics_import as { allDay?: unknown; end?: { instant?: unknown; ambiguity?: unknown } } | undefined;
       const recordedEnd = temporal?.end?.instant;
       const end = !temporal?.end?.ambiguity && typeof recordedEnd === "string" ? instant(recordedEnd) : NaN;
-      const email = contact.contact_emails?.map(row => emailValue(row.email)).find(Boolean);
-      const whatsapp = contact.contact_phones?.map(row => whatsappPhoneForLink(row.phone)).find(Boolean);
+      const { email, whatsapp } = planningContactChannels(contact);
       const urgency = recommendationUrgency("thank", at, now);
       if (urgency && meeting?.occurred_at && coffeeEligibility(meeting, sourcesByInteraction.get(meeting.id) ?? []) === "valid"
         && !temporal?.allDay && /^\d{4}-\d{2}-\d{2}T/i.test(meeting.occurred_at)

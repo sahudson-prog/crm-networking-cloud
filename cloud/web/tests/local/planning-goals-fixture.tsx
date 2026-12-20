@@ -78,7 +78,7 @@ if (planningSmoke) {
   for (const row of cohort) {
     const domain = "planificar-qa.example";
     source.contacts.push({ id: row.id, company: row.company, networking_status: row.status,
-      networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
+      networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: row.id === "qa-matias" && params.has("noReferrerChannel") ? [{ email: "correo inválido", domain: "" }] : [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
   }
   coffee(source, "qa-date-fernanda", daysAgo(1), "qa-fernanda");
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
@@ -98,7 +98,9 @@ if (planningSmoke) {
 
 const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.get(c.id)?.name ?? ("Contacto " + c.id),
   company: knownContacts.get(c.id)?.company ?? "", role: knownContacts.get(c.id)?.role ?? "", is_active: true,
-  updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
+  updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }]
+    : c.id === "qa-matias" && !params.has("noReferrerChannel") && !params.has("singleChannel") ? [{ phone: "+56912345678" }]
+    : c.id === "qa-matias" && params.has("noReferrerChannel") ? [{phone:"123"}] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
 const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0 };
 Object.assign(window, { goalTest: test });
 
