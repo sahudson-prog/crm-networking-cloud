@@ -503,7 +503,7 @@ async function verify(browser, url, width) {
 
 async function verifyFullPlanning(browser, url, width) {
   const context = await browser.newContext({ viewport: { width, height: width < 900 ? 844 : 900 },
-    timezoneId: "America/Santiago", serviceWorkers: "block" });
+    timezoneId: "America/Santiago", hasTouch: width <= 760, serviceWorkers: "block" });
   const errors = [];
   await context.route("**/*", route => {
     const request = route.request(), target = new URL(request.url());
@@ -533,18 +533,27 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await page.getByRole("button", { name:"Asignar industrias" }).count(), 0);
     const selectors = week.getByRole("button", { name:/^Elegir/ });
     const dates = () => week.locator(".planning-week-date time").evaluateAll(nodes => nodes.map(n=>n.dateTime));
-    const schedule = week.getByRole("link", { name:/Agendar caf. en Google Calendar para/ });
+    const schedule = week.getByRole("link", { name:/Agendar caf. en Google Calendar/ });
     const draftDate = async () => new URL(await schedule.getAttribute("href")).searchParams.get("dates");
     const mobile = width <= 760;
     const weekend = week.getByRole("switch", { name:"Fin de semana" });
-    const back = week.getByRole("button", { name:mobile ? "Tres días anteriores" : "Semana anterior" });
-    const next = week.getByRole("button", { name:mobile ? "Tres días siguientes" : "Semana siguiente" });
+    const back = week.getByRole("button", { name:"Semana anterior" });
+    const next = week.getByRole("button", { name:"Semana siguiente" });
+    const rail = week.getByRole("region",{name:"Días de la agenda"});
+    const viewport = week.locator(".planning-week-viewport");
+    const expectFades = async (left, right) => {
+      const flags = await viewport.evaluate(el => [Boolean(el.dataset.moreLeft), Boolean(el.dataset.moreRight)]);
+      assert.deepEqual(flags,[left,right]);
+      assert(await viewport.evaluate(el => [getComputedStyle(el,"::before"), getComputedStyle(el,"::after")].every(style => style.pointerEvents === "none")));
+    };
+    const weekdays = ["2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30"];
     assert.equal(await weekend.isChecked(),false);
-    assert(await back.isDisabled());
-    assert.deepEqual(await dates(),mobile ? ["2026-10-29","2026-10-30","2026-11-02"] : ["2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04"]);
+    assert(await back.isEnabled());
+    assert.deepEqual(await dates(),weekdays);
     assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-30");
     assert.equal(await week.locator(".planning-week-day").first().getByRole("button",{name:/^Elegir/}).count(),0);
-    assert.equal(await selectors.count(),mobile ? 2 : 4);
+    assert.equal(await selectors.count(),1);
+    await expectFades(false,mobile);
     assert.equal(await schedule.count(),1);
     assert(await schedule.evaluate(el => Boolean(el.closest(".planning-week-header-actions").querySelector(".planning-week-nav").compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
     if (width>=900) {
@@ -562,7 +571,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await week.getByText("Julia Mardones Gil").count(),0);
     await weekend.press("Space");
     assert.equal(await weekend.isChecked(),true);
-    assert.deepEqual(await dates(),mobile ? ["2026-10-29","2026-10-30","2026-10-31"] : ["2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04"]);
+    assert.deepEqual(await dates(),[...weekdays,"2026-10-31","2026-11-01"]);
     await selectors.nth(1).press("Enter");
     assert.equal(await selectors.first().getAttribute("aria-pressed"),"false");
     assert.equal(await selectors.nth(1).getAttribute("aria-pressed"),"true");
@@ -598,11 +607,58 @@ async function verifyFullPlanning(browser, url, width) {
     await weekend.click();
     assert.equal(await draftDate(),"20261030/20261031");
     await next.press("Enter");
-    assert.equal(await draftDate(),mobile ? "20261103/20261104" : "20261105/20261106");
-    assert(await back.isEnabled());
+    const future = ["2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06"];
+    assert.deepEqual(await dates(),future);
+    assert.equal(await draftDate(),"20261102/20261103");
+    if (mobile) {
+      assert.equal(await rail.evaluate(el=>getComputedStyle(el).scrollbarWidth),"none");
+      await expectFades(false,true);
+      const tuesday = selectors.nth(1);
+      await rail.scrollIntoViewIfNeeded();
+      const point = await tuesday.boundingBox();
+      const x = point.x + point.width / 2, y = point.y + point.height / 2;
+      const scrollBeforeDrag = await page.evaluate(()=>scrollY);
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x-65,y,{steps:7});
+      await page.mouse.up();
+      await page.waitForFunction(()=>document.querySelector(".planning-week-viewport").hasAttribute("data-more-left"));
+      await expectFades(true,true);
+      assert.deepEqual(await dates(),future);
+      assert.equal(await draftDate(),"20261102/20261103");
+      assert.equal(await page.evaluate(()=>scrollY),scrollBeforeDrag);
+      await tuesday.click();
+      assert.equal(await draftDate(),"20261103/20261104");
+      await rail.press("ArrowRight");
+      assert(await rail.evaluate(el=>el.scrollLeft>65));
+      await rail.evaluate(el=>{el.scrollLeft=el.scrollWidth});
+      await page.waitForFunction(()=>!document.querySelector(".planning-week-viewport").hasAttribute("data-more-right"));
+      await expectFades(true,false);
+      await rail.evaluate(el=>{el.scrollLeft=0});
+      await page.waitForFunction(()=>!document.querySelector(".planning-week-viewport").hasAttribute("data-more-left"));
+      await expectFades(false,true);
+      const cdp = await context.newCDPSession(page);
+      const railBounds = await rail.boundingBox();
+      const ty = Math.round(railBounds.y + 72);
+      const sx = Math.round(railBounds.x + railBounds.width - 35);
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:sx,y:ty}]});
+      for(let i=1;i<=8;i++) await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:sx-i*13,y:ty}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await page.waitForFunction(()=>document.querySelector(".planning-week-scroll").scrollLeft>0);
+      assert.deepEqual(await dates(),future);
+      assert.equal(await draftDate(),"20261103/20261104");
+    } else {
+      await expectFades(false,false);
+    }
     await back.click();
-    assert(await back.isDisabled());
+    assert.deepEqual(await dates(),weekdays);
     assert.equal(await draftDate(),"20261030/20261031");
+    await back.click();
+    assert.deepEqual(await dates(),["2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23"]);
+    assert.equal(await selectors.count(),0);
+    assert.equal(await draftDate(),null);
+    await next.click();
+    assert.deepEqual(await dates(),weekdays);
     assert.equal(await week.locator(".planning-week-draft-label").count(),0);
     assert.equal(await priorities.locator(".planning-goal-density, .planning-goal header .planning-goal-badge").count(),0);
     assert(await priorities.locator(".planning-coverage").first().isVisible());
@@ -616,7 +672,7 @@ async function verifyFullPlanning(browser, url, width) {
     } else {
       assert(Math.abs(left.x - right.x) <= 1);
       assert(left.y + left.height <= right.y + 1);
-      assert(await week.locator(".planning-week-scroll").evaluate(el => el.scrollWidth <= el.clientWidth+1));
+      assert(await rail.evaluate(el => el.scrollWidth > el.clientWidth+1));
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const todayCard = recommendations.getByRole("region", { name:"Hoy", exact:true }).locator(".planning-recommendation");
@@ -715,6 +771,11 @@ async function verifyFullPlanning(browser, url, width) {
     await page.goto(route+"&todayWeekend");
     await weekend.waitFor();
     assert.equal(await weekend.isChecked(),false);
+    assert.deepEqual(await dates(),weekdays);
+    assert.equal(await week.locator("[aria-current=date]").count(),0);
+    assert.equal(await draftDate(),null);
+    assert.equal(await event.count(),0);
+    await weekend.press("Space");
     assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-31");
     assert.equal(await draftDate(),"20261031/20261101");
     await event.waitFor();
