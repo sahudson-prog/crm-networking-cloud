@@ -727,7 +727,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await todayCard.getByRole("heading",{name:"Fernanda Soto Neira",exact:true}).count(),1);
     assert.match(await todayCard.innerText(), /Ayer tuviste un café; agradécele pronto/);
     assert.doesNotMatch(await todayCard.innerText(), /En Hoy hasta|Aviso hasta/);
-    assert.equal(await todayCard.getByRole("button").count(),3);
+    assert.equal(await todayCard.locator(".planning-recommendation-action").getByRole("button").count(),3);
     assert.equal(await todayCard.getByRole("link").count(),0);
     await write.click();
     const email = todayCard.getByRole("link", { name:"Correo", exact:true });
@@ -862,7 +862,7 @@ async function verifyFullPlanning(browser, url, width) {
 
 
 async function verifyCoachUrgency(browser,url) {
-  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block",hasTouch:true});
   const errors=[];
   await context.route("**/*", route=>{
     const request=route.request(), target=new URL(request.url());
@@ -900,6 +900,32 @@ async function verifyCoachUrgency(browser,url) {
       assert(Number(await prefix.evaluate(el=>getComputedStyle(el).fontWeight))>=700);
       assert.equal(await ref.innerText(),"Hace 2 días");
       assert.equal(await ref.getAttribute("data-attention"),"neutral");
+      assert.equal(await ref.getByRole("button").count(),0);
+      const trigger=prefix.getByRole("button");
+      const popup=page.getByRole("dialog",{name:"Urgencia del agradecimiento"});
+      if(tone==="week") assert.equal(await trigger.count(),0);
+      else {
+        const height=(await coffee.boundingBox()).height;
+        const hint=tone==="critical" ? "Ya es urgente: conviene agradecer hoy."
+          : "Pasa a urgente en "+(tone==="neutral"?"24":"12")+" h.";
+        await trigger.hover();
+        await popup.waitFor();
+        assert.equal(await popup.innerText(),hint);
+        assert.equal((await coffee.boundingBox()).height,height);
+        await page.keyboard.press("Escape");
+        await popup.waitFor({state:"hidden"});
+        await page.mouse.move(0,0);
+        await trigger.tap();
+        await popup.waitFor();
+        await coffee.getByRole("heading").tap();
+        await popup.waitFor({state:"hidden"});
+        await page.keyboard.press("Tab");
+        await trigger.focus();
+        await popup.waitFor();
+        await page.keyboard.press("Escape");
+        await popup.waitFor({state:"hidden"});
+        assert(await trigger.evaluate(el=>el===document.activeElement));
+      }
       assert.equal(await ref.evaluate(el=>getComputedStyle(el).color),await ref.evaluate(el=>getComputedStyle(el.parentElement).color));
       if(expected!=="neutral") {
         const exact=expected==="critical"?"rgb(165, 44, 48)":"rgb(150, 80, 0)";

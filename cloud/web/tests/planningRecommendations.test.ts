@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { planningElapsedLabel, planningRecommendationCopy, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { planningElapsedLabel, planningRecommendationCopy, planningUrgencyDetail, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
 
 function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
@@ -143,6 +143,7 @@ test("referrals describe the stored registration date, not when the referral hap
   const later = at + 14 * 86_400_000;
   const [last] = planningRecommendations(snapshot, [a], [first], [], later).week;
   assert.deepEqual(last.urgency, { level: "week", reason: "referral_missing_channel", attention: "neutral" });
+  assert.equal(planningUrgencyDetail(last, later), null);
   assert.equal(planningRecommendationCopy(last, later).prefix, "Hace 14 días");
   assert.equal(planningRecommendations(snapshot, [a], [{...first,createdAt:"not a date"}], [], now).week.length,0);
   assert.equal(planningRecommendations(snapshot, [a], [first], [], at-1).week.length,0);
@@ -168,7 +169,15 @@ test("thank-you signals use exact 24/36/48h boundaries without changing section 
     assert.deepEqual(card.urgency, {level:"today", reason:"fresh_coffee", attention});
     assert.equal(planningRecommendationCopy(card, time + elapsed).detail, detail);
   }
+  for (const [elapsed, hint] of [
+    [23*hour + 43*60_000, "Pasa a urgente en 12 h 17 min."],
+    [24*hour, "Pasa a urgente en 12 h."],
+    [36*hour - 1, "Pasa a urgente en menos de 1 min."],
+    [36*hour, "Ya es urgente: conviene agradecer hoy."],
+    [48*hour, "Ya es urgente: conviene agradecer hoy."]
+  ] as const) assert.equal(planningUrgencyDetail(result(elapsed).today[0], time+elapsed),hint);
   const later = result(48 * hour + 1);
+  assert.equal(planningUrgencyDetail(later.week[0], time+48*hour+1),null);
   assert.equal(later.today.length, 0);
   assert.equal(later.week[0].id, episode);
   assert.equal(later.week[0].importance.level, "base");

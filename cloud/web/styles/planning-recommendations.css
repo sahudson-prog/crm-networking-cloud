@@ -36,6 +36,16 @@
 .planning-recommendation-age { font-weight: 700; }
 .planning-recommendation-age[data-attention="approaching"] { color: #965000; }
 .planning-recommendation-age[data-attention="critical"] { color: #a52c30; }
+.planning-recommendation-age-trigger {
+  border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: .19em;
+}
+.planning-recommendation-urgency-popup {
+  z-index: 70; max-width: min(280px, var(--radix-popover-content-available-width));
+  padding: 8px 12px; border: 1px solid var(--brand-coffee); border-radius: 8px;
+  background: var(--crm-surface); color: var(--brand-espresso); box-shadow: 0 4px 14px #3b261b24;
+  font-size: 13px; line-height: 1.35;
+}
 .planning-recommendation-action { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 2px 4px; min-width: 0; }
 .planning-recommendation-action .planning-recommendation-primary {
   position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;

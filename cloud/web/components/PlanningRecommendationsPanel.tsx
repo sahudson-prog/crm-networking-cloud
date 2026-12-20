@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import * as Popover from "@radix-ui/react-popover";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
-import { hasReferralChannel, planningContactChannels, planningRecommendationCopy, planningRecommendations, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { hasReferralChannel, planningContactChannels, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { getSharedReadOwner, subscribeSharedReadOwner } from "../lib/indicatorReads";
 import { readPlanningReferral } from "../lib/planningReferralRead";
@@ -34,6 +35,40 @@ function readOmissions(owner: string): Record<string, number> {
     return Object.fromEntries(Object.entries(raw).filter(([id, expiration]) => /^(thank|referral):/.test(id) &&
       typeof expiration === "number" && Number.isFinite(expiration) && expiration > Date.now()));
   } catch { return {}; }
+}
+
+function RecommendationAge({ prefix, attention, detail }: {
+  prefix: string; attention: PlanningRecommendation["urgency"]["attention"]; detail: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const descriptionId = useId();
+  const closeTimer = useRef<number | undefined>(undefined);
+  const clearCloseTimer = () => window.clearTimeout(closeTimer.current);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  return <strong className="planning-recommendation-age" data-attention={attention}>
+    {detail ? <Popover.Root open={open} onOpenChange={next => { clearCloseTimer(); setOpen(next); }}>
+      <Popover.Trigger asChild>
+        <button type="button" className="planning-recommendation-age-trigger"
+          aria-label={prefix + ": ver urgencia del agradecimiento"} aria-describedby={open ? descriptionId : undefined}
+          onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setOpen(true); }}
+          onPointerEnter={event => { if (event.pointerType === "mouse") { clearCloseTimer(); setOpen(true); } }}
+          onPointerLeave={event => {
+            if (event.pointerType === "mouse" && !event.currentTarget.matches(":focus-visible")) {
+              clearCloseTimer();
+              closeTimer.current = window.setTimeout(() => setOpen(false), 180);
+            }
+          }}>{prefix}</button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="planning-recommendation-urgency-popup" aria-label="Urgencia del agradecimiento"
+          align="start" sideOffset={5} collisionPadding={12} onPointerEnter={clearCloseTimer}
+          onPointerLeave={event => { if (event.pointerType === "mouse") setOpen(false); }}
+          onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}>
+          <span id={descriptionId}>{detail}</span>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root> : prefix}
+  </strong>;
 }
 
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, onRetry }: Props) {
@@ -129,7 +164,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       <div className="planning-recommendation-body">
         <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{copy.prefix && <><strong className="planning-recommendation-age" data-attention={card.urgency.attention}>{copy.prefix}</strong>{" "}</>}{copy.detail}</p>
+        <p>{copy.prefix && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
       </div>
       <div className="planning-recommendation-action">
         {email && whatsapp ? <Button className="planning-recommendation-primary"

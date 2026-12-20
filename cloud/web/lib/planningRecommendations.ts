@@ -70,6 +70,19 @@ export function planningElapsedLabel(at: number, now: number, zone = planningDef
   return days === 0 ? "Hoy" : days === 1 ? "Ayer" : days > 1 ? "Hace " + days + " días" : null;
 }
 
+// Informational only: this explains the existing R04 threshold without changing ranking.
+export function planningUrgencyDetail(card: PlanningRecommendation, now: number): string | null {
+  if (card.kind !== "thank" || card.urgency.level !== "today") return null;
+  const age = now - card.at;
+  if (!Number.isFinite(age) || age < 0 || age > freshCoffeeWindow) return null;
+  if (age >= criticalCoffeeWindow) return "Ya es urgente: conviene agradecer hoy.";
+  const remaining = criticalCoffeeWindow - age;
+  const minutes = Math.ceil(remaining / 60_000);
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  const span = [hours ? hours + " h" : "", rest ? rest + " min" : ""].filter(Boolean).join(" ");
+  return remaining < 60_000 ? "Pasa a urgente en menos de 1 min." : "Pasa a urgente en " + span + ".";
+}
+
 export function planningRecommendationCopy(card: PlanningRecommendation, now: number, zone?: string | null) {
   const prefix = planningElapsedLabel(card.at, now, zone ?? planningDefaultZone);
   if (card.kind === "referral") {
