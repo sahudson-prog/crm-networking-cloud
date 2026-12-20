@@ -16,10 +16,6 @@
   clip-path: inset(0 -100vmax);
   pointer-events: none;
 }
-.functional-block.planning-goals-panel .panel-title {
-  font-size: 18px;
-  line-height: 24px;
-}
 .panel.planning-goals-panel {
   --planning-bottom: 16px;
   max-height: max(var(--planning-minimum, 320px), calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));

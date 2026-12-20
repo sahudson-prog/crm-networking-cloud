@@ -215,7 +215,7 @@ async function verify(browser, url, width) {
     });
     console.log("Layout", width, JSON.stringify(metrics));
     assert.equal(metrics.left, 0);
-    assert.deepEqual(metrics.fonts, [18,14,14,11,12,11,13]);
+    assert.deepEqual(metrics.fonts, [16,14,14,11,12,11,13]);
     await verifySelector("Industrias");
     if (desktop) {
       assert.equal(metrics.width, 560);
@@ -1047,7 +1047,16 @@ async function checkPlanningPair(browser, url, width, height) {
       await page.goto(route+"&pairOverflow");
       await coach.locator(".planning-recommendation").nth(4).waitFor();
       const height=await ready();
-      console.log("Emparejado, recomendaciones con scroll:",width,height);
+      const fonts=await page.locator(".planning-layout").evaluate(el=>{
+        const size=node=>{const style=getComputedStyle(node);return [style.fontSize,style.fontWeight];};
+        return [size(el.querySelector(".planning-goals-panel .panel-title")),
+          size(el.querySelector(".planning-recommendations-panel .panel-title")),
+          size(el.previousElementSibling.querySelector(".panel-title"))];
+      });
+      assert.deepEqual(fonts[0],fonts[1]);
+      assert.equal(fonts[0][0],"16px");
+      assert.deepEqual(fonts[2],width<=360?["15px",fonts[0][1]]:fonts[0]);
+      console.log("Emparejado, recomendaciones con scroll:",width,height,"tipografía",fonts.map(value=>value.join("/")).join(", "));
       if(width===1440) assert(Math.abs(height-475.14)<2);
       else assert(Math.abs(height-typicalHeight)<1);
       assert(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight && el.scrollWidth<=el.clientWidth+1));
