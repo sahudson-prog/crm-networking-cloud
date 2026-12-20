@@ -4,14 +4,14 @@ import type { PlanningReferral } from "./planningRecommendations";
 import { supabase } from "./supabaseClient";
 
 type Row = {
-  id: string; created_at: string; referred_by_contact_id: string; referred_name: string | null;
+  id: string; created_at: string; updated_at: string; referred_by_contact_id: string; referred_name: string | null;
   referred_company: string | null; referred_role: string | null; referred_email: string | null;
   referred_phone: string | null; notes: string | null; status: string;
 };
-const columns = "id,created_at,referred_by_contact_id,referred_name,referred_company,referred_role,referred_email,referred_phone,notes,status";
+const columns = "id,created_at,updated_at,referred_by_contact_id,referred_name,referred_company,referred_role,referred_email,referred_phone,notes,status";
 function mapReferral(row: Row): PlanningReferral {
   return {
-    id: row.id, createdAt: row.created_at, referredByContactId: row.referred_by_contact_id,
+    id: row.id, createdAt: row.created_at, updatedAt: row.updated_at, referredByContactId: row.referred_by_contact_id,
     referredName: row.referred_name ?? "", referredCompany: row.referred_company ?? "", referredRole: row.referred_role ?? "",
     referredEmail: row.referred_email ?? "", referredPhone: row.referred_phone ?? "", notes: row.notes ?? "", status: row.status,
     linkedContactId: null, linkedContactActive: false, linkedContactName: "", linkedContactStatus: ""

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { planningRecommendationCopy, referralMatchEvidence, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { planningRecommendationCopy, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
 
 function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
@@ -19,7 +19,7 @@ const contact = (id: string, status = "Cita concretada"): ContactRow => ({
 });
 const referral = (id: string, referrerId: string, changes: Partial<PlanningReferral> = {}): PlanningReferral => ({
   id, referredByContactId: referrerId, referredName: "Catalina " + id, referredRole: "", referredCompany: "",
-  referredEmail: id + "@example.com", referredPhone: "", notes: "", status: "active", createdAt: yesterday,
+  referredEmail: "", referredPhone: "", notes: "", status: "active", createdAt: yesterday,
   linkedContactId: null, linkedContactActive: false, linkedContactName: "", linkedContactStatus: "", ...changes
 });
 
@@ -78,21 +78,23 @@ test("a newer communication suppresses rather than assuming what the user wrote"
   assert.equal(planningRecommendations(snapshot, contacts, [], [{...communication,metadata:{dismissed:true}}], now, detail).today.length, 1);
 });
 
-test("referrals are grouped, close independently, and respect matching by usable channels", () => {
+test("only active, unlinked referrals without a usable channel can qualify after a confirmed coffee", () => {
   const a = contact("intro", "Agradecimiento enviado"), b = contact("target", "Contactado");
   const contacts = [a,b];
   const { snapshot } = fixture(contacts);
-  const first = referral("1", a.id, {referredEmail: "TARGET@example.com"});
-  const second = referral("2", a.id);
+  const first = referral("1", a.id);
+  const second = referral("2", a.id, {referredEmail: "not an email", referredPhone: "invalid"});
   let items = planningRecommendations(snapshot, contacts, [first,second], [], now).week;
   assert.equal(items.length, 1);
   assert.equal(items[0].kind === "referral" && items[0].count, 2);
-  assert.equal(items[0].kind === "referral" && items[0].matchId, b.id);
+  assert.equal(items[0].kind === "referral" && items[0].referral.id, first.id);
   items = planningRecommendations(snapshot, contacts, [{...first,linkedContactId:b.id},second], [], now).week;
   assert.equal(items[0].kind === "referral" && items[0].referral.id, second.id);
-  const duplicate = {...b,id:"another"};
-  assert.equal(planningRecommendations(snapshot, [...contacts,duplicate], [first], [], now).week.length, 0);
-  assert.equal(planningRecommendations(snapshot, contacts, [{...first,referredEmail:"not an email"}], [], now).week.length, 0);
+  for (const change of [{referredEmail: "TARGET@example.com"}, {referredPhone: "+56900000000"},
+    {status: "converted"}, {referredName: "Referido sin nombre"}, {createdAt: "2026-08-01T10:00:00Z"}]) {
+    assert.equal(planningRecommendations(snapshot, contacts, [{...first,...change}], [], now).week.length, 0);
+  }
+  assert.equal(planningRecommendations(snapshot, contacts, [referral("3", b.id)], [], now).week.length, 0);
 });
 
 test("limits are applied after priority ranking, with one winning action per contact", () => {
@@ -125,19 +127,12 @@ test("coffee recommendation message explains the action and context without disp
   assert.equal(planningRecommendationCopy(card), "Agradece a Antonia el café mientras la conversación sigue fresca.");
 });
 
-test("referral copy gives the reason to act and reveals only the field that matched", () => {
-  const a = contact("intro", "Agradecimiento enviado"), b = contact("target", "Contactado");
-  const contacts = [a, b];
-  const snapshot = fixture(contacts).snapshot;
-  const first = referral("1", a.id, {referredName: "Isidora Mella Rojas", referredEmail: "target@example.com", referredPhone: "+56900000000"});
-  const [card] = planningRecommendations(snapshot, contacts, [first], [], now).week;
-  assert.equal(planningRecommendationCopy(card), "Suma a Isidora Mella Rojas a tu red para escribirle mencionando la recomendación de Antonia.");
-  assert.equal(planningRecommendationCopy(card, true), "Revisa si Isidora Mella Rojas ya está en tu red para no duplicar el contacto.");
-  assert.deepEqual(referralMatchEvidence(first, b), { email: "target@example.com", phone: undefined });
-  assert.deepEqual(referralMatchEvidence(first, {...b, contact_emails: [], contact_phones: [{phone: "+56900000000"}]}),
-    { email: undefined, phone: "+56900000000" });
-  const [grouped] = planningRecommendations(snapshot, contacts, [first, referral("2", a.id)], [], now).week;
-  assert.equal(planningRecommendationCopy(grouped), "De las 2 personas que te recomendó Antonia, puedes sumar a Isidora Mella Rojas a tu red.");
+test("referral copy asks only to complete the contact channel", () => {
+  const a = contact("intro", "Agradecimiento enviado");
+  const snapshot = fixture([a]).snapshot;
+  const first = referral("1", a.id, {referredName: "Isidora Mella Rojas"});
+  const [card] = planningRecommendations(snapshot, [a], [first], [], now).week;
+  assert.equal(planningRecommendationCopy(card), "Completa el correo o teléfono de Isidora Mella Rojas para abrir la conversación.");
 });
 
 test("the same coffee recommendation naturally moves from today to week and expires", () => {
@@ -176,7 +171,7 @@ test("active opportunity stage changes importance and order, not urgency; resolv
   assert.equal(planningRecommendations(snapshot, contacts, refs, [], Date.parse(yesterday) + 14 * 86_400_000 + 1).week.length, 0);
 });
 
-test("a ready referral replaces a late coffee follow-up without filling both slots", () => {
+test("a missing referral channel recommends updating instead of a late coffee follow-up without filling both slots", () => {
   const a = contact("one");
   const contacts = [a];
   const { snapshot } = fixture(contacts);

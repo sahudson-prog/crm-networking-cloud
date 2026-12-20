@@ -6,6 +6,7 @@ import { INVALID_PHONE_MESSAGE } from "./phoneValidation";
 
 export type ReferralEditorInput = {
   referralId?: string;
+  detailsOnlyExpectedUpdatedAt?: string;
   referredByContactId: string;
   linkedContactId?: string | null;
   referredName: string;
@@ -44,9 +45,15 @@ export async function saveReferralFromEditor(input: ReferralEditorInput) {
   }
 
   const isCreate = !normalized.referralId;
+  const detailsOnly = input.detailsOnlyExpectedUpdatedAt;
+  if (detailsOnly && isCreate) throw new Error("No se puede actualizar un referido que no existe.");
   const actionName = isCreate ? "referral.create" : "referral.update";
   const now = new Date().toISOString();
   const before = isCreate ? null : await readReferralSnapshot(userId, normalized.referralId);
+
+  const staleReferral = "El referido cambió. Cierra el editor y abre la sugerencia actualizada.";
+  if (detailsOnly && (before?.updated_at !== detailsOnly || before.status !== "active" || before.linked_contact_id !== null
+    || before.referred_by_contact_id !== normalized.referredByContactId)) throw new Error(staleReferral);
 
   const { data: invocation, error: invocationError } = await supabase
     .from("action_invocations")
@@ -94,6 +101,15 @@ export async function saveReferralFromEditor(input: ReferralEditorInput) {
         .single();
       if (createError) throw createError;
       referralId = created.id;
+    } else if (detailsOnly) {
+      const { referred_name, referred_company, referred_role, referred_email, referred_phone, notes, updated_at } = payload;
+      const { data: updated, error: updateError } = await supabase.from("referrals")
+        .update({ referred_name, referred_company, referred_role, referred_email, referred_phone, notes, updated_at })
+        .eq("id", referralId).eq("user_id", userId).eq("updated_at", detailsOnly)
+        .eq("status", "active").is("linked_contact_id", null).eq("referred_by_contact_id", normalized.referredByContactId)
+        .select("id").maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) throw new Error(staleReferral);
     } else {
       const { error: updateError } = await supabase
         .from("referrals")

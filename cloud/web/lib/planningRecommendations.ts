@@ -1,5 +1,4 @@
 import { isValidEmail, normalizeEmail } from "./emailValidation.ts";
-import { phoneIdentitySet, phoneMatchesSet } from "./phoneIdentity.ts";
 import { isValidPhone, whatsappPhoneForLink } from "./phoneValidation.ts";
 import type { ContactReferralRow, ContactRow, InteractionParticipantRow, InteractionRow } from "./readModel.ts";
 import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
@@ -11,7 +10,7 @@ const thankFollowupWindow = 7 * day;
 const referralFollowupWindow = 14 * day;
 const planLimits = { today: 3, week: 4 } as const;
 
-export type PlanningReferral = ContactReferralRow & { createdAt: string };
+export type PlanningReferral = ContactReferralRow & { createdAt: string; updatedAt?: string };
 type Importance = {
   level: "high" | "medium" | "base";
   opportunityStage: number;
@@ -19,18 +18,18 @@ type Importance = {
 };
 type Urgency =
   | { level: "today"; reason: "fresh_coffee" }
-  | { level: "week"; reason: "coffee_followup" | "referral_ready" };
+  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel" };
 
 export type PlanningRecommendation = { urgency: Urgency; importance: Importance } & (
   | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; email?: string; whatsapp?: string }
-  | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; at: number; count: number; matchId: string | null }
+  | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; at: number; count: number }
 );
 
 function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number, now: number): Urgency | null {
   const age = now - at;
   if (!Number.isFinite(age) || age < 0) return null;
   if (kind === "referral") {
-    return age <= referralFollowupWindow ? { level: "week", reason: "referral_ready" } : null;
+    return age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel" } : null;
   }
   if (age <= freshCoffeeWindow) return { level: "today", reason: "fresh_coffee" };
   return age <= thankFollowupWindow ? { level: "week", reason: "coffee_followup" } : null;
@@ -48,7 +47,7 @@ const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendati
   || Number(b.importance.inPriority) - Number(a.importance.inPriority)
   || b.at - a.at || a.id.localeCompare(b.id);
 
-export function planningRecommendationCopy(card: PlanningRecommendation, possibleMatch = false): string {
+export function planningRecommendationCopy(card: PlanningRecommendation): string {
   const firstName = card.contact.display_name.trim().split(/\s+/)[0];
   if (card.kind === "thank") {
     return "Agradece a " + firstName + " el café " + (card.urgency.reason === "fresh_coffee"
@@ -56,36 +55,15 @@ export function planningRecommendationCopy(card: PlanningRecommendation, possibl
       : "retomando algo de lo que conversaron.");
   }
   const name = card.referral.referredName.trim();
-  if (possibleMatch) return "Revisa si " + name + " ya está en tu red para no duplicar el contacto.";
-  return card.count > 1
-    ? "De las " + card.count + " personas que te recomendó " + firstName + ", puedes sumar a " + name + " a tu red."
-    : "Suma a " + name + " a tu red para escribirle mencionando la recomendación de " + firstName + ".";
+  return "Completa el correo o teléfono de " + name + " para abrir la conversación."
 }
 
 function emailValue(value: string) {
   const email = normalizeEmail(value);
   return email && isValidEmail(email) ? email : undefined;
 }
-function hasReferralChannel(referral: PlanningReferral) {
+export function hasReferralChannel(referral: PlanningReferral) {
   return Boolean(emailValue(referral.referredEmail) || (referral.referredPhone.trim() && isValidPhone(referral.referredPhone)));
-}
-
-export function referralMatchEvidence(referral: PlanningReferral, contact: ContactRow) {
-  const email = emailValue(referral.referredEmail);
-  const phone = referral.referredPhone.trim();
-  const phones = phone && isValidPhone(phone) ? phoneIdentitySet([phone]) : new Set<string>();
-  return {
-    email: email && contact.contact_emails?.some(row => emailValue(row.email) === email) ? email : undefined,
-    phone: phones.size > 0 && contact.contact_phones?.some(row => phoneMatchesSet(phones, row.phone)) ? phone : undefined,
-  };
-}
-
-export function matchingReferralContacts(referral: PlanningReferral, contacts: readonly ContactRow[]) {
-  return contacts.filter(contact => {
-    if (!contact.is_active) return false;
-    const { email, phone } = referralMatchEvidence(referral, contact);
-    return Boolean(email || phone);
-  });
 }
 
 function instant(at?: string | null) {
@@ -144,7 +122,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
   const referralsByContact = new Map<string, PlanningReferral[]>();
   for (const referral of referrals) {
     const at = instant(referral.createdAt);
-    if (referral.status !== "active" || referral.linkedContactId || !referral.referredName.trim() || !hasReferralChannel(referral)
+    if (referral.status !== "active" || referral.linkedContactId || !referral.referredName.trim() || referral.referredName.trim() === "Referido sin nombre" || hasReferralChannel(referral)
       || at < start || !recommendationUrgency("referral", at, now)) continue;
     const list = referralsByContact.get(referral.referredByContactId) ?? [];
     list.push(referral);
@@ -185,20 +163,16 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
         }
       }
     }
-    const children = referralsByContact.get(id)?.flatMap(referral => {
-      if (omitted.has("referral:" + id + ":" + referral.id)) return [];
-      const matches = matchingReferralContacts(referral, contacts);
-      if (matches.length > 1 || matches[0]?.id === id) return [];
-      return [{ referral, matchId: matches[0]?.id ?? null }];
-    }).sort((a,b) => instant(b.referral.createdAt) - instant(a.referral.createdAt) || a.referral.id.localeCompare(b.referral.id));
-    const first = children?.[0];
-    if (first && children) {
-      const at = instant(first.referral.createdAt);
+    const children = (referralsByContact.get(id) ?? []).filter(referral => !omitted.has("referral:" + id + ":" + referral.id))
+      .sort((a, b) => instant(b.createdAt) - instant(a.createdAt) || a.id.localeCompare(b.id));
+    const first = children[0];
+    if (first) {
+      const at = instant(first.createdAt);
       const urgency = recommendationUrgency("referral", at, now);
       if (urgency) {
-        // In Week, a usable referral opens a new contact; prefer it to a coffee already outside its timely window.
-        week.push({ kind: "referral", id: "referral:" + id + ":" + first.referral.id, contact, urgency, importance,
-          at, referral: first.referral, count: children.length, matchId: first.matchId });
+        // Current confirmed-coffee status qualifies; no direct link to a specific coffee is inferred.
+        week.push({ kind: "referral", id: "referral:" + id + ":" + first.id, contact, urgency, importance,
+          at, referral: first, count: children.length });
         continue;
       }
     }

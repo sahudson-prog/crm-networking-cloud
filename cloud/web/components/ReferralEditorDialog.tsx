@@ -27,6 +27,7 @@ type ReferralEditorDialogProps = {
   referrerContact: ContactRow;
   onClose: () => void;
   suggestedContactId?: string;
+  detailsOnlyExpectedUpdatedAt?: string;
   entryIntent?: "create" | "select";
   onContactSaved?: () => void;
   onSaved?: () => void;
@@ -41,6 +42,7 @@ export function ReferralEditorDialog({
   referrerContact,
   suggestedContactId,
   entryIntent,
+  detailsOnlyExpectedUpdatedAt,
   onClose,
   onContactSaved,
   onSaved
@@ -140,7 +142,8 @@ export function ReferralEditorDialog({
         referredPhone,
         notes,
         status: referral?.status === "converted" || referral?.status === "dismissed" ? referral.status : "active",
-        source: "contact_profile"
+        source: "contact_profile",
+        ...(detailsOnlyExpectedUpdatedAt ? { detailsOnlyExpectedUpdatedAt } : {})
       });
       onSaved?.();
       onClose();
@@ -186,13 +189,13 @@ export function ReferralEditorDialog({
       <section className="modal-card referral-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="referral-editor-title">
         <header className="modal-head">
           <div>
-            <h2 id="referral-editor-title">Referidos y contactos</h2>
-            <p>Guarda el apunte del referido y vincula un contacto solo cuando corresponda.</p>
+            <h2 id="referral-editor-title">{detailsOnlyExpectedUpdatedAt ? "Actualizar referido" : "Referidos y contactos"}</h2>
+            <p>{detailsOnlyExpectedUpdatedAt ? "Completa los datos del referido." : "Guarda el apunte del referido y vincula un contacto solo cuando corresponda."}</p>
           </div>
           <Button icon="close" square aria-label="Cerrar editor de referido" onClick={onClose} />
         </header>
 
-        <div className="referral-editor-body">
+        <div className={detailsOnlyExpectedUpdatedAt ? "referral-editor-body referral-editor-details-only" : "referral-editor-body"}>
           <section className="referral-editor-column">
             <div className="referral-editor-section-title">
               <h3>Referido</h3>
@@ -245,6 +248,7 @@ export function ReferralEditorDialog({
             </label>
           </section>
 
+          {!detailsOnlyExpectedUpdatedAt && <>
           <div className="referral-link-symbol" aria-hidden="true">link</div>
 
           <section className="referral-editor-column">
@@ -292,6 +296,7 @@ export function ReferralEditorDialog({
               </Button>
             </div>
           </section>
+          </>}
         </div>
 
         {!hasReferralContent ? <div className="modal-message">Agrega al menos un dato del referido para guardar.</div> : null}
@@ -304,7 +309,7 @@ export function ReferralEditorDialog({
           </Button>
         </footer>
 
-        {contactEditor}
+        {!detailsOnlyExpectedUpdatedAt && contactEditor}
       </section>
     </div>
   );
