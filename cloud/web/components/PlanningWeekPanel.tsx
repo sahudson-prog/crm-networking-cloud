@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
@@ -42,7 +42,6 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
   const editOpener = useRef<HTMLButtonElement | null>(null);
   const eventButtons = useRef(new Map<string, HTMLButtonElement>());
   const strip = useRef<HTMLDivElement>(null);
-  const stripId = useId();
   const gesture = useRef<{ id: number; x: number; y: number; start: number; dragging: boolean } | null>(null);
   const suppressClick = useRef(false);
   const [[leftFade, rightFade], setFades] = useState<[boolean, boolean]>([false, false]);
@@ -97,13 +96,11 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     setShowWeekend(!showWeekend);
     if (strip.current) strip.current.scrollLeft = 0;
   }
-  function moveStripByDay(direction: -1 | 1, button?: HTMLButtonElement) {
+  function moveStripByDay(direction: -1 | 1) {
     const rail = strip.current;
     const day = rail?.querySelector(".planning-week-day");
     if (!rail || !day) return;
     rail.scrollLeft += direction * day.getBoundingClientRect().width;
-    const reachesEdge = direction < 0 ? rail.scrollLeft <= 1 : rail.scrollLeft >= rail.scrollWidth - rail.clientWidth - 1;
-    if (reachesEdge && button === document.activeElement) rail.focus({ preventScroll: true });
   }
   function beginDrag(event: PointerEvent<HTMLDivElement>) {
     suppressClick.current = false;
@@ -156,13 +153,7 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     {week && visible.length > 0 ? <>
       {!failed && visible.every(day => !day.events.length) ? <p className="planning-week-notice">No tienes citas en estos días.</p> : null}
       <div className="planning-week-viewport" data-more-left={leftFade || undefined} data-more-right={rightFade || undefined}>
-        {leftFade || rightFade ? <div className="planning-week-strip-controls" role="group" aria-label="Mover dentro de esta semana">
-          {leftFade ? <button type="button" className="planning-week-strip-back" aria-label="Ver día anterior de esta semana"
-            aria-controls={stripId} onClick={event => moveStripByDay(-1, event.currentTarget)}><ChevronLeft size={16} aria-hidden="true"/></button> : null}
-          {rightFade ? <button type="button" className="planning-week-strip-forward" aria-label="Ver día siguiente de esta semana"
-            aria-controls={stripId} onClick={event => moveStripByDay(1, event.currentTarget)}><ChevronRight size={16} aria-hidden="true"/></button> : null}
-        </div> : null}
-        <div id={stripId} ref={strip} className="planning-week-scroll" role="region" aria-label="Días de la agenda" tabIndex={0}
+        <div ref={strip} className="planning-week-scroll" role="region" aria-label="Días de la agenda" tabIndex={0}
           onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
           onLostPointerCapture={endDrag} onPointerLeave={event => { if (!gesture.current?.dragging) endDrag(event); }}
           onDragStart={event => event.preventDefault()}

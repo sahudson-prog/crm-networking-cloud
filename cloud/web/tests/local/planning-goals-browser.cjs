@@ -920,7 +920,7 @@ async function verifyHeadhunterRadar(browser,url) {
   } finally { await context.close(); }
 }
 
-async function verifyCalendarStripControls(browser,url,width) {
+async function verifyCalendarStripNavigation(browser,url,width) {
   const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
   await context.route("**/*",route=>{
     const t=new URL(route.request().url());
@@ -933,36 +933,37 @@ async function verifyCalendarStripControls(browser,url,width) {
     const week=page.locator(".planning-week-panel");
     await week.getByRole("switch",{name:"Fin de semana"}).click();
     const rail=week.getByRole("region",{name:/D.as de la agenda/});
-    const back=week.getByRole("button",{name:/Ver d.a anterior de esta semana/});
-    const next=week.getByRole("button",{name:/Ver d.a siguiente de esta semana/});
+    const viewport=week.locator(".planning-week-viewport");
+    const arrows=week.getByRole("button",{name:/Ver d.a (anterior|siguiente) de esta semana/});
+    const previous=week.getByRole("button",{name:"Semana anterior"});
+    const next=week.getByRole("button",{name:"Semana siguiente"});
     const dates=()=>rail.locator("time").evaluateAll(els=>els.map(el=>el.dateTime));
     const unchanged=await dates();
     const scroll=()=>rail.evaluate(el=>el.scrollLeft);
     const max=await rail.evaluate(el=>el.scrollWidth-el.clientWidth);
-    if (max<=1) { assert.equal(await back.count()+await next.count(),0); return; }
-    await next.waitFor();
-    assert.equal(await back.count(),0);
-    const target=await next.boundingBox(), strip=await rail.boundingBox();
-    assert(target.height>=44&&target.width>=44&&target.y+target.height<=strip.y+1);
-    const step=await rail.locator(".planning-week-day").first().evaluate(el=>el.getBoundingClientRect().width);
-    await next.press("Enter");
-    await back.waitFor();
-    assert(Math.abs((await scroll())-Math.min(max,step))<=1);
-    assert.deepEqual(await dates(),unchanged);
-    for (let attempts=0; attempts<7 && await next.count(); attempts++) {
-      if (Math.abs((await scroll())-max)<=1) break;
-      await next.press("Enter");
+    assert.equal(await arrows.count(),0);
+    assert.equal(await viewport.locator(":scope > :first-child").getAttribute("role"),"region");
+    if (max>1) {
+      await viewport.locator(":scope[data-more-right]:not([data-more-left])").waitFor();
+      const step=await rail.locator(".planning-week-day").first().evaluate(el=>el.getBoundingClientRect().width);
+      await rail.press("ArrowRight");
+      await viewport.locator(":scope[data-more-left]").waitFor();
+      assert(Math.abs((await scroll())-Math.min(max,step))<=1);
+      assert.deepEqual(await dates(),unchanged);
+      assert(await rail.evaluate(el=>document.activeElement===el));
+      await rail.press("ArrowLeft");
+      await viewport.locator(":scope[data-more-right]:not([data-more-left])").waitFor();
+      assert.equal(await scroll(),0);
+    } else {
+      assert.equal(await viewport.getAttribute("data-more-right"),null);
+      assert.equal(await viewport.getAttribute("data-more-left"),null);
     }
-    await next.waitFor({state:"detached"});
-    assert(Math.abs((await scroll())-max)<=1);
-    assert(await rail.evaluate(el=>document.activeElement===el));
-    assert.deepEqual(await dates(),unchanged);
-    await back.press("Enter");
-    assert(Math.abs((await scroll())-Math.max(0,max-step))<=1);
-    await next.waitFor();
+    await next.press("Enter");
+    assert.notDeepEqual(await dates(),unchanged);
+    await previous.press("Enter");
     assert.deepEqual(await dates(),unchanged);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    console.log("PASS flechas dentro de semana",width);
+    console.log("PASS semana sin flechas internas",width);
   } finally { await context.close(); }
 }
 
@@ -1544,7 +1545,7 @@ async function main() {
       await verifyCalendarEditOrigin(browser,url);
       await verifySharedDetailErrors(browser,url);
       await verifyHeadhunterRadar(browser,url);
-      for(const width of [320,390,850,1440]) await verifyCalendarStripControls(browser,url,width);
+      for(const width of [320,390,850,1440]) await verifyCalendarStripNavigation(browser,url,width);
       await verifyCoachUrgency(browser,url);
       for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
       await verifyTodayAlignment(browser,url);
