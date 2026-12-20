@@ -1211,12 +1211,12 @@ async function checkPlanningPair(browser, url, width, height) {
     if(width===600){
       await page.goto(route+"&empty");
       await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
-      // At 600px the in-week controls reserve 32px net above the rail; the goal pane keeps its 450px minimum.
-      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-450)<1);
+      // Removing the scroll-button row restores the prior 466.47px viewport budget at this size.
+      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-466.47)<1);
       const original=await ready(false);
       console.log("Prioridades, sin sugerencias 600×1050:",original);
       assert((await coach.boundingBox()).height<160);
-      assert(Math.abs(original-450)<1,"tall sparse Avance keeps its minimum height despite calendar scroll controls");
+      assert(Math.abs(original-466.47)<1,"tall sparse Avance uses the recovered viewport budget");
       const samples=await priority.evaluate(el=>new Promise(resolve=>{
         const heights=[];
         function frame(){ heights.push(el.getBoundingClientRect().height); if(heights.length<10) requestAnimationFrame(frame); else resolve(heights); }
