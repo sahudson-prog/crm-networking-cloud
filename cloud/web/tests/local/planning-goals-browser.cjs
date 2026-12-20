@@ -738,6 +738,21 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await weekCard.locator(".planning-recommendation-primary:visible").count(),2);
     const ctas=await recommendations.locator(".planning-recommendation-primary:visible").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()));
     assert(ctas.every(cta=>cta.height>=44&&cta.right<=width+1));
+    for (const card of [todayCard,weekCard]) {
+      const layout=await card.evaluate(el=>{
+        const rect=node=>node.getBoundingClientRect();
+        const card=rect(el), body=rect(el.querySelector(".planning-recommendation-body"));
+        const actions=rect(el.querySelector(".planning-recommendation-action"));
+        const targets=[...el.querySelectorAll(".planning-recommendation-action > :is(a,button)")].map(rect);
+        return {card:card.toJSON(),body:body.toJSON(),actions:actions.toJSON(),targets:targets.map(target=>target.toJSON())};
+      });
+      assert(layout.targets.every(target=>target.height>=44&&target.width>=44&&target.left>=layout.card.left&&target.right<=layout.card.right));
+      if ([320,390,1440].includes(width)) {
+        assert(layout.targets.every(target=>Math.abs(target.top-layout.targets[0].top)<=1),"visible actions including Omitir share one row");
+        if (width===1440) assert(layout.actions.left>=layout.body.right&&layout.actions.top<layout.body.bottom,"desktop actions sit beside the text");
+        else assert(layout.actions.top>=layout.body.bottom,"mobile actions sit below the text");
+      }
+    }
     assert.equal(await recommendations.locator(".planning-recommendations-moka .coach-moka-head").count(),1);
     await register.click();
     const interaction=page.getByRole("dialog",{name:/Registrar interacci.n/});
