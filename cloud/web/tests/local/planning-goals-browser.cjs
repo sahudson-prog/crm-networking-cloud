@@ -534,7 +534,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await page.getByRole("button", { name:"Asignar industrias" }).count(), 0);
     const selectors = week.getByRole("button", { name:/^Elegir/ });
     const dates = () => week.locator(".planning-week-date time").evaluateAll(nodes => nodes.map(n=>n.dateTime));
-    const schedule = week.getByRole("link", { name:/Agendar caf. en Google Calendar/ });
+    const schedule = week.getByRole("link", { name:/Citar caf. en Google Calendar/ });
     const draftDate = async () => new URL(await schedule.getAttribute("href")).searchParams.get("dates");
     const mobile = width <= 760;
     const weekend = week.getByRole("switch", { name:"Fin de semana" });
@@ -558,11 +558,28 @@ async function verifyFullPlanning(browser, url, width) {
     assert(await eachDayFits());
     await expectFades(false,mobile);
     assert.equal(await schedule.count(),1);
-    assert(await schedule.evaluate(el => Boolean(el.closest(".planning-week-header-actions").querySelector(".planning-week-nav").compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
-    if (width>=900) {
-      const range=await week.locator(".planning-week-nav").boundingBox(), action=await schedule.boundingBox();
-      assert(range.x + range.width <= action.x && Math.abs(range.y-action.y)<=2);
-    }
+    const assertHeader = async () => {
+      const header = week.locator(":scope > .panel-header");
+      const title = header.getByRole("heading",{name:"Mi semana"});
+      const dateRange = header.locator(".planning-week-range");
+      const weekendLabel = header.locator(".planning-weekend");
+      const [h,t,r,w,a,prev,nx] = await Promise.all([header,title,dateRange,weekendLabel,schedule,back,next].map(el=>el.boundingBox()));
+      const centerY = box => box.y + box.height/2;
+      assert(Math.abs(centerY(t) - centerY(r))<=1);
+      assert(t.x + t.width <= r.x + 1);
+      assert(await title.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      assert(Math.abs(centerY(w) - centerY(a))<=1);
+      assert(w.x+w.width <= a.x + 1);
+      assert([a,prev,nx,w].every(b=>b.height>=44&&b.x>=h.x-1&&b.x+b.width<=h.x+h.width+1));
+      assert([prev,nx].every(b=>b.width>=44));
+      if(width<=700) assert(r.y+r.height<=w.y+1 && Math.abs(w.x-h.x)<=1 && Math.abs(a.x+a.width-h.x-h.width)<=1);
+      else assert(Math.abs(centerY(r)-centerY(a))<=1 && r.x+r.width<=w.x+1);
+    };
+    assert.equal((await schedule.textContent()).trim(),"Citar café");
+    const draftUrl = new URL(await schedule.getAttribute("href"));
+    assert.equal(draftUrl.origin,"https://calendar.google.com");
+    assert.equal(draftUrl.searchParams.get("action"),"TEMPLATE");
+    await assertHeader();
     if (width===1100) {
       const body=(await week.locator(".planning-week-scroll").boundingBox()).y-(await week.boundingBox()).y;
       console.log("Calendario: espacio anterior a la tira a 1100 px:",body);
@@ -575,6 +592,8 @@ async function verifyFullPlanning(browser, url, width) {
     await weekend.press("Space");
     assert.equal(await weekend.isChecked(),true);
     assert.deepEqual(await dates(),[...weekdays,"2026-10-31","2026-11-01"]);
+    assert.match(await week.locator(".planning-week-range span").textContent(), /26 oct–1 nov/);
+    await assertHeader();
     assert(await eachDayFits());
     await selectors.nth(1).press("Enter");
     assert.equal(await selectors.first().getAttribute("aria-pressed"),"false");
@@ -783,6 +802,11 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-31");
     assert.equal(await draftDate(),"20261031/20261101");
     await event.waitFor();
+    if (width===320) {
+      for (let i=0;i<8;i++) await back.click();
+      assert.match(await week.locator(".planning-week-range span").textContent(), /31 ago–6 sept?/);
+      await assertHeader();
+    }
     console.log("PASS", width, "Mi semana > A quién contactar + Prioridades; reales en frontera sintética, fechas CL, tarjetas, acción, vacío/error, sin red externa");
   } finally {
     if (errors.length) console.error(errors.slice(0, 3));
@@ -892,7 +916,7 @@ async function main() {
   try {
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
-    if (fullPlanning) { for (const width of [1440, 1100, 390, 320]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
+    if (fullPlanning) { for (const width of [320, 390, 450, 650, 1100, 1440]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();
     server.close();

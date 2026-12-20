@@ -22,8 +22,13 @@ function agendaDraft(day?: string) {
 const fullDay = new Intl.DateTimeFormat("es-CL", {
   timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric"
 });
-const rangeDate = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "short" });
+const shortMonth = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", month: "short" });
 function dateAtNoon(day: string) { return new Date(day + "T12:00:00Z"); }
+function dayRange(from: string, to: string) {
+  const a = dateAtNoon(from), b = dateAtNoon(to);
+  const firstMonth = from.slice(0, 7) === to.slice(0, 7) ? "" : " " + shortMonth.format(a).replace(/\.$/, "");
+  return a.getUTCDate() + firstMonth + "–" + b.getUTCDate() + " " + shortMonth.format(b).replace(/\.$/, "");
+}
 
 export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null; failed: boolean; onSaved?: () => void;
@@ -102,26 +107,22 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     delete event.currentTarget.dataset.dragging;
   }
   return <Panel className="planning-week-panel" title="Mi semana" icon={<CalendarDays aria-hidden="true"/>}
-    headerAction={<div className="planning-week-header-actions">
-      {week && visible.length > 0 ? <div className="planning-week-nav">
-        <div className="planning-week-range">
-          <button type="button" aria-label="Semana anterior" onClick={() => navigate(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
-          <span aria-live="polite">{rangeDate.format(dateAtNoon(visible[0].key))} – {rangeDate.format(dateAtNoon(visible[visible.length - 1].key))}</span>
-          <button type="button" aria-label="Semana siguiente" onClick={() => navigate(1)}><ChevronRight size={17} aria-hidden="true"/></button>
-        </div>
-        <label className="planning-weekend">
-          <input type="checkbox" role="switch" checked={showWeekend} onChange={toggleWeekend} />
-          <span className="planning-weekend-track" aria-hidden="true" />
-          Fin de semana
-        </label>
+    headerAction={<>
+      {firstDay ? <div className="planning-week-range">
+        <button type="button" aria-label="Semana anterior" onClick={() => navigate(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
+        <span aria-live="polite">{dayRange(firstDay, visible[visible.length - 1].key)}</span>
+        <button type="button" aria-label="Semana siguiente" onClick={() => navigate(1)}><ChevronRight size={17} aria-hidden="true"/></button>
       </div> : null}
-      <div className="planning-week-tools">
-        <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
-          aria-label={selected ? "Agendar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Agendar café en Google Calendar"}>
-          Agendar café <ExternalLink size={14} aria-hidden="true"/>
-        </a>
-      </div>
-    </div>}>
+      {firstDay ? <label className="planning-weekend">
+        <input type="checkbox" role="switch" checked={showWeekend} onChange={toggleWeekend} />
+        <span className="planning-weekend-track" aria-hidden="true" />
+        Fin de semana
+      </label> : null}
+      <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
+        aria-label={selected ? "Citar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Citar café en Google Calendar"}>
+        Citar café <ExternalLink size={12} aria-hidden="true"/>
+      </a>
+    </>}>
     {failed ? <p role="status" className="planning-week-notice">No pudimos actualizar tus citas.</p> : null}
     {week && visible.length > 0 ? <>
       {!failed && visible.every(day => !day.events.length) ? <p className="planning-week-notice">No tienes citas en estos días.</p> : null}
