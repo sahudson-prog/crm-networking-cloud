@@ -972,8 +972,8 @@ async function verifyCompactCoverage(browser,url,width) {
     await panel.locator(".planning-goal").first().waitFor();
     const dense=await measurements();
     equalRows(dense);
-    const prior={1440:107.5,390:103.5,320:113.09375}[width];
-    assert(dense[0].height<=prior-8);
+    const prior={1440:93.5,390:93.5,320:105.09375}[width];
+    assert(dense[0].height<=prior-5);
     console.log("PASS compact goals",width,"card",prior,"→",dense[0].height,"track",dense[0].track);
     await page.goto(base+"&compactGoals");
     const tech=card("Tecnología"), salud=card("Salud"), alimentos=card("Alimentos"), construction=card("Construcción");

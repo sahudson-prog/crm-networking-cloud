@@ -107,7 +107,7 @@
   grid-template-columns: subgrid;
   align-content: start;
   min-width: 0;
-  padding: 4px 20px;
+  padding: 2px 20px 1px;
   border: 1px solid var(--goal-border);
   border-radius: var(--crm-radius);
   background: color-mix(in srgb, var(--brand-cream) 62%, var(--crm-surface));
@@ -148,7 +148,7 @@
   line-height: 18px;
   white-space: nowrap;
   border-radius: 999px;
-  padding: 2px 10px;
+  padding: 1px 10px;
 }
 .planning-goal-edit { font-size: 12px; min-height: 44px; }
 .planning-count {
@@ -201,7 +201,7 @@
   gap: 4px 8px;
   font-size: 12px;
   color: var(--goal-muted);
-  min-height: 22px;
+  min-height: 20px;
 }
 .planning-temperature {
   display: inline-flex;
@@ -226,7 +226,7 @@
   .planning-goal-grid {
     overscroll-behavior-y: contain;
   }
-  .planning-goal { padding: 4px 14px; }
+  .planning-goal { padding-inline: 14px; }
   .planning-goal .progress-stack.compact .progress-track { height: 4px; }
 }
 @media (max-width: 760px) {
@@ -250,7 +250,7 @@
   .panel.planning-goals-panel { --planning-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {
-  .planning-goal { padding: 4px 12px; }
+  .planning-goal { padding-inline: 12px; }
   .planning-goal-grid { max-height: calc(3 * 140px + 2 * 8px); }
   .planning-temperature .planning-goal-badge { padding-inline: 7px; }
 }
