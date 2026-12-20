@@ -530,7 +530,7 @@ async function verifyFullPlanning(browser, url, width) {
     await page.goto(route);
     await week.getByRole("heading", { name:"Mi semana" }).waitFor();
     await priorities.getByRole("heading", { name:"Avance por prioridad", exact:true }).waitFor();
-    await recommendations.getByRole("heading", { name:/A qui.n contactar/ }).waitFor();
+    await recommendations.getByRole("heading", { name:"Recomendaciones del Coach",exact:true }).waitFor();
     await recommendations.getByText(/Fernanda Soto Neira/).waitFor();
     await recommendations.getByText(/Mat.as Oyarz.n Lagos/).waitFor();
     assert.equal(await recommendations.getByText("Bruno Orellana Lira").count(), 0);
@@ -869,7 +869,10 @@ async function verifyFullPlanning(browser, url, width) {
       assert.match(await week.locator(".planning-week-range-text").textContent(), /31 ago–6 sept?/);
       await assertHeader();
     }
-    console.log("PASS", width, "Mi semana > A quién contactar + Prioridades; reales en frontera sintética, fechas CL, tarjetas, acción, vacío/error, sin red externa");
+    const coachTitle=recommendations.getByRole("heading",{name:"Recomendaciones del Coach",exact:true});
+    assert(await coachTitle.isVisible());
+    assert(await coachTitle.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    console.log("PASS", width, "Mi semana > Recomendaciones del Coach + Prioridades; reales en frontera sintética, fechas CL, tarjetas, acción, vacío/error, sin red externa");
   } finally {
     if (errors.length) console.error(errors.slice(0, 3));
     await context.close();
@@ -1269,7 +1272,7 @@ async function checkPlanningPair(browser, url, width, height) {
       else assert(Math.abs(height-typicalHeight)<1);
       assert(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight && el.scrollWidth<=el.clientWidth+1));
       await scroller.scrollIntoViewIfNeeded();
-      const heading=coach.getByRole("heading",{name:/A qui.n contactar/});
+      const heading=coach.getByRole("heading",{name:"Recomendaciones del Coach",exact:true});
       const y=(await heading.boundingBox()).y;
       const pageTop=await page.evaluate(()=>scrollY);
       await scroller.press("End");

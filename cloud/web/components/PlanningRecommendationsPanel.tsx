@@ -194,7 +194,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     </li>;
   }
 
-  return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+  return <Panel title="Recomendaciones del Coach" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
     <div className="planning-recommendations-scroll" role="region" aria-label="Lista de sugerencias"
       tabIndex={cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
       <div className="planning-recommendations-content">
