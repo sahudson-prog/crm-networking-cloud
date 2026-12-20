@@ -140,7 +140,8 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
             if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey ||
               !["ArrowLeft", "ArrowRight"].includes(event.key) || event.currentTarget.scrollWidth <= event.currentTarget.clientWidth) return;
             event.preventDefault();
-            event.currentTarget.scrollLeft += event.key === "ArrowLeft" ? -108 : 108;
+            const cellWidth = event.currentTarget.querySelector(".planning-week-day")?.getBoundingClientRect().width ?? 0;
+            event.currentTarget.scrollLeft += event.key === "ArrowLeft" ? -cellWidth : cellWidth;
           }}>
           <ol className="planning-week-days" style={{"--planning-day-count": visible.length} as CSSProperties}>
             {visible.map(day => {

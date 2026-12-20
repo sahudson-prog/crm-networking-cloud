@@ -26,7 +26,7 @@
 .planning-week-viewport:is([data-more-left], [data-more-right]) .planning-week-scroll { cursor: grab; user-select: none; }
 .planning-week-scroll[data-dragging], .planning-week-scroll[data-dragging] button { cursor: grabbing; }
 .planning-week-days, .planning-week-events { padding: 0; margin: 0; list-style: none; }
-.planning-week-days { display: grid; grid-template-columns: repeat(var(--planning-day-count, 5), minmax(0, 1fr)); min-width: calc(var(--planning-day-count, 5) * 108px); background: color-mix(in srgb, var(--brand-cream) 40%, var(--crm-surface)); border: 1px solid var(--crm-border); border-radius: 8px; min-height: 94px; }
+.planning-week-days { display: grid; grid-template-columns: repeat(var(--planning-day-count, 5), minmax(0, 1fr)); min-width: calc(var(--planning-day-count, 5) * 135px + 2px); background: color-mix(in srgb, var(--brand-cream) 40%, var(--crm-surface)); border: 1px solid var(--crm-border); border-radius: 8px; min-height: 94px; }
 .planning-week-day { display: flex; flex-direction: column; min-width: 0; }
 .planning-week-day + .planning-week-day { border-inline-start: 1px solid var(--crm-border); }
 .planning-week-date { display: block; width: 100%; min-height: 44px; padding: 5px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--crm-text); font: inherit; text-align: left; }

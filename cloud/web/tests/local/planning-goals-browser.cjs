@@ -554,6 +554,8 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await week.locator("[aria-current=date]").getAttribute("datetime"),"2026-10-30");
     assert.equal(await week.locator(".planning-week-day").first().getByRole("button",{name:/^Elegir/}).count(),0);
     assert.equal(await selectors.count(),1);
+    const eachDayFits = () => week.locator(".planning-week-day").evaluateAll(cells => cells.every(day => day.getBoundingClientRect().width >= 135-0.01));
+    assert(await eachDayFits());
     await expectFades(false,mobile);
     assert.equal(await schedule.count(),1);
     assert(await schedule.evaluate(el => Boolean(el.closest(".planning-week-header-actions").querySelector(".planning-week-nav").compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
@@ -573,6 +575,7 @@ async function verifyFullPlanning(browser, url, width) {
     await weekend.press("Space");
     assert.equal(await weekend.isChecked(),true);
     assert.deepEqual(await dates(),[...weekdays,"2026-10-31","2026-11-01"]);
+    assert(await eachDayFits());
     await selectors.nth(1).press("Enter");
     assert.equal(await selectors.first().getAttribute("aria-pressed"),"false");
     assert.equal(await selectors.nth(1).getAttribute("aria-pressed"),"true");
