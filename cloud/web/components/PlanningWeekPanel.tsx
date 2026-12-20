@@ -27,7 +27,7 @@ function dateAtNoon(day: string) { return new Date(day + "T12:00:00Z"); }
 function dayRange(from: string, to: string) {
   const a = dateAtNoon(from), b = dateAtNoon(to);
   const firstMonth = from.slice(0, 7) === to.slice(0, 7) ? "" : " " + shortMonth.format(a).replace(/\.$/, "");
-  return a.getUTCDate() + firstMonth + "–" + b.getUTCDate() + " " + shortMonth.format(b).replace(/\.$/, "");
+  return { from: a.getUTCDate() + firstMonth, to: b.getUTCDate() + " " + shortMonth.format(b).replace(/\.$/, "") };
 }
 
 export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
@@ -50,6 +50,7 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     [snapshot, zone, weekPage, showWeekend]);
   const firstDay = week?.days[0]?.key;
   const visible = week?.days ?? [];
+  const range = firstDay ? dayRange(firstDay, visible[visible.length - 1].key) : null;
   useEffect(() => {
     const rail = strip.current;
     if (!rail) return;
@@ -123,20 +124,18 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
   }
   return <Panel className="planning-week-panel" title="Mi semana" icon={<CalendarDays aria-hidden="true"/>}
     headerAction={<>
-      {firstDay ? <div className="planning-week-range">
+      {range ? <div className="planning-week-range">
+        <button className="planning-week-today" type="button" onClick={jumpToToday}>Hoy</button>
         <button type="button" aria-label="Semana anterior" onClick={() => navigate(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
-        <span aria-live="polite">{dayRange(firstDay, visible[visible.length - 1].key)}</span>
+        <span className="planning-week-range-text" aria-live="polite"><span>{range.from}–</span><wbr/><span>{range.to}</span></span>
         <button type="button" aria-label="Semana siguiente" onClick={() => navigate(1)}><ChevronRight size={17} aria-hidden="true"/></button>
       </div> : null}
       <div className="planning-week-controls">
-        {firstDay ? <>
-          <label className="planning-weekend">
+        {firstDay ? <label className="planning-weekend">
             <input type="checkbox" role="switch" checked={showWeekend} onChange={toggleWeekend} />
             <span className="planning-weekend-track" aria-hidden="true" />
             Fin de semana
-          </label>
-          <button className="planning-week-today" type="button" onClick={jumpToToday}>Hoy</button>
-        </> : null}
+        </label> : null}
         <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
           aria-label={selected ? "Citar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Citar café en Google Calendar"}>
           Citar café <ExternalLink size={12} aria-hidden="true"/>

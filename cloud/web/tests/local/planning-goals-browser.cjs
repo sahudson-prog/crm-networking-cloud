@@ -570,8 +570,10 @@ async function verifyFullPlanning(browser, url, width) {
       assert(t.x + t.width <= r.x + 1);
       assert(await title.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       assert(Math.abs(centerY(w) - centerY(a))<=1);
-      assert(Math.abs(centerY(todayArea)-centerY(a))<=1);
-      assert(w.x+w.width <= todayArea.x + 1 && todayArea.x+todayArea.width <= a.x + 1);
+      assert(Math.abs(centerY(todayArea)-centerY(r))<=1);
+      assert(Math.abs(todayArea.x-r.x)<=1 && todayArea.x+todayArea.width <= prev.x + 1);
+      assert(w.x+w.width <= a.x + 1);
+      assert(await dateRange.locator(".planning-week-range-text").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       assert([a,prev,nx,w,todayArea].every(b=>b.height>=44&&b.x>=h.x-1&&b.x+b.width<=h.x+h.width+1));
       assert([prev,nx,todayArea].every(b=>b.width>=44));
       if(width<=700) assert(r.y+r.height<=w.y+1 && Math.abs(w.x-h.x)<=1 && Math.abs(a.x+a.width-h.x-h.width)<=1);
@@ -594,7 +596,7 @@ async function verifyFullPlanning(browser, url, width) {
     await weekend.press("Space");
     assert.equal(await weekend.isChecked(),true);
     assert.deepEqual(await dates(),[...weekdays,"2026-10-31","2026-11-01"]);
-    assert.match(await week.locator(".planning-week-range span").textContent(), /26 oct–1 nov/);
+    assert.match(await week.locator(".planning-week-range-text").textContent(), /26 oct–1 nov/);
     await assertHeader();
     assert(await eachDayFits());
     await selectors.nth(1).press("Enter");
@@ -829,7 +831,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await draftDate(),"20261031/20261101");
     if (width===320) {
       for (let i=0;i<8;i++) await back.click();
-      assert.match(await week.locator(".planning-week-range span").textContent(), /31 ago–6 sept?/);
+      assert.match(await week.locator(".planning-week-range-text").textContent(), /31 ago–6 sept?/);
       await assertHeader();
     }
     console.log("PASS", width, "Mi semana > A quién contactar + Prioridades; reales en frontera sintética, fechas CL, tarjetas, acción, vacío/error, sin red externa");
