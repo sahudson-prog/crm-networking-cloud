@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planningWeek } from "../lib/planningWeek.ts";
+import { planningAppointmentOrigin, planningWeek } from "../lib/planningWeek.ts";
 import type { TrackingSnapshot } from "../lib/trackingModel.ts";
 
 test("semana civil de lunes a domingo; sin duplicar invitados ni incluir citas canceladas o fuera de semana", () => {
@@ -35,4 +35,17 @@ test("cambia de semana solo al pasar de domingo a lunes en Chile, incluso al cru
   assert.deepEqual(after.days.map(day => day.key), ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09", "2027-01-10"]);
   assert.equal(before.days.find(day => day.current)?.key, "2027-01-03");
   assert.equal(after.days.find(day => day.current)?.key, "2027-01-04");
+});
+
+test("solo una cita app sin procedencia externa activa permite editar la copia local", () => {
+  assert.equal(planningAppointmentOrigin("app", false), "local");
+  assert.equal(planningAppointmentOrigin("app", true), "unknown");
+  for (const provider of ["shared_calendar", "google", "icalendar"]) {
+    assert.equal(planningAppointmentOrigin(provider, false), "external");
+    assert.equal(planningAppointmentOrigin(provider, true), "external");
+  }
+  for (const provider of [null, undefined, "", "unknown"]) {
+    assert.equal(planningAppointmentOrigin(provider, false), "unknown");
+    assert.equal(planningAppointmentOrigin(provider, true), "unknown");
+  }
 });

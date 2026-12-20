@@ -95,6 +95,7 @@ if (planningSmoke) {
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
   coffee(source, "qa-date-julia", new Date(now + (params.has("todayWeekend") ? 0 : 86400000)).toISOString(), "qa-julia");
   coffee(source, "qa-date-julia-next", new Date(now + 8 * 86400000).toISOString(), "qa-julia");
+  if (params.get("appointmentOrigin") !== "conflict") source.sources = source.sources.filter(s => s.interaction_id !== "qa-date-julia");
 }
 const cycle = source.cycle!;
 source.coffeeHistory = { participants: source.participants, interactions: source.interactions, sources: source.sources, transitions: [] };
@@ -145,7 +146,13 @@ export const expectedNetworkingCycleId = async () => cycle.id;
 export const readAllActiveContacts = async () => contacts;
 export const readWorkspaceTodos = async () => [];
 export const readObjectives = async () => source.priorities;
-export const readAllInteractions = async () => params.has("newerOutbound") ? [...source.interactions,{ id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : source.interactions;
+export const readAllInteractions = async () => {
+  if (params.has("appointmentReadFailure")) throw Error("Synthetic appointment details failure");
+  const origin = params.get("appointmentOrigin");
+  const items = source.interactions.map(item => item.id === "qa-date-julia" ? { ...item,
+    provider: origin === "shared" ? "shared_calendar" : origin === "unknown" ? null : "app" } : item);
+  return params.has("newerOutbound") ? [...items, { id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : items;
+};
 export const readInteractionParticipants = async () => params.has("newerOutbound") ? [...source.participants,{ interaction_id:"later-mail",contact_id:"qa-fernanda" }] : source.participants;
 export const readExternalSourcesForInteractions = async () => [];
 export const readDashboardReferrals = async () => [];

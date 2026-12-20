@@ -137,7 +137,7 @@ export async function readAllInteractions(): Promise<InteractionRow[]> {
   const client = requireSupabase();
   const data = await readCompletePages<InteractionRow>(async (from, to) => await withoutCancelledCalendar(client
     .from("interactions")
-    .select(`id,interaction_type,direction,occurred_at,subject,user_notes_raw,updated_at,metadata,${CALENDAR_VISIBILITY_JOIN}`, { count: "exact" }))
+    .select(`id,provider,interaction_type,direction,occurred_at,subject,user_notes_raw,updated_at,metadata,${CALENDAR_VISIBILITY_JOIN}`, { count: "exact" }))
     .order("occurred_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: true })
     .range(from, to));

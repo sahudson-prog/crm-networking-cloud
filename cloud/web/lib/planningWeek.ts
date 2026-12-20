@@ -8,6 +8,13 @@ export function shiftWeekDay(day: string, amount: number) {
   return utc.toISOString().slice(0, 10);
 }
 
+// Only positively identified local events can use the local editing flow.
+export function planningAppointmentOrigin(provider: string | null | undefined, hasExternalSource: boolean) {
+  if (provider === "app" && !hasExternalSource) return "local";
+  if (provider === "shared_calendar" || provider === "google" || provider === "icalendar") return "external";
+  return "unknown";
+}
+
 export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interactions" | "participants" | "sources">, zone: string, page = 0, showWeekend = true) {
   const now = new Date(snapshot.as_of);
   const today = localDateTimeValue(now, zone).slice(0, 10);
@@ -25,17 +32,19 @@ export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interac
   const monday = shiftWeekDay(today, -weekday + Math.trunc(page) * 7);
   const keys = weekDayNames.slice(0, showWeekend ? 7 : 5).map((_, i) => shiftWeekDay(monday, i));
   const visibleDates = new Set(keys);
-  const appointments = new Map<string, Array<{ id: string; at: number; dayOnly: boolean; contactIds: string[] }>>();
+  const appointments = new Map<string, Array<{ id: string; at: number; dayOnly: boolean; contactIds: string[]; hasExternalSource: boolean }>>();
   const rendered = new Set<string>();
   for (const item of snapshot.interactions) {
-    if (!item.occurred_at || rendered.has(item.id) || coffeeEligibility(item, sources.get(item.id) ?? []) !== "valid") continue;
+    const origins = sources.get(item.id) ?? [];
+    if (!item.occurred_at || rendered.has(item.id) || coffeeEligibility(item, origins) !== "valid") continue;
     const at = Date.parse(item.occurred_at);
     if (!Number.isFinite(at)) continue;
     const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(item.occurred_at);
     const key = dayOnly ? item.occurred_at : localDateTimeValue(new Date(at), zone).slice(0, 10);
     if (!visibleDates.has(key)) continue;
     rendered.add(item.id);
-    const row = { id: item.id, at, dayOnly, contactIds: [...(contacts.get(item.id) ?? [])] };
+    const row = { id: item.id, at, dayOnly, contactIds: [...(contacts.get(item.id) ?? [])],
+      hasExternalSource: origins.some(source => source.is_active && source.provider !== "app") };
     const existing = appointments.get(key);
     if (existing) existing.push(row);
     else appointments.set(key, [row]);

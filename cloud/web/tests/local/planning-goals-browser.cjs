@@ -861,6 +861,45 @@ async function verifyFullPlanning(browser, url, width) {
 
 
 
+async function verifyCalendarEditOrigin(browser,url) {
+  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const requests=[];
+  await context.route("**/*", route=>{
+    const target=new URL(route.request().url());
+    if(target.origin===url && route.request().method()==="GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    requests.push(target.href); return route.abort();
+  });
+  const page=await context.newPage();
+  await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+  try {
+    const week=page.locator(".planning-week-panel");
+    for (const [param,feedback] of [
+      ["appointmentOrigin=shared","Edita esta cita en tu calendario de origen"],
+      ["appointmentOrigin=unknown","No pudimos confirmar el origen de esta cita."],
+      ["appointmentOrigin=conflict","No pudimos confirmar el origen de esta cita."],
+      ["appointmentReadFailure","No pudimos confirmar el origen de esta cita."]
+    ]) {
+      await page.goto(url+"/planificar?planificarSmoke&"+param);
+      const saturday=week.locator(".planning-week-day").filter({has:page.locator('time[datetime="2026-10-31"]')});
+      await week.getByRole("switch",{name:"Fin de semana"}).click();
+      const event=saturday.getByRole("button",{name:/^Ver cita:/});
+      if(param==="appointmentReadFailure") await week.getByText("No pudimos actualizar tus citas.").waitFor();
+      else await event.getByText("Julia Mardones Gil").waitFor();
+      await event.press("Enter");
+      const detail=page.getByRole("dialog",{name:"Detalle de la cita"});
+      await detail.getByText(feedback,{exact:true}).waitFor();
+      assert.equal(await detail.getByRole("button",{name:/Editar/}).count(),0);
+      assert.equal(await detail.locator('a[href*="calendar.google"]').count(),0);
+      assert.equal(await detail.locator('[data-fixture-destination="/contactos?contactId=qa-julia"]').count(),Number(param!=="appointmentReadFailure"));
+      assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
+      await detail.getByRole("button",{name:"Cerrar",exact:true}).click();
+      await detail.waitFor({state:"hidden"});
+    }
+    assert.deepEqual(requests,[]);
+    console.log("PASS Editar cita: externa/sin enlace, desconocida, contradictoria y error de lectura no abren editor local");
+  } finally { await context.close(); }
+}
+
 async function verifyCoachUrgency(browser,url) {
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block",hasTouch:true});
   const errors=[];
@@ -1330,6 +1369,7 @@ async function main() {
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
     if (fullPlanning) {
+      await verifyCalendarEditOrigin(browser,url);
       await verifyCoachUrgency(browser,url);
       for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
       await verifyTodayAlignment(browser,url);

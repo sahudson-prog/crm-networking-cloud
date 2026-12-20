@@ -8,7 +8,7 @@ import type { DashboardDetails } from "../lib/dashboardDetails";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { Button } from "./ui/Button";
-import { planningWeek, shiftWeekDay } from "../lib/planningWeek.ts";
+import { planningAppointmentOrigin, planningWeek, shiftWeekDay } from "../lib/planningWeek.ts";
 import type { TrackingSnapshot } from "../lib/trackingModel";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -178,6 +178,7 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
                   data-many={day.events.length > 3 || undefined} tabIndex={day.events.length > 3 ? 0 : undefined}>
                   {day.events.map(event => {
                     const item = items.get(event.id);
+                    const origin = failed ? "unknown" : planningAppointmentOrigin(item?.provider, event.hasExternalSource);
                     const contact = event.contactIds.length === 1 ? contacts.get(event.contactIds[0]) : undefined;
                     const subject = item?.subject?.trim();
                     const title = contact?.display_name || subject || "Cita";
@@ -200,8 +201,10 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
                             {contact ? <Link className="planning-week-event-contact" href={"/contactos?contactId=" + encodeURIComponent(contact.id)}>{title}</Link>
                               : <strong>{title}</strong>}
                             {contact && subject && subject !== title ? <p>{subject}</p> : null}
+                            {origin === "external" ? <p>Edita esta cita en tu calendario de origen</p>
+                              : origin === "unknown" ? <p>No pudimos confirmar el origen de esta cita.</p> : null}
                             <div className="planning-week-event-actions">
-                              {!failed && item && contact ? <Popover.Close asChild><Button aria-label="Editar cita en Coffeecito"
+                              {origin === "local" && item && contact ? <Popover.Close asChild><Button aria-label="Editar cita en Coffeecito"
                                 onClick={() => {
                                   movingToEditor.current = true;
                                   editOpener.current = eventButtons.current.get(event.id) ?? null;
