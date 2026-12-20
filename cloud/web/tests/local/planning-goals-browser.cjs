@@ -879,7 +879,8 @@ async function verifyCoachUrgency(browser,url) {
     const ctx=a.getContext("2d");
     function rgb(color){ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);}
     function luma(ch){return ch.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);}
-    const ink=luma(rgb(getComputedStyle(el).color)), paper=luma(rgb(getComputedStyle(li).backgroundColor));
+    const ink=luma(rgb(getComputedStyle(el).color)), paper=luma(rgb(el.dataset.attention==="approaching"
+      ? getComputedStyle(el.querySelector("button")).backgroundColor : getComputedStyle(li).backgroundColor));
     return (Math.max(ink,paper)+.05)/(Math.min(ink,paper)+.05);
   });
   try {
@@ -928,7 +929,9 @@ async function verifyCoachUrgency(browser,url) {
       }
       assert.equal(await ref.evaluate(el=>getComputedStyle(el).color),await ref.evaluate(el=>getComputedStyle(el.parentElement).color));
       if(expected!=="neutral") {
-        const exact=expected==="critical"?"rgb(181, 31, 46)":"rgb(179, 71, 0)";
+        const exact=expected==="critical"?"rgb(181, 31, 46)":"rgb(130, 69, 10)";
+        assert.equal(await trigger.evaluate(el=>getComputedStyle(el).backgroundColor),
+          expected==="critical"?"rgba(0, 0, 0, 0)":"rgb(255, 232, 166)");
         assert.equal(await prefix.evaluate(el=>getComputedStyle(el).color),exact);
         const ratio=await contrast(prefix);
         assert(ratio>=4.5);
@@ -970,6 +973,15 @@ async function verifyCompactCoverage(browser,url,width) {
     const base=url+"/planificar?planificarSmoke";
     await page.goto(base);
     await panel.locator(".planning-goal").first().waitFor();
+    const switcher=panel.getByRole("tablist");
+    for(const name of ["Industrias","Empresas","Cargos","Industrias"]) {
+      const tab=switcher.getByRole("tab",{name,exact:true});
+      await tab.click();
+      assert.equal(await tab.getAttribute("aria-selected"),"true");
+      assert.equal(await switcher.evaluate(el=>getComputedStyle(el,"::before").backgroundColor),"rgb(255, 255, 255)");
+      assert.equal(await tab.evaluate(el=>getComputedStyle(el,"::before").backgroundColor),"rgb(250, 244, 236)");
+      assert.equal(await tab.evaluate(el=>getComputedStyle(el).fontWeight),"700");
+    }
     const dense=await measurements();
     equalRows(dense);
     const prior={1440:93.5,390:93.5,320:105.09375}[width];

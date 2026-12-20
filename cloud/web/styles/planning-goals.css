@@ -46,7 +46,7 @@
   position: absolute;
   z-index: -1;
   inset: 2.5px 0;
-  background: var(--brand-cream);
+  background: var(--crm-surface);
   border-radius: var(--crm-radius);
   pointer-events: none;
 }
@@ -71,7 +71,7 @@
 }
 .planning-goals .vcard-help-tabs .button[aria-selected="true"]::before {
   inset-block: 5.5px;
-  background: var(--crm-surface);
+  background: var(--brand-cream);
   border-radius: var(--crm-radius-sm);
 }
 .planning-goals .vcard-help-tabs .button:focus-visible {
