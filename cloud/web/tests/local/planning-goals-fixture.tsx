@@ -19,7 +19,9 @@ export function PlanningPriorityCards(props: ComponentProps<typeof Cards>) {
 }
 
 const source = trackingFixture();
-if (params.has("todayWeekend")) source.as_of = "2026-10-31T16:00:00Z";
+const agendaToday = params.get("agendaToday");
+if (agendaToday && ["2026-10-26", "2026-10-27", "2026-11-01"].includes(agendaToday)) source.as_of = agendaToday + "T16:00:00Z";
+else if (params.has("todayWeekend")) source.as_of = "2026-10-31T16:00:00Z";
 const now = Date.parse(source.as_of);
 source.contacts = [];
 source.assignments = [];

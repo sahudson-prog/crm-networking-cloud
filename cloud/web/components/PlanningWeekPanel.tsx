@@ -71,8 +71,7 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     if (!todayJump || !rail) return;
     const day = rail.querySelector<HTMLElement>(".planning-week-day[data-today]");
     if (!day) { rail.scrollLeft = 0; return; }
-    const rect = day.getBoundingClientRect();
-    rail.scrollLeft += rect.left - rail.getBoundingClientRect().left - (rail.clientWidth - rect.width) / 2;
+    rail.scrollLeft += day.getBoundingClientRect().left - rail.getBoundingClientRect().left;
   }, [todayJump]);
   const available = visible.filter(day => !day.past);
   const selected = available.find(day => day.key === requestedDay)?.key ?? available[0]?.key;
@@ -86,6 +85,8 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
   }
   function jumpToToday() {
     if (!week) return;
+    const weekday = dateAtNoon(week.today).getUTCDay();
+    if (weekday === 0 || weekday === 6) setShowWeekend(true);
     setWeekPage(0);
     setRequestedDay(week.today);
     setTodayJump(value => value + 1);
