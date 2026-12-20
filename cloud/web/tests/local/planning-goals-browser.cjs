@@ -723,7 +723,7 @@ async function verifyFullPlanning(browser, url, width) {
     const write = todayCard.getByRole("button", {name:"Escribir",exact:true});
     const register = todayCard.getByRole("button", {name:"Registrar",exact:true});
     assert.equal(await todayCard.getByRole("heading",{name:"Fernanda Soto Neira",exact:true}).count(),1);
-    assert.match(await todayCard.innerText(), /Agradécele el café mientras la conversación está fresca/);
+    assert.match(await todayCard.innerText(), /Ayer tuviste un café; agradécele pronto/);
     assert.doesNotMatch(await todayCard.innerText(), /En Hoy hasta|Aviso hasta/);
     assert.equal(await todayCard.getByRole("button").count(),3);
     assert.equal(await todayCard.getByRole("link").count(),0);
@@ -750,7 +750,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await todayCard.count(),1);
     assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
     await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar-acciones.png") });
-    assert.match(await weekCard.innerText(), /Te dio un referido y aún no tienes sus datos de contacto/);
+    assert.match(await weekCard.innerText(), /Hace 2 días registraste un referido y aún no tienes sus datos de contacto/);
     assert.doesNotMatch(await weekCard.innerText(), /Crist.*bal|planificar-qa\.example/);
     const writeReferrer = weekCard.getByRole("button",{name:"Escribir",exact:true});
     await writeReferrer.press("Enter");
@@ -842,6 +842,60 @@ async function verifyFullPlanning(browser, url, width) {
   }
 }
 
+
+
+async function verifyCoachUrgency(browser,url) {
+  const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const errors=[];
+  await context.route("**/*", route=>{
+    const request=route.request(), target=new URL(request.url());
+    if(target.origin===url && request.method()==="GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    errors.push(target.origin+target.pathname); return route.abort();
+  });
+  const page=await context.newPage();
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+  const panel=page.locator(".planning-recommendations-panel");
+  const contrast = node => node.evaluate(el=>{
+    const li=el.closest(".planning-recommendation");
+    const a=document.createElement("canvas"); a.width=a.height=1;
+    const ctx=a.getContext("2d");
+    function rgb(color){ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);}
+    function luma(ch){return ch.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);}
+    const ink=luma(rgb(getComputedStyle(el).color)), paper=luma(rgb(getComputedStyle(li).backgroundColor));
+    return (Math.max(ink,paper)+.05)/(Math.min(ink,paper)+.05);
+  });
+  try {
+    for (const [tone,surface,expected,copy] of [
+      ["neutral","Hoy","neutral","Hoy tuviste un café; agradécele el tiempo."],
+      ["approaching","Hoy","approaching","Ayer tuviste un café; agradécele pronto."],
+      ["critical","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy."],
+      ["week","Esta semana","neutral","Hace 2 días tuviste un café; agradécele y retoma algo de lo que conversaron."]
+    ]) {
+      await page.goto(url+"/planificar?planificarSmoke&coffeeTone="+tone);
+      const group=panel.getByRole("region",{name:surface,exact:true});
+      const coffee=group.locator(".planning-recommendation").filter({hasText:"Fernanda Soto Neira"});
+      const referred=panel.getByRole("region",{name:"Esta semana",exact:true}).locator(".planning-recommendation").filter({hasText:/Mat.as Oyarz.n Lagos/});
+      const prefix=coffee.locator("strong.planning-recommendation-age"), ref=referred.locator("strong.planning-recommendation-age");
+      await prefix.waitFor();
+      assert.equal(await coffee.locator(".planning-recommendation-body p").innerText(),copy);
+      assert.equal(await prefix.getAttribute("data-attention"),expected);
+      assert(Number(await prefix.evaluate(el=>getComputedStyle(el).fontWeight))>=700);
+      assert.equal(await ref.innerText(),"Hace 2 días");
+      assert.equal(await ref.getAttribute("data-attention"),"neutral");
+      assert.equal(await ref.evaluate(el=>getComputedStyle(el).color),await ref.evaluate(el=>getComputedStyle(el.parentElement).color));
+      if(expected!=="neutral") {
+        const exact=expected==="critical"?"rgb(165, 44, 48)":"rgb(150, 80, 0)";
+        assert.equal(await prefix.evaluate(el=>getComputedStyle(el).color),exact);
+        const ratio=await contrast(prefix);
+        assert(ratio>=4.5);
+        console.log("Prefijo Coach",expected,"contraste",ratio.toFixed(2)+":1");
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log("PASS Coach: texto, rojo/naranja neutro y señales no basadas solo en color");
+  } finally { await context.close(); }
+}
 
 async function verifyCompactCoverage(browser,url,width) {
   const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
@@ -1182,6 +1236,7 @@ async function main() {
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
     if (fullPlanning) {
+      await verifyCoachUrgency(browser,url);
       for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
       await verifyTodayAlignment(browser,url);
       for (const [width,height] of [[1440,900],[390,844],[320,844],[600,1050]]) await checkPlanningPair(browser,url,width,height);

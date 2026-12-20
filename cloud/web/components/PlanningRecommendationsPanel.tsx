@@ -114,7 +114,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const { contact } = card;
     const subtitle = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
-    const copy = planningRecommendationCopy(card);
+    const copy = planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
     const writeId = "planning-write-" + card.id;
     const writeExpanded = openWrite === card.id;
     const channels = card.kind === "thank" ? card : planningContactChannels(contact);
@@ -129,7 +129,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       <div className="planning-recommendation-body">
         <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{copy}</p>
+        <p>{copy.prefix && <><strong className="planning-recommendation-age" data-attention={card.urgency.attention}>{copy.prefix}</strong>{" "}</>}{copy.detail}</p>
       </div>
       <div className="planning-recommendation-action">
         {email && whatsapp ? <Button className="planning-recommendation-primary"

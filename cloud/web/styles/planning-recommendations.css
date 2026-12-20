@@ -20,6 +20,9 @@
 .planning-recommendation-name { margin: 0; font-size: 15px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
 .planning-recommendation-meta { display: block; color: var(--crm-muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .planning-recommendation-body p { margin: 5px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.planning-recommendation-age { font-weight: 700; }
+.planning-recommendation-age[data-attention="approaching"] { color: #965000; }
+.planning-recommendation-age[data-attention="critical"] { color: #a52c30; }
 .planning-recommendation-action { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .planning-recommendation-action .planning-recommendation-primary {
   position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;

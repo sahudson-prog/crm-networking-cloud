@@ -23,6 +23,7 @@ const agendaToday = params.get("agendaToday");
 if (agendaToday && ["2026-10-26", "2026-10-27", "2026-11-01"].includes(agendaToday)) source.as_of = agendaToday + "T16:00:00Z";
 else if (params.has("todayWeekend")) source.as_of = "2026-10-31T16:00:00Z";
 const now = Date.parse(source.as_of);
+const coffeeAge = params.get("coffeeTone") === "critical" ? 40 : params.get("coffeeTone") === "neutral" ? 12 : params.get("coffeeTone") === "week" ? 60 : 24;
 source.contacts = [];
 source.assignments = [];
 source.transitions = [];
@@ -90,7 +91,7 @@ if (planningSmoke) {
     source.contacts.push({ id: row.id, company: row.company, networking_status: row.status,
       networking_focus: true, is_headhunter: false, headhunter_domains: [], contact_emails: row.id === "qa-matias" && params.has("noReferrerChannel") ? [{ email: "correo inválido", domain: "" }] : [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
   }
-  coffee(source, "qa-date-fernanda", daysAgo(1), "qa-fernanda");
+  coffee(source, "qa-date-fernanda", new Date(now - coffeeAge * 3600000).toISOString(), "qa-fernanda");
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
   coffee(source, "qa-date-julia", new Date(now + (params.has("todayWeekend") ? 0 : 86400000)).toISOString(), "qa-julia");
   coffee(source, "qa-date-julia-next", new Date(now + 8 * 86400000).toISOString(), "qa-julia");
@@ -102,7 +103,7 @@ if (planningSmoke) {
   const historical = source.coffeeHistory!;
   historical.participants = source.participants.map(p => ({ ...p, is_coffee_date: p.interaction_id === "qa-date-fernanda" && !params.has("empty") }));
   historical.transitions = ["qa-fernanda", "qa-bruno"].map(id => ({ id: id + "-done",
-    contact_id: id, previous_status: "Agendado", next_status: "Cita concretada", changed_at: new Date(now - 23 * 3600000).toISOString(),
+    contact_id: id, previous_status: "Agendado", next_status: "Cita concretada", changed_at: new Date(now - Math.min(23, coffeeAge - 1) * 3600000).toISOString(),
     changed_fields: ["networking_status"], event_kind: "changed" }));
 }
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { planningRecommendationCopy, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { planningElapsedLabel, planningRecommendationCopy, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
 
 function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
@@ -120,34 +120,60 @@ test("a headhunter needs an attached open process, not the job title or a focus 
   assert.equal(planningRecommendations(snapshot, contacts, [], [], now).today.length,1);
 });
 
-test("coffee recommendation message explains the action and context without displaying a deadline", () => {
-  const a = contact("one");
-  const snapshot = fixture([a]).snapshot;
-  const card = planningRecommendations(snapshot, [a], [], [], now).today[0];
-  assert.equal(planningRecommendationCopy(card), "Agradécele el café mientras la conversación está fresca.");
+test("civil prefixes follow the cycle zone and Santiago DST, not elapsed hours", () => {
+  const date = (iso: string) => Date.parse(iso);
+  const at = date("2026-12-19T02:59:59Z");
+  const midnight = date("2026-12-19T03:00:00Z");
+  assert.equal(planningElapsedLabel(at, midnight), "Ayer");
+  assert.equal(planningElapsedLabel(at, midnight, "America/New_York"), "Hoy");
+  assert.equal(planningElapsedLabel(at, midnight, "invalid/timezone"), "Ayer");
+  assert.equal(planningElapsedLabel(date("2026-09-06T03:59:59Z"), date("2026-09-06T04:00:00Z")), "Ayer");
+  assert.equal(planningElapsedLabel(date("2026-04-05T02:59:59Z"), date("2026-04-05T03:00:00Z")), "Hoy");
+  assert.equal(planningElapsedLabel(midnight, at), null);
+  assert.equal(planningElapsedLabel(NaN, midnight), null);
 });
 
-test("referral copy asks only to complete the contact channel", () => {
+test("referrals describe the stored registration date, not when the referral happened", () => {
   const a = contact("intro", "Agradecimiento enviado");
   const snapshot = fixture([a]).snapshot;
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas"});
+  const at = Date.parse(first.createdAt);
   const [card] = planningRecommendations(snapshot, [a], [first], [], now).week;
-  assert.equal(planningRecommendationCopy(card), "Te dio un referido y aún no tienes sus datos de contacto.");
+  assert.deepEqual(planningRecommendationCopy(card, now), { prefix: "Ayer", detail: "registraste un referido y aún no tienes sus datos de contacto." });
+  const later = at + 14 * 86_400_000;
+  const [last] = planningRecommendations(snapshot, [a], [first], [], later).week;
+  assert.deepEqual(last.urgency, { level: "week", reason: "referral_missing_channel", attention: "neutral" });
+  assert.equal(planningRecommendationCopy(last, later).prefix, "Hace 14 días");
+  assert.equal(planningRecommendations(snapshot, [a], [{...first,createdAt:"not a date"}], [], now).week.length,0);
+  assert.equal(planningRecommendations(snapshot, [a], [first], [], at-1).week.length,0);
+  assert.equal(planningRecommendations(snapshot, [a], [first], [], later+1).week.length,0);
 });
 
-test("the same coffee recommendation naturally moves from today to week and expires", () => {
+test("thank-you signals use exact 24/36/48h boundaries without changing section or episode", () => {
   const contacts = [contact("one")];
   const { snapshot } = fixture(contacts);
-  const time = Date.parse(yesterday);
-  const hour = 3_600_000;
+  const time = Date.parse(yesterday), hour = 3_600_000;
   const result = (elapsed: number) => planningRecommendations(snapshot, contacts, [], [], time + elapsed);
-  const today = result(48 * hour).today[0];
-  assert.deepEqual(today.urgency, { level: "today", reason: "fresh_coffee" });
+  let episode: string | undefined;
+  for (const [elapsed, attention, detail] of [
+    [24*hour-1, "neutral", "tuviste un café; agradécele el tiempo."],
+    [24*hour, "approaching", "tuviste un café; agradécele pronto."],
+    [36*hour-1, "approaching", "tuviste un café; agradécele pronto."],
+    [36*hour, "critical", "tuviste un café; agradécele hoy."],
+    [48*hour, "critical", "tuviste un café; agradécele hoy."]
+  ] as const) {
+    const [card] = result(elapsed).today;
+    episode ??= card.id;
+    assert.equal(card.id, episode);
+    assert.deepEqual(card.urgency, {level:"today", reason:"fresh_coffee", attention});
+    assert.equal(planningRecommendationCopy(card, time + elapsed).detail, detail);
+  }
   const later = result(48 * hour + 1);
   assert.equal(later.today.length, 0);
-  assert.equal(later.week[0].id, today.id);
+  assert.equal(later.week[0].id, episode);
   assert.equal(later.week[0].importance.level, "base");
-  assert.equal(planningRecommendationCopy(later.week[0]), "Agradécele el café y retoma algo de lo que conversaron.");
+  assert.deepEqual(later.week[0].urgency, {level:"week", reason:"coffee_followup", attention:"neutral"});
+  assert.deepEqual(planningRecommendationCopy(later.week[0], time + 48*hour+1), {prefix:"Hace 2 días", detail:"tuviste un café; agradécele y retoma algo de lo que conversaron."});
   assert.equal(result(7 * 24 * hour + 1).week.length, 0);
 });
 

@@ -1,4 +1,5 @@
 import { isValidEmail, normalizeEmail } from "./emailValidation.ts";
+import { localDateTimeValue } from "./networkingCycleTime.ts";
 import { isValidPhone, whatsappPhoneForLink } from "./phoneValidation.ts";
 import type { ContactReferralRow, ContactRow, InteractionParticipantRow, InteractionRow } from "./readModel.ts";
 import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
@@ -6,6 +7,9 @@ import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
 const hour = 3_600_000;
 const day = 24 * hour;
 const freshCoffeeWindow = 48 * hour;
+const approachingCoffeeWindow = 24 * hour;
+const criticalCoffeeWindow = 36 * hour;
+const planningDefaultZone = "America/Santiago";
 const thankFollowupWindow = 7 * day;
 const referralFollowupWindow = 14 * day;
 const planLimits = { today: 3, week: 4 } as const;
@@ -16,9 +20,10 @@ type Importance = {
   opportunityStage: number;
   inPriority: boolean;
 };
+type Attention = "neutral" | "approaching" | "critical";
 type Urgency =
-  | { level: "today"; reason: "fresh_coffee" }
-  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel" };
+  | { level: "today"; reason: "fresh_coffee"; attention: Attention }
+  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel"; attention: "neutral" };
 
 export type PlanningRecommendation = { urgency: Urgency; importance: Importance } & (
   | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; email?: string; whatsapp?: string }
@@ -29,10 +34,13 @@ function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number,
   const age = now - at;
   if (!Number.isFinite(age) || age < 0) return null;
   if (kind === "referral") {
-    return age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel" } : null;
+    return age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel", attention: "neutral" } : null;
   }
-  if (age <= freshCoffeeWindow) return { level: "today", reason: "fresh_coffee" };
-  return age <= thankFollowupWindow ? { level: "week", reason: "coffee_followup" } : null;
+  if (age <= freshCoffeeWindow) {
+    const attention = age >= criticalCoffeeWindow ? "critical" : age >= approachingCoffeeWindow ? "approaching" : "neutral";
+    return { level: "today", reason: "fresh_coffee", attention };
+  }
+  return age <= thankFollowupWindow ? { level: "week", reason: "coffee_followup", attention: "neutral" } : null;
 }
 
 function recommendationImportance(opportunityStage: number, inPriority: boolean): Importance {
@@ -47,13 +55,32 @@ const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendati
   || Number(b.importance.inPriority) - Number(a.importance.inPriority)
   || b.at - a.at || a.id.localeCompare(b.id);
 
-export function planningRecommendationCopy(card: PlanningRecommendation): string {
-  if (card.kind === "thank") {
-    return card.urgency.reason === "fresh_coffee"
-      ? "Agradécele el café mientras la conversación está fresca."
-      : "Agradécele el café y retoma algo de lo que conversaron.";
+// Calendar dates describe when it happened. Escalation above still uses real
+// elapsed milliseconds, not day labels (which may change at midnight or DST).
+export function planningElapsedLabel(at: number, now: number, zone = planningDefaultZone): string | null {
+  const first = new Date(at), last = new Date(now);
+  if (!Number.isFinite(first.getTime()) || !Number.isFinite(last.getTime()) || at > now) return null;
+  const difference = (timeZone: string) => {
+    const key = (date: Date) => localDateTimeValue(date, timeZone).slice(0, 10);
+    return (Date.parse(key(last)) - Date.parse(key(first))) / day;
+  };
+  let days: number;
+  try { days = difference(zone); }
+  catch { days = difference(planningDefaultZone); }
+  return days === 0 ? "Hoy" : days === 1 ? "Ayer" : days > 1 ? "Hace " + days + " días" : null;
+}
+
+export function planningRecommendationCopy(card: PlanningRecommendation, now: number, zone?: string | null) {
+  const prefix = planningElapsedLabel(card.at, now, zone ?? planningDefaultZone);
+  if (card.kind === "referral") {
+    return { prefix, detail: prefix ? "registraste un referido y aún no tienes sus datos de contacto."
+      : "Registraste un referido y aún no tienes sus datos de contacto." };
   }
-  return "Te dio un referido y aún no tienes sus datos de contacto.";
+  const next = card.urgency.attention === "critical" ? "agradécele hoy."
+    : card.urgency.attention === "approaching" ? "agradécele pronto."
+    : card.urgency.reason === "fresh_coffee" ? "agradécele el tiempo."
+    : "agradécele y retoma algo de lo que conversaron.";
+  return { prefix, detail: (prefix ? "tuviste un café; " : "Tuviste un café; ") + next };
 }
 
 function emailValue(value: string) {
