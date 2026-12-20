@@ -1,4 +1,5 @@
 .planning-week-panel { min-width: 0; border-radius: 16px; }
+.planning-week-panel:has(.planning-week-strip-controls) > .panel-header { margin-block-end: 0; }
 .planning-week-panel > .panel-header { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: 0 8px; }
 .planning-week-controls { grid-column: 3; display: flex; align-items: center; gap: 6px; }
 .planning-week-create { position: relative; isolation: isolate; min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; color: white; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
@@ -16,9 +17,21 @@
 .planning-weekend input:checked + .planning-weekend-track { background: var(--brand-coffee); justify-content: end; }
 .planning-weekend input:focus-visible + .planning-weekend-track { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-week-viewport { position: relative; min-width: 0; }
-.planning-week-viewport::before, .planning-week-viewport::after { content: ""; display: none; position: absolute; z-index: 2; inset-block: 0; width: 17px; pointer-events: none; }
+.planning-week-viewport::before, .planning-week-viewport::after { content: ""; display: none; position: absolute; z-index: 2; inset-block: 44px 0; width: 17px; pointer-events: none; }
 .planning-week-viewport[data-more-left]::before { display: block; left: 0; background: linear-gradient(to right, var(--crm-surface), transparent); }
 .planning-week-viewport[data-more-right]::after { display: block; right: 0; background: linear-gradient(to left, var(--crm-surface), transparent); }
+.planning-week-strip-controls { display: grid; grid-template-columns: 44px 1fr 44px; }
+.planning-week-strip-controls button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  position: relative; isolation: isolate; background: transparent; color: var(--brand-coffee); cursor: pointer;
+}
+.planning-week-strip-controls button::before {
+  content: ""; position: absolute; inset: 8px; z-index: -1; border: 1px solid var(--crm-border);
+  border-radius: 50%; background: var(--crm-surface);
+}
+.planning-week-strip-controls button:hover::before { background: var(--brand-cream); }
+.planning-week-strip-back { grid-column: 1; }
+.planning-week-strip-forward { grid-column: 3; }
 .planning-week-scroll { min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
 .planning-week-scroll::-webkit-scrollbar { display: none; }
 .planning-week-viewport:is([data-more-left], [data-more-right]) .planning-week-scroll { cursor: grab; user-select: none; }

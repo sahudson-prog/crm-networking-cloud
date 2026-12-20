@@ -313,7 +313,7 @@ async function verify(browser, url, width) {
   async function verifyExplanation(name, duration) {
     const text = card(name).locator(".planning-median");
     assert.equal(await text.textContent(), duration ?
-      "La mitad lleva " + duration + " sin interacción" : "Nadie tiene interacción registrada");
+      "La mitad lleva " + duration + " sin interacción" : "No hay fechas para calcular la última interacción");
     assert.equal(await text.evaluate(el => getComputedStyle(el).fontWeight), "400");
     const bold = text.locator("strong");
     assert.deepEqual(await bold.allTextContents(), duration ? [duration] : []);
@@ -705,6 +705,10 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await priorities.locator(".planning-goal-density, .planning-goal header .planning-goal-badge").count(),0);
     assert.equal(await priorities.getByText("Cobertura",{exact:true}).count(),0);
     assert(await priorities.getByRole("progressbar").first().isVisible());
+    const undated=priorities.getByRole("article",{name:"Construcción",exact:true});
+    assert.equal(await undated.locator(".planning-count").innerText(),"3 de 20 cafés");
+    assert.equal(await undated.locator(".planning-goal-badge").innerText(),"Sin datos");
+    assert.equal(await undated.locator(".planning-median").innerText(),"No hay fechas para calcular la última interacción");
 
     const [top,left,right] = await Promise.all([week.boundingBox(),recommendations.boundingBox(),priorities.boundingBox()]);
     assert(top.y + top.height <= left.y + 1);
@@ -767,8 +771,8 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await todayCard.count(),1);
     assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
     await page.screenshot({ fullPage:true, animations:"disabled", path:path.join(out, width+"-planificar-acciones.png") });
-    assert.match(await weekCard.innerText(), /Hace 2 días registraste un referido y aún no tienes sus datos de contacto/);
-    assert.doesNotMatch(await weekCard.innerText(), /Crist.*bal|planificar-qa\.example/);
+    assert.match(await weekCard.innerText(), /Te falta el dato de contacto de un referido de Matías/);
+    assert.doesNotMatch(await weekCard.innerText(), /Crist.*bal|planificar-qa\.example|Hace \d/);
     const writeReferrer = weekCard.getByRole("button",{name:"Escribir",exact:true});
     await writeReferrer.press("Enter");
     const referrerMail = await weekCard.getByRole("link",{name:"Correo",exact:true}).getAttribute("href");
@@ -861,6 +865,52 @@ async function verifyFullPlanning(browser, url, width) {
 
 
 
+async function verifyCalendarStripControls(browser,url,width) {
+  const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  await context.route("**/*",route=>{
+    const t=new URL(route.request().url());
+    return t.origin===url&&route.request().method()==="GET"&&(assets.has(t.pathname)||pages.has(t.pathname))?route.continue():route.abort();
+  });
+  const page=await context.newPage();
+  try {
+    await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+    await page.goto(url+"/planificar?planificarSmoke");
+    const week=page.locator(".planning-week-panel");
+    await week.getByRole("switch",{name:"Fin de semana"}).click();
+    const rail=week.getByRole("region",{name:/D.as de la agenda/});
+    const back=week.getByRole("button",{name:/Ver d.a anterior de esta semana/});
+    const next=week.getByRole("button",{name:/Ver d.a siguiente de esta semana/});
+    const dates=()=>rail.locator("time").evaluateAll(els=>els.map(el=>el.dateTime));
+    const unchanged=await dates();
+    const scroll=()=>rail.evaluate(el=>el.scrollLeft);
+    const max=await rail.evaluate(el=>el.scrollWidth-el.clientWidth);
+    if (max<=1) { assert.equal(await back.count()+await next.count(),0); return; }
+    await next.waitFor();
+    assert.equal(await back.count(),0);
+    const target=await next.boundingBox(), strip=await rail.boundingBox();
+    assert(target.height>=44&&target.width>=44&&target.y+target.height<=strip.y+1);
+    const step=await rail.locator(".planning-week-day").first().evaluate(el=>el.getBoundingClientRect().width);
+    await next.press("Enter");
+    await back.waitFor();
+    assert(Math.abs((await scroll())-Math.min(max,step))<=1);
+    assert.deepEqual(await dates(),unchanged);
+    for (let attempts=0; attempts<7 && await next.count(); attempts++) {
+      if (Math.abs((await scroll())-max)<=1) break;
+      await next.press("Enter");
+    }
+    await next.waitFor({state:"detached"});
+    assert(Math.abs((await scroll())-max)<=1);
+    assert(await rail.evaluate(el=>document.activeElement===el));
+    assert.deepEqual(await dates(),unchanged);
+    await back.press("Enter");
+    assert(Math.abs((await scroll())-Math.max(0,max-step))<=1);
+    await next.waitFor();
+    assert.deepEqual(await dates(),unchanged);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    console.log("PASS flechas dentro de semana",width);
+  } finally { await context.close(); }
+}
+
 async function verifyCalendarEditOrigin(browser,url) {
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
   const requests=[];
@@ -924,9 +974,9 @@ async function verifyCoachUrgency(browser,url) {
   });
   try {
     for (const [tone,surface,expected,copy] of [
-      ["neutral","Hoy","neutral","Hoy tuviste un café; agradécele el tiempo."],
-      ["approaching","Hoy","approaching","Ayer tuviste un café; agradécele pronto."],
-      ["critical","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy."],
+      ["neutral","Hoy","neutral","Hoy tuviste un café; agradécele y menciona algo que te sirvió."],
+      ["approaching","Hoy","approaching","Ayer tuviste un café; agradécele pronto y menciona algo que te sirvió."],
+      ["critical","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy y menciona algo que te sirvió."],
       ["week","Esta semana","neutral","Hace 2 días tuviste un café; agradécele y retoma algo de lo que conversaron."]
     ]) {
       await page.goto(url+"/planificar?planificarSmoke&coffeeTone="+tone);
@@ -938,8 +988,8 @@ async function verifyCoachUrgency(browser,url) {
       assert.equal(await coffee.locator(".planning-recommendation-body p").innerText(),copy);
       assert.equal(await prefix.getAttribute("data-attention"),expected);
       assert(Number(await prefix.evaluate(el=>getComputedStyle(el).fontWeight))>=700);
-      assert.equal(await ref.innerText(),"Hace 2 días");
-      assert.equal(await ref.getAttribute("data-attention"),"neutral");
+      assert.equal(await ref.count(),0);
+      assert.equal(await referred.locator(".planning-recommendation-body p").innerText(),"Te falta el dato de contacto de un referido de Matías");
       assert.equal(await ref.getByRole("button").count(),0);
       const trigger=prefix.getByRole("button");
       const popup=page.getByRole("dialog",{name:"Urgencia del agradecimiento"});
@@ -966,7 +1016,6 @@ async function verifyCoachUrgency(browser,url) {
         await popup.waitFor({state:"hidden"});
         assert(await trigger.evaluate(el=>el===document.activeElement));
       }
-      assert.equal(await ref.evaluate(el=>getComputedStyle(el).color),await ref.evaluate(el=>getComputedStyle(el.parentElement).color));
       if(expected!=="neutral") {
         const exact=expected==="critical"?"rgb(181, 31, 46)":"rgb(130, 69, 10)";
         assert.equal(await trigger.evaluate(el=>getComputedStyle(el).backgroundColor),
@@ -1017,7 +1066,7 @@ async function verifyCompactCoverage(browser,url,width) {
       const tab=switcher.getByRole("tab",{name,exact:true});
       await tab.click();
       assert.equal(await tab.getAttribute("aria-selected"),"true");
-      assert.equal(await switcher.evaluate(el=>getComputedStyle(el,"::before").backgroundColor),"rgb(255, 255, 255)");
+      await page.waitForFunction(()=>{ const tabs=document.querySelector(".planning-goals-panel .vcard-help-tabs"); return tabs&&getComputedStyle(tabs,"::before").backgroundColor==="rgb(255, 255, 255)"; });
       assert.equal(await tab.evaluate(el=>getComputedStyle(el,"::before").backgroundColor),"rgb(250, 244, 236)");
       assert.equal(await tab.evaluate(el=>getComputedStyle(el).fontWeight),"700");
     }
@@ -1105,11 +1154,12 @@ async function checkPlanningPair(browser, url, width, height) {
     if(width===600){
       await page.goto(route+"&empty");
       await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
-      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-466.47)<2);
+      // At 600px the in-week controls reserve 32px net above the rail; the goal pane keeps its 450px minimum.
+      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-450)<1);
       const original=await ready(false);
       console.log("Prioridades, sin sugerencias 600×1050:",original);
       assert((await coach.boundingBox()).height<160);
-      assert(Math.abs(original-466.47)<2,"tall, empty original Avance height");
+      assert(Math.abs(original-450)<1,"tall sparse Avance keeps its minimum height despite calendar scroll controls");
       const samples=await priority.evaluate(el=>new Promise(resolve=>{
         const heights=[];
         function frame(){ heights.push(el.getBoundingClientRect().height); if(heights.length<10) requestAnimationFrame(frame); else resolve(heights); }
@@ -1370,6 +1420,7 @@ async function main() {
     if (planningBoot) return;
     if (fullPlanning) {
       await verifyCalendarEditOrigin(browser,url);
+      for(const width of [320,390,850,1440]) await verifyCalendarStripControls(browser,url,width);
       await verifyCoachUrgency(browser,url);
       for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
       await verifyTodayAlignment(browser,url);

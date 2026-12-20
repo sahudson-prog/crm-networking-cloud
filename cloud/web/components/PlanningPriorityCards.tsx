@@ -124,7 +124,7 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
               {label && <span className="planning-goal-badge">{label}</span>}
             </span>
             <span className="planning-median">
-              {p.medianDays == null ? "Nadie tiene interacción registrada" :
+              {p.medianDays == null ? (p.coffeeCount > 0 ? "No hay fechas para calcular la última interacción" : "Nadie tiene interacción registrada") :
                 <>La mitad lleva <strong>{dayFormat.format(p.medianDays)} {p.medianDays === 1 ? "día" : "días"} o más</strong> sin interacción</>}
             </span>
           </div>

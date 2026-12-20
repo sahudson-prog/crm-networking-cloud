@@ -133,18 +133,18 @@ test("civil prefixes follow the cycle zone and Santiago DST, not elapsed hours",
   assert.equal(planningElapsedLabel(NaN, midnight), null);
 });
 
-test("referrals describe the stored registration date, not when the referral happened", () => {
+test("referral copy names the referrer; the registration date still controls eligibility", () => {
   const a = contact("intro", "Agradecimiento enviado");
   const snapshot = fixture([a]).snapshot;
   const first = referral("1", a.id, {referredName: "Isidora Mella Rojas"});
   const at = Date.parse(first.createdAt);
   const [card] = planningRecommendations(snapshot, [a], [first], [], now).week;
-  assert.deepEqual(planningRecommendationCopy(card, now), { prefix: "Ayer", detail: "registraste un referido y aún no tienes sus datos de contacto." });
+  assert.deepEqual(planningRecommendationCopy(card, now), { prefix: null, detail: "Te falta el dato de contacto de un referido de Antonia" });
   const later = at + 14 * 86_400_000;
   const [last] = planningRecommendations(snapshot, [a], [first], [], later).week;
   assert.deepEqual(last.urgency, { level: "week", reason: "referral_missing_channel", attention: "neutral" });
   assert.equal(planningUrgencyDetail(last, later), null);
-  assert.equal(planningRecommendationCopy(last, later).prefix, "Hace 14 días");
+  assert.equal(planningRecommendationCopy(last, later).prefix, null);
   assert.equal(planningRecommendations(snapshot, [a], [{...first,createdAt:"not a date"}], [], now).week.length,0);
   assert.equal(planningRecommendations(snapshot, [a], [first], [], at-1).week.length,0);
   assert.equal(planningRecommendations(snapshot, [a], [first], [], later+1).week.length,0);
@@ -157,11 +157,11 @@ test("thank-you signals use exact 24/36/48h boundaries without changing section 
   const result = (elapsed: number) => planningRecommendations(snapshot, contacts, [], [], time + elapsed);
   let episode: string | undefined;
   for (const [elapsed, attention, detail] of [
-    [24*hour-1, "neutral", "tuviste un café; agradécele el tiempo."],
-    [24*hour, "approaching", "tuviste un café; agradécele pronto."],
-    [36*hour-1, "approaching", "tuviste un café; agradécele pronto."],
-    [36*hour, "critical", "tuviste un café; agradécele hoy."],
-    [48*hour, "critical", "tuviste un café; agradécele hoy."]
+    [24*hour-1, "neutral", "tuviste un café; agradécele y menciona algo que te sirvió."],
+    [24*hour, "approaching", "tuviste un café; agradécele pronto y menciona algo que te sirvió."],
+    [36*hour-1, "approaching", "tuviste un café; agradécele pronto y menciona algo que te sirvió."],
+    [36*hour, "critical", "tuviste un café; agradécele hoy y menciona algo que te sirvió."],
+    [48*hour, "critical", "tuviste un café; agradécele hoy y menciona algo que te sirvió."]
   ] as const) {
     const [card] = result(elapsed).today;
     episode ??= card.id;

@@ -220,15 +220,15 @@ Algunas familias y agrupaciones existen en UI/configuración, pero la lógica de
 
 ## Texto de «A quién contactar» (candidato DEV)
 
-El encabezado mantiene nombre, cargo y empresa. El prefijo en negrita es `Hoy`, `Ayer` o `Hace {N} días`: diferencia de fechas civiles en la zona del ciclo (`networking_cycles.timezone_name`; respaldo America/Santiago). No indica horas restantes, vencimiento ni otra fecha de seguimiento. La clasificación usa horas reales, no el prefijo civil. No cambian la elegibilidad, el orden ni los cupos (3 Hoy, 4 Esta semana).
+El encabezado mantiene nombre, cargo y empresa. En R04, el prefijo en negrita es `Hoy`, `Ayer` o `Hace {N} días`: diferencia de fechas civiles en la zona del ciclo (`networking_cycles.timezone_name`; respaldo America/Santiago). No indica horas restantes, vencimiento ni otra fecha de seguimiento. La clasificación usa horas reales, no el prefijo civil. No cambian la elegibilidad, el orden ni los cupos (3 Hoy, 4 Esta semana).
 
 | Regla y mensaje literal | Dato, ventana y señal |
 | --- | --- |
-| R04 `{Prefijo} tuviste un café; agradécele el tiempo.` | `interactions.occurred_at` de la fecha elegida del café confirmado (`interaction_participants.is_coffee_date`). Menos de 24 h: Hoy, neutro. |
-| R04 `{Prefijo} tuviste un café; agradécele pronto.` | Desde 24 h y antes de 36 h: Hoy, naranja de aviso. |
-| R04 `{Prefijo} tuviste un café; agradécele hoy.` | De 36 a 48 h, inclusivas: Hoy, rojo. Se acerca el fin de la ventana de agradecimiento oportuno, no un vencimiento real. |
+| R04 `{Prefijo} tuviste un café; agradécele y menciona algo que te sirvió.` | `interactions.occurred_at` de la fecha elegida del café confirmado (`interaction_participants.is_coffee_date`). Menos de 24 h: Hoy, neutro. |
+| R04 `{Prefijo} tuviste un café; agradécele pronto y menciona algo que te sirvió.` | Desde 24 h y antes de 36 h: Hoy, naranja de aviso. |
+| R04 `{Prefijo} tuviste un café; agradécele hoy y menciona algo que te sirvió.` | De 36 a 48 h, inclusivas: Hoy, rojo. Se acerca el fin de la ventana de agradecimiento oportuno, no un vencimiento real. |
 | R04 `{Prefijo} tuviste un café; agradécele y retoma algo de lo que conversaron.` | Pasadas 48 h y hasta 7 días: Esta semana, neutro. Luego sale. |
-| R05 `{Prefijo} registraste un referido y aún no tienes sus datos de contacto.` | `referrals.created_at` del referido mostrado. Esta semana hasta 14 días y siempre neutro: la fecha prueba el registro, no cuándo se ofreció una presentación. |
+| R05 `Te falta el dato de contacto de un referido de {Nombre}` | Primer nombre de quien refiere (ficha del contacto). Esta semana hasta 14 días desde `referrals.created_at`, sin fecha visible ni alerta de urgencia. |
 
 El color no sube la tarjeta dentro de la lista: siguen mandando la oportunidad activa y su etapa, la prioridad asignada y luego la recencia, con desempate estable. El texto «pronto» o «hoy» comunica cada nivel sin depender del color.
 

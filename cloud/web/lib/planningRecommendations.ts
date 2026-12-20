@@ -86,12 +86,12 @@ export function planningUrgencyDetail(card: PlanningRecommendation, now: number)
 export function planningRecommendationCopy(card: PlanningRecommendation, now: number, zone?: string | null) {
   const prefix = planningElapsedLabel(card.at, now, zone ?? planningDefaultZone);
   if (card.kind === "referral") {
-    return { prefix, detail: prefix ? "registraste un referido y aún no tienes sus datos de contacto."
-      : "Registraste un referido y aún no tienes sus datos de contacto." };
+    const referrer = card.contact.display_name.trim().split(/\s+/)[0];
+    return { prefix: null, detail: "Te falta el dato de contacto de un referido" + (referrer ? " de " + referrer : ".") };
   }
-  const next = card.urgency.attention === "critical" ? "agradécele hoy."
-    : card.urgency.attention === "approaching" ? "agradécele pronto."
-    : card.urgency.reason === "fresh_coffee" ? "agradécele el tiempo."
+  const next = card.urgency.attention === "critical" ? "agradécele hoy y menciona algo que te sirvió."
+    : card.urgency.attention === "approaching" ? "agradécele pronto y menciona algo que te sirvió."
+    : card.urgency.reason === "fresh_coffee" ? "agradécele y menciona algo que te sirvió."
     : "agradécele y retoma algo de lo que conversaron.";
   return { prefix, detail: (prefix ? "tuviste un café; " : "Tuviste un café; ") + next };
 }
