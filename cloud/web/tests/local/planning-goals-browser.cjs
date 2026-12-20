@@ -928,7 +928,7 @@ async function verifyCoachUrgency(browser,url) {
       }
       assert.equal(await ref.evaluate(el=>getComputedStyle(el).color),await ref.evaluate(el=>getComputedStyle(el.parentElement).color));
       if(expected!=="neutral") {
-        const exact=expected==="critical"?"rgb(165, 44, 48)":"rgb(150, 80, 0)";
+        const exact=expected==="critical"?"rgb(181, 31, 46)":"rgb(179, 71, 0)";
         assert.equal(await prefix.evaluate(el=>getComputedStyle(el).color),exact);
         const ratio=await contrast(prefix);
         assert(ratio>=4.5);
