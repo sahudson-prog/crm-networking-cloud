@@ -56,6 +56,8 @@ Regla interna: `STATUS_SCHEDULED_FROM_FUTURE_EVENT`.
 
 Acción propuesta: `contact.update_networking_status`.
 
+**Reconfirmar un café de mañana (opcional, no implementado).** En una cita con fecha y hora acordadas, se puede ofrecer una acción para reconfirmar asistencia o logística. El estado Agendado ya confirma el acuerdo; no es una confirmación pendiente. No genera una sugerencia urgente por defecto ni dispara un envío automático.
+
 ### Cambio a Cita concretada por cita pasada
 
 Propone pasar un contacto a `Cita concretada` cuando:
