@@ -840,6 +840,97 @@ async function verifyFullPlanning(browser, url, width) {
     await context.close();
   }
 }
+
+async function checkPlanningPair(browser, url, width, height) {
+  const context=await browser.newContext({viewport:{width,height},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const errors=[];
+  await context.route("**/*", route => {
+    const request=route.request(), target=new URL(request.url());
+    if(target.origin===url && request.method()==="GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    errors.push(target.origin+target.pathname);
+    return route.abort();
+  });
+  const page=await context.newPage();
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("console",message=>{if (message.type()==="error") errors.push(message.text())});
+  await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+  const priority=page.locator(".planning-goals-panel");
+  const coach=page.locator(".planning-recommendations-panel");
+  const scroller=coach.getByRole("region",{name:"Lista de sugerencias"});
+  const ready = async () => {
+    await priority.locator(".planning-goal-grid").waitFor();
+    await page.waitForFunction(()=>{
+      const rect = sel=>document.querySelector(sel).getBoundingClientRect();
+      const a=rect(".planning-goals-panel"), b=rect(".planning-recommendations-panel");
+      return Math.abs(a.height-b.height)<1;
+    });
+    const actual=(await priority.boundingBox()).height;
+    assert(await priority.locator(".planning-goals > .meta").evaluate(el=>{
+      const footer=el.getBoundingClientRect(), panel=el.closest(".planning-goals-panel").getBoundingClientRect();
+      return footer.height>0 && footer.bottom<=panel.bottom+1;
+    }));
+    return actual;
+  };
+  try {
+    const route=url+"/planificar?planificarSmoke";
+    if(width===600){
+      await page.goto(route+"&empty");
+      await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
+      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-466.47)<2);
+      const original=await ready();
+      console.log("Emparejado, sin sugerencias 600×1050:",original);
+      assert(Math.abs(original-466.47)<2,"tall, empty original Avance height");
+      const samples=await priority.evaluate(el=>new Promise(resolve=>{
+        const heights=[];
+        function frame(){ heights.push(el.getBoundingClientRect().height); if(heights.length<10) requestAnimationFrame(frame); else resolve(heights); }
+        frame();
+      }));
+      assert(samples.every(value=>Math.abs(value-original)<1),"paired height cannot oscillate");
+      await page.setViewportSize({width:600,height:844});
+      await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-320)<1);
+      assert(Math.abs(await ready()-320)<1);
+    } else {
+      await page.goto(route+"&pairOverflow");
+      await coach.locator(".planning-recommendation").nth(4).waitFor();
+      const height=await ready();
+      console.log("Emparejado, recomendaciones con scroll:",width,height);
+      if(width===1440) assert(Math.abs(height-475.14)<2);
+      else assert(Math.abs(height-320)<1);
+      assert(await scroller.evaluate(el=>el.scrollHeight>el.clientHeight && el.scrollWidth<=el.clientWidth+1));
+      await scroller.scrollIntoViewIfNeeded();
+      const heading=coach.getByRole("heading",{name:/A qui.n contactar/});
+      const y=(await heading.boundingBox()).y;
+      const pageTop=await page.evaluate(()=>scrollY);
+      await scroller.press("End");
+      await page.waitForFunction(()=>{
+        const rail=document.querySelector(".planning-recommendations-scroll");
+        return rail.scrollHeight-rail.clientHeight-rail.scrollTop<2;
+      });
+      assert(Math.abs((await heading.boundingBox()).y-y)<1);
+      assert.equal(await page.evaluate(()=>scrollY),pageTop);
+      await coach.getByRole("button",{name:"Actualizar referido",exact:true}).last().click();
+      const editor=page.getByRole("dialog",{name:"Actualizar referido"});
+      await editor.waitFor();
+      await editor.getByRole("button",{name:"Cancelar",exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.goalTest.referralWrites),0);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      if(width<900){
+        await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+        assert(await page.evaluate(()=>scrollY>0));
+        assert(await priority.locator(".planning-goals > .meta").evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+      }
+      await page.goto(route+"&empty&single");
+      await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
+      await priority.getByRole("tab",{name:"Cargos"}).click();
+      assert.equal(await priority.locator(".planning-goal").count(),1);
+      assert(await ready()<=height+1);
+      assert(await scroller.evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+    }
+    assert.deepEqual(errors,[]);
+    console.log("PASS paired panels",width,height,"reference preserved, footer visible and scroll independent");
+  } finally { await context.close(); }
+}
+
 async function verifyPlanningBoot(browser, url) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Santiago", serviceWorkers: "block" });
   const errors = [];
@@ -918,6 +1009,9 @@ async function verifyPlanningBoot(browser, url) {
     await page.getByText(/No pudimos actualizar tus avances/).waitFor();
     await ready();
     assert.equal(await panel.locator(".view-skeleton").count(),0);
+    const retry = page.locator(".planning-recommendations-panel").getByRole("button",{name:"Reintentar",exact:true});
+    await retry.waitFor();
+    assert(await retry.evaluate(el=>el.getBoundingClientRect().bottom <= el.closest(".planning-recommendations-scroll").getBoundingClientRect().bottom + 1));
     await noFlash();
     await page.goto(route + "&legacy");
     await pending();
@@ -943,7 +1037,10 @@ async function main() {
   try {
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
-    if (fullPlanning) { for (const width of [320, 390, 450, 650, 1100, 1440]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
+    if (fullPlanning) {
+      for (const [width,height] of [[1440,900],[390,844],[320,844],[600,1050]]) await checkPlanningPair(browser,url,width,height);
+      for (const width of [320, 390, 450, 650, 1100, 1440]) await verifyFullPlanning(browser, url, width);
+    } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();
     server.close();

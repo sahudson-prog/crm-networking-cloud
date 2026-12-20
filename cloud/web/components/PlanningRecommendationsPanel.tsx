@@ -152,13 +152,18 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }
 
   return <Panel title="A quién contactar" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
-    {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
-      : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
-      : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
-        {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
-      : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
-        {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
-    {announcement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{announcement}</p>}
+    <div className="planning-recommendations-scroll" role="region" aria-label="Lista de sugerencias"
+      tabIndex={cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
+      <div className="planning-recommendations-content">
+        {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
+          : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
+          : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
+            {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
+          : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
+            {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
+        {announcement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{announcement}</p>}
+      </div>
+    </div>
     {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"} open
       onClose={() => { setThanks(null); returnFocus(); }} onSaved={onRetry}/>}
     {editor && <ReferralEditorDialog open contacts={[]} referral={editor.card.referral}

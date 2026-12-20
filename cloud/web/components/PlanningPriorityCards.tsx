@@ -39,24 +39,6 @@ export function PlanningPriorityCards({ snapshot, model, bands, onSaved }: Props
   const valid = draft && /^[1-9]\d{0,2}$/.test(draft.value) && isCoffeeGoal(Number(draft.value));
 
   useLayoutEffect(() => {
-    const panel = list.current?.closest<HTMLElement>(".planning-goals-panel");
-    if (!panel) return;
-    // Use the document offset, not the scroll position. The toolbar and feedback can resize.
-    const measure = () => panel.style.setProperty("--planning-top", (panel.getBoundingClientRect().top + window.scrollY) + "px");
-    const observer = new ResizeObserver(measure);
-    const header = panel.closest(".application-shell-v2")?.querySelector(".shell-top-region");
-    if (header) observer.observe(header);
-    for (let item = panel.previousElementSibling; item; item = item.previousElementSibling) observer.observe(item);
-    measure();
-    window.addEventListener("resize", measure);
-    return () => {
-      window.removeEventListener("resize", measure);
-      observer.disconnect();
-      panel.style.removeProperty("--planning-top");
-    };
-  }, []);
-
-  useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
   }, [type]);
 

@@ -59,18 +59,25 @@ add("ops", params.has("longName")
   : "Gerencia de operaciones", "ROLE", 3, 15);
 if (!params.has("single")) add("com", "Dirección comercial", "ROLE", 0);
 
+const overflowCohort = params.has("pairOverflow") ? [
+  { id: "qa-belen", name: "Belén Lagos Rojas", role: "Directora", company: "Bosque Sur", status: "Agradecimiento enviado" },
+  { id: "qa-ignacio", name: "Ignacio Ruiz Toro", role: "Analista", company: "Bodega Costa", status: "Agradecimiento enviado" },
+  { id: "qa-lorena", name: "Lorena Fuentes Gil", role: "Gerenta de personas", company: "Mercado Norte", status: "Agradecimiento enviado" }
+] : [];
 const cohort = [
   { id: "qa-fernanda", name: "Fernanda Soto Neira", role: "Directora de operaciones", company: "Nodo Arrayán", status: "Cita concretada" },
   { id: "qa-bruno", name: "Bruno Orellana Lira", role: "Jefe de transporte", company: "Ruta de Cobre", status: "Cita concretada" },
   { id: "qa-matias", name: "Matías Oyarzún Lagos", role: "Jefe de expansión", company: "Paseo Cordillera", status: "Agradecimiento enviado" },
-  { id: "qa-julia", name: "Julia Mardones Gil", role: "Gerenta de ingeniería", company: "Código Bahía", status: "Agendado" }
+  { id: "qa-julia", name: "Julia Mardones Gil", role: "Gerenta de ingeniería", company: "Código Bahía", status: "Agendado" },
+  ...overflowCohort
 ];
 const knownContacts = new Map(cohort.map(c => [c.id, c]));
 const planningSmoke = params.has("planificarSmoke");
 const fixtureReferrals = [
   { id: "qa-isidora", name: "Isidora Mella Pino", email: "isidora@planificar-qa.example" },
-  { id: "qa-cristobal", name: "Cristóbal Torres Rojas", email: "cristobal@planificar-qa.example" }
-].map(r => ({ id: r.id, referredByContactId: "qa-matias", referredName: r.name, referredCompany: "",
+  { id: "qa-cristobal", name: "Cristóbal Torres Rojas", email: "cristobal@planificar-qa.example" },
+  ...overflowCohort.map((r,i) => ({ id: "qa-referido-extra-" + i, name: "Sofía Mella " + r.name.split(" ")[1], email: "", referrerId: r.id }))
+].map(r => ({ id: r.id, referredByContactId: "referrerId" in r ? r.referrerId : "qa-matias", referredName: r.name, referredCompany: "",
   referredRole: "", referredEmail: r.id === "qa-isidora" || params.has("referralMatch") ? r.email : "", referredPhone: "", notes: "", status: "active", linkedContactId: null,
   linkedContactActive: false, linkedContactName: "", linkedContactStatus: "", referrerName: "Matías Oyarzún Lagos",
   referrerStatus: "Agradecimiento enviado", linkedContactCompany: "", linkedContactRole: "", createdAt: daysAgo(2), updatedAt: daysAgo(2) }));

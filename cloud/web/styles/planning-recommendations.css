@@ -1,4 +1,13 @@
-.planning-recommendations-panel { min-width: 0; border-radius: 16px; }
+.planning-recommendations-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: var(--planning-pair-height, auto);
+  min-width: 0;
+  border-radius: 16px;
+}
+.planning-recommendations-scroll { min-inline-size: 0; min-block-size: 0; overflow-y: auto; }
+.planning-recommendations-scroll:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
+.planning-recommendations-content { display: flow-root; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title { display: flex; align-items: center; gap: 8px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title svg { width: 18px; height: 18px; flex: 0 0 18px; }
 .planning-recommendations-moka { display: grid; place-items: center; flex: 0 0 36px; }
@@ -27,6 +36,8 @@
 .planning-recommendation-channels[hidden] { display: none; }
 .planning-recommendations-panel :is(a, button):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
+/* The old block flow collapsed this leading margin with the panel header. */
+.planning-recommendations-content > .planning-recommendation-feedback:first-child { margin-block-start: 0; }
 @media (max-width: 640px) {
   .planning-recommendation { grid-template-columns: 36px minmax(0,1fr); gap: 7px 8px; }
 }

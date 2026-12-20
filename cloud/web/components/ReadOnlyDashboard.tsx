@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
 import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
 import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView } from "../lib/indicatorReads";
@@ -166,6 +166,50 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
     {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
   </>;
+  const planningLayout = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const layout = planningLayout.current;
+    const priorities = layout?.querySelector<HTMLElement>(".planning-goals-panel");
+    const coach = layout?.querySelector<HTMLElement>(".planning-recommendations-panel");
+    const scroller = coach?.querySelector<HTMLElement>(".planning-recommendations-scroll");
+    const content = scroller?.firstElementChild;
+    if (!layout || !priorities || !coach || !scroller || !content) return;
+    const update = () => {
+      // A skeleton/error shell is not a usable height reference.
+      if (!priorities.querySelector(".planning-goals")) {
+        priorities.style.removeProperty("--planning-top");
+        layout.style.removeProperty("--planning-pair-height");
+        return;
+      }
+      const priorityTop = priorities.getBoundingClientRect().top;
+      // When stacked, preserve the original offset budget. Using the new Coach
+      // height here would make each panel repeatedly change the other's size.
+      const coachResize = priorityTop > coach.getBoundingClientRect().top + 1
+        ? content.getBoundingClientRect().height - scroller.getBoundingClientRect().height : 0;
+      priorities.style.setProperty("--planning-top", (priorityTop + coachResize + window.scrollY) + "px");
+      layout.style.setProperty("--planning-pair-height", priorities.getBoundingClientRect().height + "px");
+    };
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; update(); });
+    };
+    const observer = new ResizeObserver(schedule);
+    const coachHeader = coach.querySelector(".panel-header");
+    const shellHeader = layout.closest(".application-shell-v2")?.querySelector(".shell-top-region");
+    for (const element of [layout, priorities, content, coachHeader, shellHeader, layout.previousElementSibling]) {
+      if (element) observer.observe(element);
+    }
+    update();
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("resize", schedule);
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      priorities.style.removeProperty("--planning-top");
+      layout.style.removeProperty("--planning-pair-height");
+    };
+  }, [view]);
   const blockClass = view === "all" ? "" : "functional-block";
   const operationalStatus = {
     resolved: Boolean(model && details), busy: loading || detailLoading,
@@ -215,7 +259,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
     {view === "planning" ? <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} /> : null}
-    {view === "planning" ? <div className="planning-layout">
+    {view === "planning" ? <div className="planning-layout" ref={planningLayout}>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
       {prioritiesPanel}
