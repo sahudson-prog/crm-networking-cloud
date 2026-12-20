@@ -220,8 +220,6 @@
 .planning-temperature[data-temperature="Frío"] { color: var(--crm-status-agradecimiento); --temperature-surface: var(--crm-status-agradecimiento-soft); }
 @media (min-width: 761px) {
   .panel.planning-goals-panel {
-    justify-self: start;
-    width: min(560px, 100%);
     padding: 16px;
     gap: 12px;
   }

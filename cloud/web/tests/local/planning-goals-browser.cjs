@@ -714,8 +714,10 @@ async function verifyFullPlanning(browser, url, width) {
       assert(top.width + 2 >= right.x + right.width - left.x);
     } else {
       assert(Math.abs(left.x - right.x) <= 1);
+      assert(Math.abs(top.width - left.width) <= 1 && Math.abs(left.width - right.width) <= 1, "stacked Planificar panels share a full-width column");
       assert(left.y + left.height <= right.y + 1);
-      assert(await rail.evaluate(el => el.scrollWidth > el.clientWidth+1));
+      // Stacked panels can still have room for all five weekdays.
+      if (width <= 650) assert(await rail.evaluate(el => el.scrollWidth > el.clientWidth+1));
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const todayCard = recommendations.getByRole("region", { name:"Hoy", exact:true }).locator(".planning-recommendation");
@@ -1294,7 +1296,7 @@ async function main() {
       for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
       await verifyTodayAlignment(browser,url);
       for (const [width,height] of [[1440,900],[390,844],[320,844],[600,1050]]) await checkPlanningPair(browser,url,width,height);
-      for (const width of [320, 390, 450, 650, 1100, 1440]) await verifyFullPlanning(browser, url, width);
+      for (const width of [320, 390, 450, 650, 850, 1100, 1440]) await verifyFullPlanning(browser, url, width);
     } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();
