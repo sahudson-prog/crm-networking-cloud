@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
@@ -36,6 +36,7 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
   const [requestedDay, setRequestedDay] = useState<string | null>(null);
   const [showWeekend, setShowWeekend] = useState(false);
   const [weekPage, setWeekPage] = useState(0);
+  const [todayJump, setTodayJump] = useState(0);
   const [editor, setEditor] = useState<{ contact: ContactRow; item: InteractionRow } | null>(null);
   const movingToEditor = useRef(false);
   const editOpener = useRef<HTMLButtonElement | null>(null);
@@ -64,6 +65,14 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     update();
     return () => { observer.disconnect(); rail.removeEventListener("scroll", update); };
   }, [firstDay, showWeekend]);
+  useLayoutEffect(() => {
+    const rail = strip.current;
+    if (!todayJump || !rail) return;
+    const day = rail.querySelector<HTMLElement>(".planning-week-day[data-today]");
+    if (!day) { rail.scrollLeft = 0; return; }
+    const rect = day.getBoundingClientRect();
+    rail.scrollLeft += rect.left - rail.getBoundingClientRect().left - (rail.clientWidth - rect.width) / 2;
+  }, [todayJump]);
   const available = visible.filter(day => !day.past);
   const selected = available.find(day => day.key === requestedDay)?.key ?? available[0]?.key;
   const time = new Intl.DateTimeFormat("es-CL", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -73,6 +82,12 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     setWeekPage(current => current + offset);
     setRequestedDay(null);
     if (strip.current) strip.current.scrollLeft = 0;
+  }
+  function jumpToToday() {
+    if (!week) return;
+    setWeekPage(0);
+    setRequestedDay(week.today);
+    setTodayJump(value => value + 1);
   }
   function toggleWeekend() {
     if (showWeekend && week?.days.some(day => day.key === selected && day.weekend)) setRequestedDay(null);
@@ -113,15 +128,20 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
         <span aria-live="polite">{dayRange(firstDay, visible[visible.length - 1].key)}</span>
         <button type="button" aria-label="Semana siguiente" onClick={() => navigate(1)}><ChevronRight size={17} aria-hidden="true"/></button>
       </div> : null}
-      {firstDay ? <label className="planning-weekend">
-        <input type="checkbox" role="switch" checked={showWeekend} onChange={toggleWeekend} />
-        <span className="planning-weekend-track" aria-hidden="true" />
-        Fin de semana
-      </label> : null}
-      <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
-        aria-label={selected ? "Citar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Citar café en Google Calendar"}>
-        Citar café <ExternalLink size={12} aria-hidden="true"/>
-      </a>
+      <div className="planning-week-controls">
+        {firstDay ? <>
+          <label className="planning-weekend">
+            <input type="checkbox" role="switch" checked={showWeekend} onChange={toggleWeekend} />
+            <span className="planning-weekend-track" aria-hidden="true" />
+            Fin de semana
+          </label>
+          <button className="planning-week-today" type="button" onClick={jumpToToday}>Hoy</button>
+        </> : null}
+        <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
+          aria-label={selected ? "Citar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Citar café en Google Calendar"}>
+          Citar café <ExternalLink size={12} aria-hidden="true"/>
+        </a>
+      </div>
     </>}>
     {failed ? <p role="status" className="planning-week-notice">No pudimos actualizar tus citas.</p> : null}
     {week && visible.length > 0 ? <>
