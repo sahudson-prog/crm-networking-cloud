@@ -1,3 +1,4 @@
+import { devOrigin } from "./sharedCalendarEnvironment.ts";
 import { evidenceInstant } from "./gamificationModel.ts";
 import { localDateTimeValue } from "./networkingCycleTime.ts";
 import type { ProductObjectiveType } from "./readModel.ts";
@@ -8,6 +9,12 @@ import { coffeeEligibility, excludedFromTracking, instantMicros, type FirstCoffe
 export const defaultCoffeeGoal: Record<ProductObjectiveType, number> = { INDUSTRY: 20, COMPANY: 5, ROLE: 10 };
 
 export type FreshnessBands = { cooling: number; cold: number };
+const devFreshnessBands: FreshnessBands = { cooling: 60, cold: 120 };
+
+// The trial thresholds have not been approved for production.
+export function planningDevelopmentBands(runtime?: string, backendUrl?: string): FreshnessBands | undefined {
+  return runtime === "development" && backendUrl === devOrigin ? devFreshnessBands : undefined;
+}
 export function freshnessLabel(days: number | null, bands?: FreshnessBands) {
   if (days === null || !bands) return null;
   return days >= bands.cold ? "Frío" : days >= bands.cooling ? "Enfriando" : "Al día";

@@ -5,6 +5,7 @@ import { coffee, trackingFixture } from "../trackingFixtures";
 import { defaultCoffeeGoal } from "../../lib/planningCoffeeGoals";
 import type { ContactRow, ProductObjectiveType } from "../../lib/readModel";
 import { validateTrackingSnapshot, type TrackingSnapshot } from "../../lib/trackingModel";
+export { devOrigin } from "../../lib/sharedCalendarEnvironment.ts";
 export { NETWORKING_STATUSES } from "../../lib/networkingStatuses";
 export { buildHeadhunterCompanies } from "../../lib/cloudData";
 export { OBJECTIVE_TYPES, objectiveTypeLabel, saveObjectiveCoffeeGoal } from "../../lib/cycleObjectiveActions";

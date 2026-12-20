@@ -25,7 +25,7 @@ import { PlanningWeekPanel } from "./PlanningWeekPanel";
 import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
 import type { PlanningReferral } from "../lib/planningRecommendations";
-import { hasCoffeeGoals } from "../lib/planningCoffeeGoals";
+import { hasCoffeeGoals, planningDevelopmentBands } from "../lib/planningCoffeeGoals";
 import { HeadhunterCompanies } from "./HeadhunterCompanies";
 import { InteractionTimelineList, groupParticipantsByInteraction, groupSourcesByInteraction } from "./InteractionTimelineList";
 import { ReferralActions } from "./ReferralActions";
@@ -215,10 +215,11 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     error: error || modeled.failed || detailError ? "No pudimos confirmar todos los datos de este bloque." : "",
     onRetry: refreshHome
   };
+  const freshnessBands = planningDevelopmentBands(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL);
   const prioritiesPanel = view === "planning" ? <Panel status={operationalStatus}
       headerAction={<Link className="planning-goal-manage" href="/objetivos#priorities-title">Editar prioridades</Link>}
       title="Avance por prioridad" icon={<TrendingUp size={18} aria-hidden="true" />} className="functional-block planning-goals-panel">
-      {planningHasGoals && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
+      {planningHasGoals && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model} bands={freshnessBands}
         onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
           ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
             ? { ...p, coffee_goal: goal, coffee_goal_version: version } : p)

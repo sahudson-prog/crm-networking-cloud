@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildTracking, defaultTrackingFilters, type TrackingFilters, type TrackingSnapshot } from "../lib/trackingModel.ts";
 import { freshnessLabel, hasCoffeeGoals, isCoffeeGoal, planningPriorities } from "../lib/planningCoffeeGoals.ts";
+import { planningDevelopmentBands } from "../lib/planningCoffeeGoals.ts";
+import { devOrigin, prodOrigin } from "../lib/sharedCalendarEnvironment.ts";
 import { coffee, trackingFixture } from "./trackingFixtures.ts";
 
 function fixture() {
@@ -97,4 +99,12 @@ test("no production thresholds and no invented age; illustrative bands only with
   assert.equal(freshnessLabel(null, bands), null);
   assert.deepEqual([6,9,16,59,60,88,119,120,145].map(n=>freshnessLabel(n,bands)),
     ["Al día","Al día","Al día","Al día","Enfriando","Enfriando","Enfriando","Frío","Frío"]);
+});
+
+test("trial freshness bands are limited to a development runtime on the exact DEV backend", () => {
+  assert.deepEqual(planningDevelopmentBands("development", devOrigin), {cooling:60,cold:120});
+  assert.equal(planningDevelopmentBands("production",devOrigin), undefined);
+  assert.equal(planningDevelopmentBands("development",prodOrigin), undefined);
+  assert.equal(planningDevelopmentBands("development",undefined), undefined);
+  assert.equal(planningDevelopmentBands("development",devOrigin + ".example"), undefined);
 });

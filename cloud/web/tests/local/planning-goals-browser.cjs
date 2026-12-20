@@ -10,6 +10,8 @@ const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAda
 const serve = process.argv.includes("--serve");
 const fullPlanning = process.argv.includes("--planificar");
 const planningBoot = process.argv.includes("--boot");
+const testRuntimeBands = process.argv.includes("--runtime-bands");
+const browserDevOrigin = "https://wwlbxrdnrojqkhdxkzdx.supabase.co";
 const out = fs.mkdtempSync(path.join(option("--out") || os.tmpdir(), "metas-"));
 const pageHTML = '<!doctype html><html lang="es"><meta charset="utf-8"><title>DEV · Planificar · Guardado simulado</title>' +
   '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">' +
@@ -45,7 +47,9 @@ async function bundle() {
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: [loader] }] },
     plugins: [
       replace(/^next\/(link|navigation)$/),
-      replace(/^\.\/(PlanningPriorityCards|AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
+      new webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(testRuntimeBands && process.argv.includes("--dev-backend") ? browserDevOrigin : "") }),
+      ...(!testRuntimeBands ? [replace(/^\.\/PlanningPriorityCards$/)] : []),
+      replace(/^\.\/(AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
       // Only these app imports are replaced; boundary may re-export the real pure formatters.
       replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient|planningReferralRead|interactionActions|referralActions|calendarSourceLifecycle|sharedCalendarClient|headhunterCompanyActions)(\.ts)?$/)
     ]
@@ -1458,6 +1462,39 @@ async function verifyPlanningBoot(browser, url) {
   } finally { await context.close(); }
 }
 
+async function verifyRuntimeBands(browser,url) {
+  const active=process.argv.includes("--dev-backend");
+  for (const width of [390,1440]) {
+    const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+    const external=[];
+    await context.route("**/*", r=>{const request=r.request(), t=new URL(request.url());
+      if(t.origin===url&&request.method()==="GET"&&(pages.has(t.pathname)||assets.has(t.pathname)))return r.continue();
+      external.push(t.href);return r.abort();});
+    const page=await context.newPage();
+    try {
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      await page.goto(url+"/planificar?planificarSmoke&readonly");
+      const panel=page.locator(".planning-goals-panel");
+      for (const [name,label,ink] of [["Servicios financieros","Al día","rgb(21, 128, 61)"],["Energía","Enfriando","rgb(0, 101, 128)"],["Alimentos","Frío","rgb(29, 78, 216)"]]) {
+        const card=panel.getByRole("article",{name,exact:true});await card.waitFor();
+        const icon=card.locator(".planning-temperature svg");
+        const badge=card.locator(".planning-goal-badge");
+        assert.equal(await icon.count(),1);
+        assert.equal(await badge.count(),Number(active));
+        if(active){assert.equal(await badge.innerText(),label);assert.equal(await badge.evaluate(el=>getComputedStyle(el).color),ink);
+          assert.equal(await icon.evaluate(el=>getComputedStyle(el).stroke),ink);}
+        else assert.equal(await icon.evaluate(el=>getComputedStyle(el).stroke),await card.locator(".planning-freshness").evaluate(el=>getComputedStyle(el).color));
+      }
+      const withoutDates=panel.getByRole("article",{name:"Construcción",exact:true});
+      assert.equal(await withoutDates.locator(".planning-median").innerText(),"No hay fechas para calcular la última interacción");
+      assert.equal(await withoutDates.locator(".planning-temperature, .planning-goal-badge").count(),0);
+      assert.equal(await panel.locator(".planning-goal-number").count(),0);
+      assert.deepEqual(external,[]);
+      console.log("PASS Planificar real: bandas",active?"DEV 60/120 activas":"sin entorno DEV, no se activan",width);
+    } finally { await context.close(); }
+  }
+}
+
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -1466,8 +1503,9 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: fullPlanning || planningBoot ? "msedge" : "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands ? "msedge" : "chrome", headless: true });
   try {
+    if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
     if (fullPlanning) {
