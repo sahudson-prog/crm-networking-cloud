@@ -225,8 +225,8 @@ El encabezado mantiene nombre, cargo y empresa. En R04, el prefijo en negrita es
 | Regla y mensaje literal | Dato, ventana y señal |
 | --- | --- |
 | R04 `{Prefijo} tuviste un café; agradécele y menciona algo que te sirvió.` | `interactions.occurred_at` de la fecha elegida del café confirmado (`interaction_participants.is_coffee_date`). Menos de 24 h: Hoy, neutro. |
-| R04 `{Prefijo} tuviste un café; agradécele pronto y menciona algo que te sirvió.` | Desde 24 h y antes de 36 h: Hoy, naranja de aviso. |
-| R04 `{Prefijo} tuviste un café; agradécele hoy y menciona algo que te sirvió.` | De 36 a 48 h, inclusivas: Hoy, rojo. Se acerca el fin de la ventana de agradecimiento oportuno, no un vencimiento real. |
+| R04 `{Prefijo} tuviste un café; agradécele pronto y menciona algo que te sirvió.` | Desde 24 h y antes de 36 h: Hoy, fondo amarillo de aviso. |
+| R04 `{Prefijo} tuviste un café; agradécele hoy y menciona algo que te sirvió.` | De 36 a 48 h, inclusivas: Hoy, fondo rosado. Se acerca el fin de la ventana de agradecimiento oportuno, no un vencimiento real. |
 | R04 `{Prefijo} tuviste un café; agradécele y retoma algo de lo que conversaron.` | Pasadas 48 h y hasta 7 días: Esta semana, neutro. Luego sale. |
 | R05 `Te falta el dato de contacto de un referido de {Nombre}` | Primer nombre de quien refiere (ficha del contacto). Esta semana hasta 14 días desde `referrals.created_at`, sin fecha visible ni alerta de urgencia. |
 

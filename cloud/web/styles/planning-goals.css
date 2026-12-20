@@ -16,7 +16,7 @@
   clip-path: inset(0 -100vmax);
   pointer-events: none;
 }
-.planning-goals-panel > .panel-header { align-items: center; }
+.planning-goals-panel > .panel-header { align-items: center; margin-block-end: 4px; }
 .panel.planning-goals-panel {
   --planning-bottom: 16px;
   max-height: max(var(--planning-minimum, 320px), calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));

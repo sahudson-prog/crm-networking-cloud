@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
-import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
+import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare, TrendingUp } from "lucide-react";
 import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView } from "../lib/indicatorReads";
 import {getNetworkingDataRevision,getServerNetworkingDataRevision,subscribeNetworkingDataRevision} from "../lib/networkingDataRevision";
 import { buildTracking, defaultTrackingFilters, type TrackingSnapshot } from "../lib/trackingModel";
@@ -26,7 +26,6 @@ import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
 import type { PlanningReferral } from "../lib/planningRecommendations";
 import { hasCoffeeGoals } from "../lib/planningCoffeeGoals";
-import { Icon } from "./ui/Icon";
 import { HeadhunterCompanies } from "./HeadhunterCompanies";
 import { InteractionTimelineList, groupParticipantsByInteraction, groupSourcesByInteraction } from "./InteractionTimelineList";
 import { ReferralActions } from "./ReferralActions";
@@ -218,7 +217,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
   };
   const prioritiesPanel = view === "planning" ? <Panel status={operationalStatus}
       headerAction={<Link className="planning-goal-manage" href="/objetivos#priorities-title">Editar prioridades</Link>}
-      title="Avance por prioridad" icon={<Icon name="tag" />} className="functional-block planning-goals-panel">
+      title="Avance por prioridad" icon={<TrendingUp size={18} aria-hidden="true" />} className="functional-block planning-goals-panel">
       {planningHasGoals && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
         onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
           ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous

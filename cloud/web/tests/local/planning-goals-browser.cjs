@@ -1010,7 +1010,7 @@ async function verifyCoachUrgency(browser,url) {
     const ctx=a.getContext("2d");
     function rgb(color){ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);}
     function luma(ch){return ch.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);}
-    const ink=luma(rgb(getComputedStyle(el).color)), paper=luma(rgb(el.dataset.attention==="approaching"
+    const ink=luma(rgb(getComputedStyle(el).color)), paper=luma(rgb(el.dataset.attention!=="neutral"
       ? getComputedStyle(el.querySelector("button")).backgroundColor : getComputedStyle(li).backgroundColor));
     return (Math.max(ink,paper)+.05)/(Math.min(ink,paper)+.05);
   });
@@ -1040,6 +1040,9 @@ async function verifyCoachUrgency(browser,url) {
         const height=(await coffee.boundingBox()).height;
         const hint=tone==="critical" ? "Ya es urgente: conviene agradecer hoy."
           : "Pasa a urgente en "+(tone==="neutral"?"24":"12")+" h.";
+        assert.equal(await trigger.evaluate(el=>getComputedStyle(el).textDecorationLine),"none");
+        assert.equal(await trigger.evaluate(el=>getComputedStyle(el).color),"rgb(24, 34, 48)");
+        if(expected==="neutral") assert.equal(await trigger.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)");
         await trigger.hover();
         await popup.waitFor();
         assert.equal(await popup.innerText(),hint);
@@ -1059,17 +1062,15 @@ async function verifyCoachUrgency(browser,url) {
         assert(await trigger.evaluate(el=>el===document.activeElement));
       }
       if(expected!=="neutral") {
-        const exact=expected==="critical"?"rgb(181, 31, 46)":"rgb(130, 69, 10)";
         assert.equal(await trigger.evaluate(el=>getComputedStyle(el).backgroundColor),
-          expected==="critical"?"rgba(0, 0, 0, 0)":"rgb(255, 232, 166)");
-        assert.equal(await prefix.evaluate(el=>getComputedStyle(el).color),exact);
+          expected==="critical"?"rgb(255, 219, 228)":"rgb(255, 232, 166)");
         const ratio=await contrast(prefix);
         assert(ratio>=4.5);
         console.log("Prefijo Coach",expected,"contraste",ratio.toFixed(2)+":1");
       }
     }
     assert.deepEqual(errors,[]);
-    console.log("PASS Coach: texto, rojo/naranja neutro y señales no basadas solo en color");
+    console.log("PASS Coach: fondos amarillo/rosado, contraste, foco, toque y señales no basadas solo en color");
   } finally { await context.close(); }
 }
 
