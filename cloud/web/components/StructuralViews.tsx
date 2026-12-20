@@ -24,7 +24,7 @@ export function RegisterProgressView() {
   </div>;
 }
 export function PlanningView() {
-  return <IndustryReviewEntry origin="Planificar">{launcher => <ReadOnlyDashboard view="planning" planningAction={launcher} />}</IndustryReviewEntry>;
+  return <IndustryReviewEntry origin="Planificar" showLauncher={false}><ReadOnlyDashboard view="planning" /></IndustryReviewEntry>;
 }
 export function ContactsView() {
   const contactId = useSearchParams().get("contactId");

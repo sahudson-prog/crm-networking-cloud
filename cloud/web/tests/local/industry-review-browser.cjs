@@ -19,7 +19,7 @@ let web, edge, ws;
     'next/navigation':"import {useSyncExternalStore} from 'react'; const get=()=>location.href; function subscribe(fn){addEventListener('fixture-route',fn);addEventListener('popstate',fn);return ()=>{removeEventListener('fixture-route',fn);removeEventListener('popstate',fn);};} for(const key of ['pushState','replaceState']){const old=history[key].bind(history);history[key]=(...args)=>{old(...args);dispatchEvent(new Event('fixture-route'));};} const useURL=()=>new URL(useSyncExternalStore(subscribe,get,get)); export const useSearchParams=()=>useURL().searchParams; export const usePathname=()=>useURL().pathname; export const useRouter=()=>({push:(path)=>history.pushState(null,'',path)});",
     'next/dynamic':"import React,{lazy,Suspense} from 'react'; export default function dynamic(load,options){const C=lazy(async()=>{if(new URLSearchParams(location.search).has('header-transition'))await new Promise(r=>setTimeout(r,500));return {default:await load()};});const Loading=options?.loading;return props=><Suspense fallback={Loading?<Loading/>:null}><C {...props}/></Suspense>;}",
     './ReadOnlyContacts':"export const ReadOnlyContacts=()=> <h1>Contactos reales: fixture</h1>;",
-    './ReadOnlyDashboard':"import {Panel} from " + JSON.stringify(path.join(root,'components/ui/Panel.tsx')) + "; import {industryReviewHomeHref,openIndustryReviewFromHome} from " + JSON.stringify(path.join(root,"lib/industryReviewNavigation.ts")) + "; export const ReadOnlyDashboard=({view,planningAction})=> view==='home'?<a className='gam-priority-pill' href={industryReviewHomeHref} onClick={openIndustryReviewFromHome}>8 por priorizar</a>:view==='planning'?<Panel title='Progreso de tus prioridades - ¿dónde debo enfocarme?' headerAction={planningAction}><p>Planificar real: fixture</p></Panel>:<h1>Panel ficticio</h1>;",
+    './ReadOnlyDashboard':"import {Panel} from " + JSON.stringify(path.join(root,'components/ui/Panel.tsx')) + "; import {industryReviewHomeHref,openIndustryReviewFromHome} from " + JSON.stringify(path.join(root,"lib/industryReviewNavigation.ts")) + "; export const ReadOnlyDashboard=({view})=> view==='home'?<a className='gam-priority-pill' href={industryReviewHomeHref} onClick={openIndustryReviewFromHome}>8 por priorizar</a>:view==='planning'?<Panel title='Avance por prioridad'><p>Planificar real: fixture</p></Panel>:<h1>Panel ficticio</h1>;",
     './OpportunityWorkspace':"export const OpportunityWorkspace=()=>null;",
     './RecentContactsCarousel':"export const RecentContactsCarousel=()=>null;",
     '../lib/boardMoves':"export const boardMoves=window.fixtureBoardMoves;",
@@ -68,6 +68,7 @@ let web, edge, ws;
   const x=async expression=>{const r=await c('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const wait=async predicate=>{for(let i=0;i<100;i++){if(await x(predicate))return;await pause(35);}throw Error('Timed out: '+predicate+' '+await x('document.body.innerText')+' '+errors.join(' | '));};
   const capture=async name=>{if(captures){const a=await c('Page.captureScreenshot',{format:'png',fromSurface:true});fs.writeFileSync(path.join(captures,name),Buffer.from(a.data,'base64'));}};
+  const openPlanningReview=()=>x("(()=>{const route=new URL(location.href);route.searchParams.set('asignarIndustrias','1');history.pushState(null,'',route);})()");
   const click=async label=>x('Array.from(document.querySelectorAll("button")).find(b=>!b.disabled&&(b.getAttribute("aria-label")=== '+JSON.stringify(label)+'||b.innerText.trim()==='+JSON.stringify(label)+')).click()');
   const tracker='[...document.querySelectorAll(".industry-review-tracker button")]';
   const has=label=>{
@@ -187,18 +188,15 @@ let web, edge, ws;
   for(const [width,height] of [[900,760],[390,844],[320,568]]) {
     await c('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<500});
     await c('Page.navigate',{url:url+'/planificar?four-cards'});
-    await wait('!!document.querySelector(".panel-header .industry-review-panel-button")');
-    assert.equal(await x("document.querySelectorAll('.industry-review-panel-button').length"),1);
-    assert.equal(await x("document.querySelectorAll('.industry-review-panel-button .industry-priority-icon path').length"),3);
-    assert.equal(await x("!document.querySelector('.industry-review-launch')"),true);
-    assert.equal(await x("(()=>{const b=document.querySelector('.industry-review-panel-button').getBoundingClientRect(), h=document.querySelector('.panel-header').getBoundingClientRect(), t=document.querySelector('.panel-title').getBoundingClientRect();return b.left>=t.right-1 && b.right<=h.right+1})()"),true);
+    await wait(has('Avance por prioridad'));
+    assert.equal(await x("!document.querySelector('.industry-review-launch, .industry-review-panel-button')"),true);
   }
   await c('Page.navigate',{url:url+'/planificar?four-cards'});
-  await wait(has('Prueba local'));await click('Asignar industrias');await wait(has('Industria 1 de 4'));
+  await wait(has('Avance por prioridad'));await openPlanningReview();await wait(has('Industria 1 de 4'));
   await click('Sí');await onCard(2,1,1);
   await click('Salir');await wait(has('Te faltan 3 industrias de este contacto.'));
   await click('Salir igual');await wait('document.querySelector(".industry-review")===null');
-  await click('Asignar industrias');await onCard(1,1,1,'Beto de Prueba');
+  await openPlanningReview();await onCard(1,1,1,'Beto de Prueba');
   console.log('PASS four cards: quick swipe, buttons, failed save, revisit, exit guard, existing Yes exclusion.');
 
   await c('Page.navigate',{url:url+'/contactos?asignarIndustrias=1'});
@@ -223,7 +221,7 @@ let web, edge, ws;
   assert.equal(await x('window.scrollY'),0);
   assert(await x('document.documentElement.scrollWidth === innerWidth && document.querySelector(".swiper-slide-active").getBoundingClientRect().right <= innerWidth'));
   await click('Salir');await wait('document.querySelector(".industry-review")===null');assert.equal(await x('location.pathname+location.search'),'/contactos?stress');assert.equal(await x('document.activeElement.innerText.trim()'),'Asignar industrias');
-  await click('Planificar');await click('Asignar industrias');await wait(has('Ana de Prueba'));await wait(has('Industria 1 de 2'));
+  await click('Planificar');await openPlanningReview();await wait(has('Ana de Prueba'));await wait(has('Industria 1 de 2'));
   assert.equal(await soundOn(),'true');
   await swipe(150);await wait(has('Industria 2 de 2'));assert.equal(await writes(),1);
   await click('No');await wait(has('Beto de Prueba'));
@@ -253,7 +251,7 @@ let web, edge, ws;
   for(let i=0;i<10;i++){await click('Sí');await x('document.querySelector("[aria-label=Sí]")?.click()');await wait('window.reviewProof.writes==='+String(started+i+1));await wait('!document.querySelector("[aria-label=Sí]")?.disabled');await click('No');await wait(has('Industria 1 de 2'));}
   assert.equal(await writes(),started+10);assert.equal(await x('window.reviewProof.reads'),reads,'No full re-read per answer');
   await x('history.back()');await wait('document.querySelector(".industry-review")===null');assert.equal(await x('location.pathname'),'/planificar');
-  await c('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true});await click('Asignar industrias');await wait(has('Asignar industrias'));
+  await c('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true});await openPlanningReview();await wait(has('Asignar industrias'));
   await wait('document.querySelector(".industry-review-deck") !== null');
   assert(await x('document.querySelector(".industry-review-actions").getBoundingClientRect().bottom<=innerHeight'));
   const at = (route)=>c('Page.navigate',{url:url+route});
@@ -413,7 +411,7 @@ let web, edge, ws;
   await click('Siguiente contacto');await wait(has('Contacto 2 de 20'));await wait(has('Ana de Prueba'));await wait(has('Industria 1 de 4'));await wait(has('Volviste a un contacto anterior'));
   await capture('Ronda de 20 - saltado solo para completar.png');
   await click('Salir');await wait('document.querySelector(".industry-review")===null');
-  await click('Asignar industrias');await wait(has('Contacto 1 de 20'));await wait(has('Ana de Prueba'));await wait(has('Industria 1 de 4'));
+  await openPlanningReview();await wait(has('Contacto 1 de 20'));await wait(has('Ana de Prueba'));await wait(has('Industria 1 de 4'));
   await c('Emulation.setDeviceMetricsOverride',{width:900,height:760,deviceScaleFactor:1,mobile:false});
   await at('/contactos?four-cards&asignarIndustrias=1');await wait(has('Industria 1 de 4'));
   await x('window.reviewProof.delay=200');await key('ArrowRight');await key('Escape');

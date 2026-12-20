@@ -9,6 +9,7 @@ const option = key => process.argv.includes(key) ? process.argv[process.argv.ind
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
 const fullPlanning = process.argv.includes("--planificar");
+const planningBoot = process.argv.includes("--boot");
 const out = fs.mkdtempSync(path.join(option("--out") || os.tmpdir(), "metas-"));
 const pageHTML = '<!doctype html><html lang="es"><meta charset="utf-8"><title>DEV · Planificar · Guardado simulado</title>' +
   '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">' +
@@ -785,6 +786,97 @@ async function verifyFullPlanning(browser, url, width) {
     await context.close();
   }
 }
+async function verifyPlanningBoot(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Santiago", serviceWorkers: "block" });
+  const errors = [];
+  await context.route("**/*", route => {
+    const request = route.request(), target = new URL(request.url());
+    if (target.origin === url && request.method() === "GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
+    errors.push("Unexpected network request: " + target.origin + target.pathname);
+    return route.abort();
+  });
+  await context.addInitScript(() => {
+    const old = ".industry-review-panel-button, .objective-metrics-table";
+    const observations = [];
+    let stableHeading = null;
+    window.planificarBootFrames = observations;
+    new MutationObserver(records => {
+      if (location.pathname !== "/planificar") { stableHeading = null; return; }
+      const section = document.querySelector(".planning-layout");
+      if (!section) return;
+      const head = section.querySelector(":scope > section:last-child > .panel-header .panel-title");
+      if (head) {
+        if (stableHeading && stableHeading !== head) observations.push("mounted a different priority heading");
+        stableHeading = head;
+        if (!head.textContent.startsWith("Avance por prioridad")) observations.push(head.textContent);
+      }
+      if (section.querySelector(old)) observations.push("old control mounted");
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && (node.matches(old) || node.querySelector(old))) observations.push("old rendered node added");
+      }
+    }).observe(document,{subtree:true, childList:true});
+  });
+  const page = await context.newPage();
+  page.on("pageerror", error => errors.push(error.message));
+  page.setDefaultTimeout(6500);
+  const panel = page.locator(".planning-layout > section").last();
+  const ready = () => panel.getByRole("heading",{name:/Avance por prioridad/}).waitFor();
+  const noFlash = async () => assert.deepEqual(await page.evaluate(()=>window.planificarBootFrames),[]);
+  const pending = () => page.waitForFunction(()=>window.goalTest?.bootRead.waits.length > 0);
+  const release = (reject = false) => page.evaluate(reject => {
+    const read = window.goalTest.bootRead;
+    read.hold = false;
+    read.reject = reject;
+    read.waits.splice(0).forEach(fn=>fn());
+  }, reject);
+  const route = url + "/planificar?slowBoot";
+  try {
+    // Cold document and then a hard reload which discards the browser's in-memory cache.
+    await page.goto(route);
+    for (let attempt=0;attempt<2;attempt++) {
+      if (attempt) await page.reload();
+      await pending();
+      await noFlash();
+      await ready();
+      await panel.getByRole("status",{name:"Prioridades",exact:true}).waitFor();
+      assert.equal(await panel.locator(".planning-goal").count(), 0);
+      assert.equal(await panel.locator(".planning-goal-manage").textContent(),"Ir a Prioridades");
+      await release();
+      await panel.locator(".planning-goal").first().waitFor();
+      await noFlash();
+    }
+    // Enter with a warm cache. Show the loaded cards during a deliberately stalled refresh.
+    await page.getByRole("navigation").getByRole("link",{name:"Inicio",exact:true}).click();
+    await page.waitForURL(url+"/");
+    await page.evaluate(()=>{window.goalTest.bootRead.hold=true});
+    await page.getByRole("navigation").getByRole("link",{name:"Planificar",exact:true}).click();
+    await page.waitForURL(url+"/planificar");
+    await pending();
+    await ready();
+    await panel.locator(".planning-goal").first().waitFor();
+    await noFlash();
+    await release();
+    // A failed cold fetch never substitutes the old view for a missing response.
+    await page.goto(route);
+    await pending();
+    await noFlash();
+    await release(true);
+    await page.getByText(/No pudimos actualizar tus avances/).waitFor();
+    await ready();
+    assert.equal(await panel.locator(".view-skeleton").count(),0);
+    await noFlash();
+    await page.goto(route + "&legacy");
+    await pending();
+    await noFlash();
+    await release();
+    await panel.locator(".objective-metrics-table").waitFor();
+    await ready();
+    assert.equal(await panel.locator(".industry-review-panel-button").count(),0);
+    assert.deepEqual(errors, []);
+    console.log("PASS Planificar: carga inicial lenta, recarga, navegación con caché y error sin pantalla antigua.");
+  } finally { await context.close(); }
+}
+
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -793,8 +885,10 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: fullPlanning ? "msedge" : "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning || planningBoot ? "msedge" : "chrome", headless: true });
   try {
+    if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
+    if (planningBoot) return;
     if (fullPlanning) { for (const width of [1440, 1100, 390, 320]) await verifyFullPlanning(browser, url, width); } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();

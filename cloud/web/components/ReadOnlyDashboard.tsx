@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
-import { Binoculars, Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
+import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
 import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView } from "../lib/indicatorReads";
 import {getNetworkingDataRevision,getServerNetworkingDataRevision,subscribeNetworkingDataRevision} from "../lib/networkingDataRevision";
 import { buildTracking, defaultTrackingFilters, type TrackingSnapshot } from "../lib/trackingModel";
@@ -36,7 +36,7 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 
 const noSelectedDomains = new Set<string>();
 
-export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAction?: ReactNode; view?: "all" | "home" | "planning" | "interactions" | "referrals" } = {}) {
+export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "planning" | "interactions" | "referrals" } = {}) {
   const workspace=useWorkspace();
   const dataRevision=useSyncExternalStore(subscribeNetworkingDataRevision,getNetworkingDataRevision,getServerNetworkingDataRevision);
   const [homeHH,setHomeHH]=useState<"all"|"only"|"exclude">("all");
@@ -110,8 +110,10 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
   const referralRead = planningReferrals?.key === readKey ? planningReferrals : null;
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
-  // Older snapshots keep the existing table; absent columns are not empty goals.
-  const goalPanel = view === "planning" && model?.state === "ready" && hasCoffeeGoals(model.priorities);
+  // A missing response is not a legacy snapshot. Keep the Planificar shell stable.
+  const planningHasGoals = view === "planning" && model?.state === "ready" && hasCoffeeGoals(model.priorities);
+  const planningLegacyReady = model?.state === "ready" && !planningHasGoals && snapshotKey === readKey
+    && !loading && !detailLoading && !error && !detailError;
   const homeChartModel=useMemo(()=>{if(view!=="home"||modeled.failed)return null;if(homeHH==="all"&&!homeGrouped)return model;try{return snapshot?buildTracking(snapshot,{...defaultTrackingFilters,headhunters:homeHH,groupHeadhunters:homeGrouped}):null;}catch{return null;}},[view,model,modeled.failed,snapshot,homeHH,homeGrouped]);
   const objectives = useMemo<ObjectiveRow[]>(() => (snapshot?.priorities ?? []).filter(p => p.objective_type !== "FUNCTION").map(p => ({
     ...p, objective_name_normalized: p.objective_name, objective_description: "", is_active: true, created_at: "", updated_at: ""
@@ -170,18 +172,17 @@ export function ReadOnlyDashboard({ view = "all", planningAction }: { planningAc
     error: error || modeled.failed || detailError ? "No pudimos confirmar todos los datos de este bloque." : "",
     onRetry: refreshHome
   };
-  const prioritiesPanel = <Panel status={operationalStatus} headerAction={goalPanel
-      ? <Link className="planning-goal-manage" href="/objetivos#priorities-title">Ir a Prioridades</Link>
-      : view === "planning" ? planningAction : null}
-      title={view === "all" ? "Objetivos" : goalPanel ? "Avance por prioridad" : "Progreso de tus prioridades - ¿dónde debo enfocarme?"}
-      icon={goalPanel ? <Icon name="tag" /> : <Binoculars aria-hidden="true" />}
-      className={goalPanel ? "functional-block planning-goals-panel" : blockClass} caption={goalPanel ? undefined : "Resumen según filtros actuales"}>
-      {goalPanel && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
+  const prioritiesPanel = view === "planning" ? <Panel status={operationalStatus}
+      headerAction={<Link className="planning-goal-manage" href="/objetivos#priorities-title">Ir a Prioridades</Link>}
+      title="Avance por prioridad" icon={<Icon name="tag" />} className="functional-block planning-goals-panel">
+      {planningHasGoals && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model}
         onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
           ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
             ? { ...p, coffee_goal: goal, coffee_goal_version: version } : p)
-        }))} /> : model?.state === "ready" ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts} supplementalUnavailable={!details || detailError} /> : loading?<ViewSkeleton label="Prioridades"/>:error || modeled.failed ? null : cycleFeedback}
-    </Panel>;
+        }))} /> : planningLegacyReady ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts}
+          supplementalUnavailable={!details} /> : (loading || detailLoading) ? <ViewSkeleton kind="list" label="Prioridades"/>
+          : error || modeled.failed ? null : cycleFeedback}
+    </Panel> : null;
   return <div className={`grid tracking-dashboard ${view === "all" ? "" : "structural-view"}`} aria-label={view === "all" ? "Seguimiento" : "Filtros y bloques de seguimiento"}>
     {!hideFilters && !workspace && view !== "home" ? <div className="dashboard-filter-bar">
       <ContactFilterControls filters={contactFilterValues} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen}

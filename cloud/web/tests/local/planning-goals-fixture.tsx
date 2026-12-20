@@ -101,7 +101,9 @@ const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.ge
   updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }]
     : c.id === "qa-matias" && !params.has("noReferrerChannel") && !params.has("singleChannel") ? [{ phone: "+56912345678" }]
     : c.id === "qa-matias" && params.has("noReferrerChannel") ? [{phone:"123"}] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
-const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0 };
+const bootRead = { hold: params.has("slowBoot"), waits: [] as Array<() => void>, reject: false };
+let bootCache: TrackingSnapshot | null = null;
+const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0, bootRead };
 Object.assign(window, { goalTest: test });
 
 export const expectedNetworkingContext = async () => ({ cycleId: test.stale ? "different" : cycle.id, token: "snapshot" });
@@ -122,7 +124,11 @@ export const supabase = {
 };
 export const readSharedTrackingSnapshot = async (): Promise<TrackingSnapshot> => {
   test.reads++;
-  return validateTrackingSnapshot(structuredClone(source));
+  if (bootRead.hold) await new Promise<void>(resolve => { bootRead.waits.push(resolve); });
+  if (bootRead.reject) throw new Error("Lectura sintética rechazada");
+  const result = validateTrackingSnapshot(structuredClone(source));
+  if (params.has("slowBoot")) bootCache = result;
+  return result;
 };
 export const expectedNetworkingCycleId = async () => cycle.id;
 export const readAllActiveContacts = async () => contacts;
@@ -168,7 +174,7 @@ export function saveReferralFromEditor() { test.referralWrites++; return forbidd
 export const getSharedReadOwner = () => params.get("fixtureOwner") ?? "planning-qa-owner";
 export const subscribeSharedReadOwner = () => noop;
 export const readSharedView = <T,>(_: string, read: () => Promise<T>) => read();
-export const peekSharedView = () => null, peekTrackingSnapshot = () => null;
+export const peekSharedView = () => null, peekTrackingSnapshot = () => bootCache;
 
 const pass = ({ children }: { children: ReactNode }) => children;
 const noop = () => null;
