@@ -220,7 +220,7 @@ async function verify(browser, url, width) {
     if (desktop) {
       assert.equal(metrics.width, 560);
       assert(metrics.bottomGap >= 15);
-      assert.equal(metrics.pad, "8px 14px");
+      assert.equal(metrics.pad, "4px 14px");
     } else {
       const nav = await page.getByRole("navigation").boundingBox(), note = await footer.boundingBox();
       assert(note.y + note.height < nav.y);
@@ -929,8 +929,8 @@ async function verifyCompactCoverage(browser,url,width) {
     await panel.locator(".planning-goal").first().waitFor();
     const dense=await measurements();
     equalRows(dense);
-    const prior={1440:127.5,390:135.5,320:145.09375}[width];
-    assert(dense[0].height<=prior*.86);
+    const prior={1440:107.5,390:103.5,320:113.09375}[width];
+    assert(dense[0].height<=prior-8);
     console.log("PASS compact goals",width,"card",prior,"→",dense[0].height,"track",dense[0].track);
     await page.goto(base+"&compactGoals");
     const tech=card("Tecnología"), salud=card("Salud"), alimentos=card("Alimentos"), construction=card("Construcción");
@@ -1056,6 +1056,13 @@ async function checkPlanningPair(browser, url, width, height) {
       assert.deepEqual(fonts[0],fonts[1]);
       assert.equal(fonts[0][0],"16px");
       assert.deepEqual(fonts[2],width<=360?["15px",fonts[0][1]]:fonts[0]);
+      const priorityTitle=priority.getByRole("heading",{name:/Avance por prioridad/});
+      const editPriority=priority.locator(".planning-goal-manage");
+      const [titleRect,linkRect]=await Promise.all([priorityTitle.boundingBox(),editPriority.boundingBox()]);
+      assert(Math.abs(titleRect.y+titleRect.height/2-linkRect.y-linkRect.height/2)<=1);
+      assert(titleRect.x+titleRect.width<=linkRect.x+1 && linkRect.width>=44 && linkRect.height>=44);
+      assert.equal(await editPriority.getAttribute("data-fixture-destination"),"/objetivos#priorities-title");
+      assert(await priorityTitle.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       console.log("Emparejado, recomendaciones con scroll:",width,height,"tipografía",fonts.map(value=>value.join("/")).join(", "));
       if(width===1440) assert(Math.abs(height-475.14)<2);
       else assert(Math.abs(height-typicalHeight)<1);

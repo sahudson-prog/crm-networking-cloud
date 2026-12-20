@@ -16,6 +16,7 @@
   clip-path: inset(0 -100vmax);
   pointer-events: none;
 }
+.planning-goals-panel > .panel-header { align-items: center; }
 .panel.planning-goals-panel {
   --planning-bottom: 16px;
   max-height: max(var(--planning-minimum, 320px), calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));
@@ -106,7 +107,7 @@
   grid-template-columns: subgrid;
   align-content: start;
   min-width: 0;
-  padding: 8px 20px;
+  padding: 4px 20px;
   border: 1px solid var(--goal-border);
   border-radius: var(--crm-radius);
   background: color-mix(in srgb, var(--brand-cream) 62%, var(--crm-surface));
@@ -147,7 +148,7 @@
   line-height: 18px;
   white-space: nowrap;
   border-radius: 999px;
-  padding: 3px 10px;
+  padding: 2px 10px;
 }
 .planning-goal-edit { font-size: 12px; min-height: 44px; }
 .planning-count {
@@ -200,8 +201,7 @@
   gap: 4px 8px;
   font-size: 12px;
   color: var(--goal-muted);
-  margin-top: 4px;
-  min-height: 24px;
+  min-height: 22px;
 }
 .planning-temperature {
   display: inline-flex;
@@ -228,7 +228,7 @@
   .planning-goal-grid {
     overscroll-behavior-y: contain;
   }
-  .planning-goal { padding: 8px 14px; }
+  .planning-goal { padding: 4px 14px; }
   .planning-goal .progress-stack.compact .progress-track { height: 4px; }
 }
 @media (max-width: 760px) {
@@ -252,21 +252,20 @@
   .panel.planning-goals-panel { --planning-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {
-  .planning-goal { padding: 6px 12px; }
+  .planning-goal { padding: 4px 12px; }
   .planning-goal-grid { max-height: calc(3 * 140px + 2 * 8px); }
   .planning-temperature .planning-goal-badge { padding-inline: 7px; }
 }
 @media (max-width: 420px) {
   .panel.planning-goals-panel { padding-inline: 6px; }
   .planning-goal { padding-inline: 8px; }
-  .planning-goals-panel > .panel-header { flex-wrap: wrap; gap: 6px; }
+  .planning-goals-panel > .panel-header { gap: 6px; }
   .planning-goals-panel > .panel-header > div:first-child { flex: 1 0 max-content; }
   .planning-goals-panel .button.industry-review-panel-button { max-inline-size: 46%; }
 }
 @media (max-width: 760px) and (max-height: 700px) {
   .panel.planning-goals-panel { padding-block: 6px; gap: 6px; }
   .planning-goals { gap: 6px; }
-  .planning-goal { padding-block: 6px; }
 }
 
 
