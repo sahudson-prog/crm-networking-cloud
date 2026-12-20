@@ -1462,6 +1462,38 @@ async function verifyPlanningBoot(browser, url) {
   } finally { await context.close(); }
 }
 
+async function verifySharedDetailErrors(browser,url) {
+  const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  const p=await ctx.newPage(), errors=[];
+  await ctx.route("**/*",r=>{const q=r.request(),t=new URL(q.url());
+    if(t.origin===url&&q.method()==="GET"&&(pages.has(t.pathname)||assets.has(t.pathname)))return r.continue();
+    errors.push(t.href);return r.abort();});
+  p.on("pageerror",e=>errors.push(e.message));
+  const base=url+"/planificar?planificarSmoke&readonly";
+  try {
+    await p.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+    const g=p.locator(".planning-goals-panel"), coach=p.locator(".planning-recommendations-panel");
+    const detail=p.getByRole("button",{name:"Reintentar detalle",exact:true});
+    const red=g.getByRole("button",{name:/Avance por prioridad: No pudimos confirmar todos los datos de este bloque/});
+    const calendar=p.locator(".planning-week-panel").getByText("No pudimos actualizar tus citas.",{exact:true});
+    const unavailable=coach.getByText("No pudimos cargar las sugerencias.",{exact:true});
+    await p.goto(base+"&appointmentReadFailure");
+    await Promise.all([detail.waitFor(),red.waitFor(),calendar.waitFor(),unavailable.waitFor()]);
+    assert.equal(await g.getByRole("article",{name:"Construcción",exact:true}).locator(".planning-count").innerText(),"3 de 20 cafés");
+    await p.goto(base+"&planningFailure");
+    await unavailable.waitFor();
+    await g.getByRole("article",{name:"Construcción",exact:true}).waitFor();
+    assert.equal(await detail.count(),0);
+    assert.equal(await red.count(),0);
+    assert.equal(await calendar.count(),0);
+    await p.goto(base);
+    await coach.getByText("Fernanda Soto Neira",{exact:true}).waitFor();
+    assert.equal(await red.count(),0);
+    assert.deepEqual(errors,[]);
+    console.log("PASS detalle compartido reproduce las tres alertas sin perder cifras; una falla de referidos solo afecta al Coach");
+  } finally { await ctx.close(); }
+}
+
 async function verifyRuntimeBands(browser,url) {
   const active=process.argv.includes("--dev-backend");
   for (const width of [390,1440]) {
@@ -1510,6 +1542,7 @@ async function main() {
     if (planningBoot) return;
     if (fullPlanning) {
       await verifyCalendarEditOrigin(browser,url);
+      await verifySharedDetailErrors(browser,url);
       await verifyHeadhunterRadar(browser,url);
       for(const width of [320,390,850,1440]) await verifyCalendarStripControls(browser,url,width);
       await verifyCoachUrgency(browser,url);

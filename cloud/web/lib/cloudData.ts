@@ -1,7 +1,9 @@
-import { sharedCalendarBuild } from "./sharedCalendarEnvironment";
+import { devOrigin, sharedCalendarBuild } from "./sharedCalendarEnvironment";
 import { supabase } from "./supabaseClient";
 import { readSharedView } from "./indicatorReads";
 import { readCompletePages } from "./completeRead";
+import { compatibleInteractionLifecycleRead } from "./interactionSchemaCompatibility";
+import { reportReadFailure } from "./readDiagnostics";
 import { activeInteractions, CALENDAR_VISIBILITY_JOIN, withoutCancelledCalendar } from "./interactionState";
 import { buildDashboardKpis, parseLocalDate } from "./kpiCalculations";
 import { readObjectiveAssignmentsForContacts } from "./cycleObjectiveActions";
@@ -135,13 +137,18 @@ export async function readRecentInteractions(limit = 8): Promise<InteractionRow[
 
 export async function readAllInteractions(): Promise<InteractionRow[]> {
   const client = requireSupabase();
-  const data = await readCompletePages<InteractionRow>(async (from, to) => await withoutCancelledCalendar(client
+  const columns = ["id", "provider", "interaction_type", "direction", "occurred_at", "subject", "user_notes_raw",
+    "updated_at", "is_deleted", "metadata", CALENDAR_VISIBILITY_JOIN];
+  const loadPage = compatibleInteractionLifecycleRead(columns, async (projection, from: number, to: number) => await withoutCancelledCalendar(client
     .from("interactions")
-    .select(`id,provider,interaction_type,direction,occurred_at,subject,user_notes_raw,updated_at,is_deleted,metadata,${CALENDAR_VISIBILITY_JOIN}`, { count: "exact" }))
+    .select(projection.join(","), { count: "exact" }))
     .order("occurred_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: true })
-    .range(from, to));
-  return activeInteractions(data);
+    .range(from, to).returns<InteractionRow[]>(), error => {
+      if (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_SUPABASE_URL === devOrigin)
+        reportReadFailure("dashboard.interactions.legacy_lifecycle_projection", error);
+    });
+  return activeInteractions(await readCompletePages<InteractionRow>(loadPage));
 }
 
 async function countVisibleInteractions() {
