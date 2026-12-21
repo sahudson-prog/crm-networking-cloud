@@ -487,7 +487,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
             {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}
             {followUpMode && cards.pending.length > 0 && <details className="planning-followup-pending">
-              <summary>Pendientes ({cards.pending.length})</summary>
+              <summary>Otros seguimientos ({cards.pending.length})</summary>
+              <p className="planning-recommendation-feedback">Siguen abiertos, pero no están destacados esta semana.</p>
               <ul>{cards.pending.map(row)}</ul>
             </details>}</>}
   </>;
