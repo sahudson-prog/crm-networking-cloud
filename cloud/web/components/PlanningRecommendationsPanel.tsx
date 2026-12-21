@@ -569,7 +569,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       detailsOnlyExpectedUpdatedAt={editor.card.referral.updatedAt}
       referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }} onSaved={onRetry}/>}
     </Panel>
-    {agenda &&       <Panel title="Compromisos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+    {agenda &&       <Panel title="Seguimientos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
         {commitmentContent}
         {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
       </Panel>}
