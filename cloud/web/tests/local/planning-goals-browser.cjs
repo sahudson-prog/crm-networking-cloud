@@ -1847,8 +1847,21 @@ async function verifyAgendaStartTimes(browser,url,width) {
     assert(metrics.ten<firstNoon && firstNoon<metrics.afternoon);
     if(width<1000) assert((await calendar.boundingBox()).height<420);
     await noon.press("Enter");
-    await page.getByRole("dialog",{name:"Detalle de la cita"}).waitFor();
-    await page.getByRole("dialog",{name:"Detalle de la cita"}).press("Escape");
+    const popover=page.getByRole("dialog",{name:"Detalle de la cita"});
+    await popover.waitFor();
+    const compact=await popover.evaluate(el=>{
+      const title=el.querySelector(":scope > a, :scope > strong"), details=el.querySelector(":scope > p");
+      const box=el.getBoundingClientRect();
+      const button=[...el.querySelectorAll(".planning-week-event-actions button")].map(node=>{
+        const height=node.getBoundingClientRect().height, fill=getComputedStyle(node,"::before");
+        return [height,height-parseFloat(fill.top)-parseFloat(fill.bottom)];
+      });
+      return {title:getComputedStyle(title).fontSize,body:details?getComputedStyle(details).fontSize:null,button,
+        contained:box.left>=0 && box.right<=innerWidth+1};
+    });
+    assert(compact.contained && compact.title==="14px" && (compact.body===null || compact.body==="12px"));
+    assert(compact.button.length && compact.button.every(([target,paint])=>target===44 && paint===32));
+    await popover.press("Escape");
     await page.waitForFunction(label=>document.activeElement?.getAttribute("aria-label")===label, await noon.getAttribute("aria-label"));
     console.log("PASS agenda, eje de hora común y sin solapes",width,metrics);
     await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"agenda-horas-"+width+".png")});
@@ -2282,7 +2295,7 @@ async function verifyCommitmentsStack(browser,url) {
         assert(dense.delta>=150 && dense.fullyVisible);
         console.log("Agenda pares/busy",width,{sparse,dense});
         const followScroll=commitments.getByRole("region",{name:"Lista de seguimientos"});
-        await followScroll.getByText("Te falta el dato de contacto del referido.",{exact:true}).first().waitFor();
+        await followScroll.getByRole("button",{name:"Actualizar referido",exact:true}).first().waitFor();
         const follow=await followScroll.evaluate(el=>({view:el.clientHeight,full:el.scrollHeight}));
         if(width>=900) {
           assert.equal(follow.view,174);
