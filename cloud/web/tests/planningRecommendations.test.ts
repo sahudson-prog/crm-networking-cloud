@@ -305,6 +305,35 @@ test("Radar accepts a selected confirmed coffee, stays below concrete steps and 
   assert(!cards().week.some(card=>card.contact.id===hh.id));
 });
 
+test("Seguimiento R04 stays critical past 49h and 8 days, and only exact valid records close it",()=>{
+  const contacts=[contact("one")];
+  const {snapshot}=fixture(contacts);
+  const episodeAt=Date.parse(yesterday), hour=3_600_000;
+  const oldClock=episodeAt+8*24*hour;
+  const run=(at:number, list:InteractionRow[]=[], linked=true, omitted=new Set<string>())=>evaluateRecommendations(snapshot,contacts,[],list,at,
+    linked?list.map(i=>({interaction_id:i.id,contact_id:"one"})):[],omitted,true,"follow-up");
+  const [card]=run(oldClock).today;
+  for(const at of [episodeAt+49*hour,oldClock,episodeAt+90*24*hour]){
+    assert.equal(run(at).today[0].id,card.id);
+    assert.equal(run(at).today[0].urgency.attention,"critical");
+    assert.equal(planningUrgencyDetail(run(at).today[0],at),"Ya es urgente: conviene agradecer hoy.");
+  }
+  const recorded:InteractionRow={id:"thanks",provider:"app",interaction_type:"email",direction:"outbound",
+    occurred_at:new Date(oldClock-1000).toISOString(),subject:"Editable",metadata:{coach_thank_you_episode:card.id}};
+  assert.equal(run(oldClock,[recorded]).today.length,0);
+  assert.equal(run(oldClock,[recorded,recorded]).today.length,0);
+  assert.equal(run(oldClock,[recorded],false).today.length,1);
+  for(const other of [{...recorded,metadata:{},subject:"Agradecimiento por el café"}, {...recorded,provider:"icalendar"},
+    {...recorded,direction:"internal"}, {...recorded,direction:"unknown"}, {...recorded,is_deleted:true},
+    {...recorded,metadata:{...recorded.metadata,dismissed:true}}, {...recorded,occurred_at:yesterday},
+    {...recorded,metadata:{coach_thank_you_episode:card.id+":other"}}] as InteractionRow[]){
+    assert.equal(run(oldClock,[other]).today.length,1);
+  }
+  assert.equal(run(oldClock,[],true,new Set([card.id])).today.length,0);
+  snapshot.cycle!.started_at=new Date(episodeAt+1).toISOString();
+  assert.equal(run(oldClock).today.length,0);
+});
+
 test("Seguimiento keeps time groups first, then orders by type and oldest source",()=>{
   const contacts=[contact("ref-joven","Agradecimiento enviado"),contact("ref-antiguo","Agradecimiento enviado"),
     contact("gracias-critica"),contact("gracias-joven"),contact("gracias-semana"),
@@ -320,11 +349,11 @@ test("Seguimiento keeps time groups first, then orders by type and oldest source
   const radar={id:"radar-proof",interaction_type:"email",occurred_at:ago(40*24),direction:"outbound",subject:null} as const;
   const results=evaluateRecommendations(snapshot,contacts,referrals,[radar],now,[{interaction_id:radar.id,contact_id:"radar"}],new Set(),true,"follow-up");
   assert.deepEqual(results.today.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
-    ["thank","gracias-critica","critical"],["thank","gracias-joven","neutral"]
+    ["thank","gracias-semana","critical"],["thank","gracias-critica","critical"],["thank","gracias-joven","neutral"]
   ]);
   assert.deepEqual(results.week.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
     ["referral","ref-antiguo","neutral"],["referral","ref-joven","neutral"],
-    ["thank","gracias-semana","neutral"],["radar","radar","neutral"]
+    ["radar","radar","neutral"]
   ]);
   const [older,newer]=results.week;
   assert.deepEqual([{...older,at:NaN},newer].sort(compareFollowUpRecommendations).map(x=>x.contact.id),["ref-joven","ref-antiguo"]);
@@ -342,10 +371,15 @@ test("Seguimiento: same-contact Hoy beats Semana; within Semana the oldest refer
   assert.equal(recent.week.length,0);
   coffeeHistory.interactions[0].occurred_at="2026-12-16T16:00:00Z";
   const newView=run([newer,tie,old]);
-  assert.equal(newView.today.length,0);
-  assert.deepEqual(newView.week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-a"]);
-  const resolved=run([{...old,referredEmail:"ok@example.com"},tie,newer]);
-  assert.deepEqual(resolved.week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-b"]);
-  assert.equal(run([]).week[0].kind,"thank");
+  assert.equal(newView.today[0].kind,"thank");
+  assert.equal(newView.week.length,0);
+  const done = { id:"registered-thanks", provider:"app", interaction_type:"email", direction:"outbound",
+    occurred_at:new Date(now-1000).toISOString(), subject:"Editable",
+    metadata:{coach_thank_you_episode:newView.today[0].id} } as const;
+  const resolve=(refs:PlanningReferral[])=>evaluateRecommendations(snapshot,contacts,refs,[done],now,
+    [{interaction_id:done.id,contact_id:"ambos"}],new Set(),true,"follow-up");
+  assert.deepEqual(resolve([newer,tie,old]).week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-a"]);
+  assert.deepEqual(resolve([{...old,referredEmail:"ok@example.com"},tie,newer]).week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-b"]);
+  assert.equal(run([]).today[0].kind,"thank");
   assert.deepEqual(run([old,newer],"legacy").week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-c"]);
 });

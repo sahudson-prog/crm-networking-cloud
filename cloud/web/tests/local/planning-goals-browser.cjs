@@ -827,7 +827,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await weekCard.getByRole("button",{name:/Omitir sugerencia/}).count(),1);
     await page.goto(route+"&newerOutbound");
     await weekCard.getByRole("button",{name:"Actualizar referido",exact:true}).waitFor();
-    assert.equal(await todayCard.count(),0);
+    await todayCard.waitFor();
 
     await page.goto(route);
     await recommendations.getByRole("button",{name:/Omitir sugerencia para Fernanda/}).click();
@@ -1064,7 +1064,7 @@ async function verifyCoachUrgency(browser,url) {
       ["neutral","Hoy","neutral","Hoy tuviste un café; agradécele y menciona algo que te sirvió."],
       ["approaching","Hoy","approaching","Ayer tuviste un café; agradécele pronto y menciona algo que te sirvió."],
       ["critical","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy y menciona algo que te sirvió."],
-      ["week","Esta semana","neutral","Hace 2 días tuviste un café; agradécele y retoma algo de lo que conversaron."]
+      ["week","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy y menciona algo que te sirvió."]
     ]) {
       await page.goto(url+"/planificar?planificarSmoke&coffeeTone="+tone);
       const group=panel.getByRole("region",{name:surface,exact:true});
@@ -1080,10 +1080,9 @@ async function verifyCoachUrgency(browser,url) {
       assert.equal(await ref.getByRole("button").count(),0);
       const trigger=prefix.getByRole("button");
       const popup=page.getByRole("dialog",{name:"Urgencia del agradecimiento"});
-      if(tone==="week") assert.equal(await trigger.count(),0);
-      else {
+      {
         const height=(await coffee.boundingBox()).height;
-        const hint=tone==="critical" ? "Ya es urgente: conviene agradecer hoy."
+        const hint=expected==="critical" ? "Ya es urgente: conviene agradecer hoy."
           : "Pasa a urgente en "+(tone==="neutral"?"24":"12")+" h.";
         assert.equal(await trigger.evaluate(el=>getComputedStyle(el).textDecorationLine),"none");
         assert.equal(await trigger.evaluate(el=>getComputedStyle(el).color),"rgb(24, 34, 48)");
@@ -1114,7 +1113,23 @@ async function verifyCoachUrgency(browser,url) {
         console.log("Prefijo Coach",expected,"contraste",ratio.toFixed(2)+":1");
       }
     }
+    await page.goto(url+"/planificar?planificarSmoke&coffeeTone=week&recordThanks");
+    const late=panel.getByRole("region",{name:"Hoy",exact:true}).locator(".planning-followup-row").filter({hasText:"Fernanda Soto Neira"});
+    await late.getByRole("button",{name:"Registrar",exact:true}).click();
+    const editor=page.getByRole("dialog",{name:/Registrar interacci.n/});
+    const save=editor.getByRole("button",{name:"Registrar agradecimiento",exact:true});
+    await save.click();
+    await editor.getByText("Error de guardado simulado").waitFor();
+    assert.equal(await late.count(),1);
+    const captured=await page.evaluate(()=>window.goalTest.thankAttempt);
+    assert.equal(captured.contactId,"qa-fernanda");
+    assert.equal(captured.direction,"outbound");
+    assert.match(captured.episodeId,/^thank:qa-fernanda:qa-date-fernanda:/);
+    await save.click();
+    await editor.waitFor({state:"hidden"});
+    await late.waitFor({state:"hidden"});
     assert.deepEqual(errors,[]);
+    console.log("PASS Coach: registrar agradecimiento del episodio, error mantiene la tarjeta, guardar confirma.");
     console.log("PASS Coach: fondos amarillo/rosado, contraste, foco, toque y señales no basadas solo en color");
   } finally { await context.close(); }
 }

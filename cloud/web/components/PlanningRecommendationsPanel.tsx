@@ -567,7 +567,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         {currentPage && <button type="button" className="planning-invite-next" onClick={collapseInvitePages}>Ver menos</button>}
         {hasNext && <button type="button" className="planning-invite-next" onClick={appendInvitePage}>Ver más</button>}
       </div>}
-    {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"} open
+    {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"}
+      thankYou={followUpMode ? { episodeId: thanks.id, coffeeAt: thanks.when } : undefined} open
       onClose={() => { setThanks(null); returnFocus(); }} onSaved={onRetry}/>}
     {editor && <ReferralEditorDialog open contacts={[]} referral={editor.card.referral}
       detailsOnlyExpectedUpdatedAt={editor.card.referral.updatedAt}

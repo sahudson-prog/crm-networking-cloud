@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { Panel } from "../../components/ui/Panel";
 import { coffee, trackingFixture } from "../trackingFixtures";
 import { defaultCoffeeGoal, planningDevelopmentBands } from "../../lib/planningCoffeeGoals";
-import type { ContactRow, ProductObjectiveType } from "../../lib/readModel";
+import type { ContactRow, InteractionRow, ProductObjectiveType } from "../../lib/readModel";
 import { buildTracking, validateTrackingSnapshot, type TrackingSnapshot } from "../../lib/trackingModel";
 export { devOrigin } from "../../lib/sharedCalendarEnvironment.ts";
 export { NETWORKING_STATUSES } from "../../lib/networkingStatuses";
@@ -187,7 +187,8 @@ const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.ge
     : c.id === "qa-matias" && params.has("noReferrerChannel") ? [{phone:"123"}] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
 const bootRead = { hold: params.has("slowBoot"), waits: [] as Array<() => void>, reject: false };
 let bootCache: TrackingSnapshot | null = null;
-const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0, bootRead, refresh: notifyNetworkingDataChanged };
+const syntheticThanks: Array<{row:InteractionRow;contact_id:string}> = [];
+const test = { thankAttempt: null as {episodeId:string;coffeeAt:string;contactId:string;direction:string} | null, reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0, bootRead, refresh: notifyNetworkingDataChanged };
 Object.assign(window, { goalTest: test });
 
 export const expectedNetworkingContext = async () => ({ cycleId: test.stale ? "different" : cycle.id, token: "snapshot" });
@@ -225,10 +226,12 @@ export const readAllInteractions = async () => {
   const origin = params.get("appointmentOrigin");
   const items = source.interactions.map(item => item.id === "qa-date-julia" ? { ...item,
     provider: origin === "shared" ? "shared_calendar" : origin === "unknown" ? null : "app" } : item.id.startsWith("qa-invite-") ? { ...item, direction: "outbound" } : item);
+  if (syntheticThanks.length) items.push(...syntheticThanks.map(value=>value.row));
   if (params.has("headhunterRadar")) return [...items, radarCommunication];
   return params.has("newerOutbound") ? [...items, { id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : items;
 };
-export const readInteractionParticipants = async () => params.has("headhunterRadar")
+export const readInteractionParticipants = async () => syntheticThanks.length
+  ? [...source.participants,...syntheticThanks.map(value=>({interaction_id:value.row.id,contact_id:value.contact_id}))] : params.has("headhunterRadar")
   ? [...source.participants, { interaction_id: radarCommunication.id, contact_id:"qa-radar" }] : params.has("newerOutbound") ? [...source.participants,{ interaction_id:"later-mail",contact_id:"qa-fernanda" }] : source.participants;
 export const readExternalSourcesForInteractions = async () => [];
 export const readDashboardReferrals = async () => [];
@@ -275,7 +278,20 @@ export async function saveContactFromEditor(input: { displayName: string; compan
     contact_phones: input.phones.map(phone=>({phone})), contact_objective_assignments: [] });
   return { contactId };
 }
-export function saveInteractionFromEditor() { test.interactionWrites++; return forbidden(); }
+export async function saveInteractionFromEditor(input: {
+  thankYou?: {episodeId:string;coffeeAt:string};contactId:string;occurredAt:string;
+  direction:InteractionRow["direction"];interactionType:InteractionRow["interaction_type"];
+}) {
+  test.interactionWrites++;
+  if (!params.has("recordThanks") || !input.thankYou || !input.direction) return forbidden();
+  test.thankAttempt = {...input.thankYou,contactId:input.contactId,direction:input.direction};
+  if (test.interactionWrites === 1) throw Error("Error de guardado simulado");
+  const id="qa-registered-thank-you";
+  syntheticThanks.push({row:{id,provider:"app",occurred_at:input.occurredAt,interaction_type:input.interactionType,
+    direction:input.direction,subject:"Título editable",metadata:{coach_thank_you_episode:input.thankYou.episodeId}},contact_id:input.contactId});
+  notifyNetworkingDataChanged();
+  return {interactionId:id};
+}
 export function saveReferralFromEditor() { test.referralWrites++; return forbidden(); }
 
 export const getSharedReadOwner = () => params.get("fixtureOwner") ?? "planning-qa-owner";

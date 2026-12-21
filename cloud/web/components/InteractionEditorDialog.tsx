@@ -16,6 +16,7 @@ type InteractionEditorDialogProps = {
   lastInteractionAt?: string | null;
   interaction?: InteractionRow | null; coffeePreset?: boolean; coffeeDay?: string | null;
   thanksType?: "email" | "message";
+  thankYou?: { episodeId: string; coffeeAt: string };
   focusOnOpen?: boolean;
   open: boolean;
   onClose: () => void;
@@ -41,7 +42,7 @@ const INTERACTION_ICONS: Record<InteractionRow["interaction_type"], IconName> = 
 };
 const INTERACTION_ORDER = ["message", "call", "manual", "email", "calendar"] as const;
 
-export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, coffeeDay, thanksType, focusOnOpen = false, open, onClose, onSaved }: InteractionEditorDialogProps) {
+export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, coffeeDay, thanksType, thankYou, focusOnOpen = false, open, onClose, onSaved }: InteractionEditorDialogProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (open && focusOnOpen) closeButton.current?.focus(); }, [open, focusOnOpen]);
   const [interactionType, setInteractionType] = useState<InteractionRow["interaction_type"]>("message");
@@ -125,7 +126,8 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
           : interaction?.occurred_at && occurredAt === formatDateTimeLocal(interaction.occurred_at) ? interaction.occurred_at : occurredAt,
         subject,
         userNotesRaw: notes,
-        source: interaction ? "contact_profile_edit" : "contact_profile_create"
+        source: thankYou ? "coach_register_thank_you" : interaction ? "contact_profile_edit" : "contact_profile_create",
+        ...(thankYou && { thankYou })
       });
       onSaved?.();
       onClose();
@@ -280,7 +282,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
             <div className="interaction-save-actions">
               <Button disabled={saving || deleting} onClick={onClose}>Cancelar</Button>
               <Button disabled={!canSave} onClick={save} tone="primary">
-                {saving ? "Guardando..." : interaction ? "Guardar cambios" : "Registrar interacción"}
+                {saving ? "Guardando..." : interaction ? "Guardar cambios" : thankYou ? "Registrar agradecimiento" : "Registrar interacción"}
               </Button>
             </div>
           )}

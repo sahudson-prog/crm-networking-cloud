@@ -31,19 +31,19 @@ type Urgency =
   | { level: "week"; reason: "coffee_followup" | "referral_missing_channel" | "headhunter_radar"; attention: "neutral" };
 
 export type PlanningRecommendation = { urgency: Urgency; importance: Importance } & (
-  | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; email?: string; whatsapp?: string }
+  | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; persistent?: boolean; email?: string; whatsapp?: string }
   | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; at: number; count: number }
   | { kind: "radar"; id: string; contact: ContactRow; at: number; email?: string; whatsapp?: string }
 );
 
-function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number, now: number): Urgency | null {
+function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number, now: number, persistent = false): Urgency | null {
   const age = now - at;
   if (!Number.isFinite(age) || age < 0) return null;
   if (kind === "radar") return age >= radarWaitingPeriod ? { level: "week", reason: "headhunter_radar", attention: "neutral" } : null;
   if (kind === "referral") {
     return age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel", attention: "neutral" } : null;
   }
-  if (age <= freshCoffeeWindow) {
+  if (persistent || age <= freshCoffeeWindow) {
     const attention = age >= criticalCoffeeWindow ? "critical" : age >= approachingCoffeeWindow ? "approaching" : "neutral";
     return { level: "today", reason: "fresh_coffee", attention };
   }
@@ -89,7 +89,7 @@ export function planningElapsedLabel(at: number, now: number, zone = planningDef
 export function planningUrgencyDetail(card: PlanningRecommendation, now: number): string | null {
   if (card.kind !== "thank" || card.urgency.level !== "today") return null;
   const age = now - card.at;
-  if (!Number.isFinite(age) || age < 0 || age > freshCoffeeWindow) return null;
+  if (!Number.isFinite(age) || age < 0 || (!card.persistent && age > freshCoffeeWindow)) return null;
   if (age >= criticalCoffeeWindow) return "Ya es urgente: conviene agradecer hoy.";
   const remaining = criticalCoffeeWindow - age;
   const minutes = Math.ceil(remaining / 60_000);
@@ -177,6 +177,8 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     meetingsByContact.set(participant.contact_id, ids);
   }
   const latestMessages = new Map<string, number>();
+  const recordedThanks = new Map<string, number>();
+  const persistent = ordering === "follow-up";
   const latestRadarProof = new Map<string, number>();
   const latestUncertainTouch = new Map<string, number>();
   const futureCalendarIds = new Set<string>();
@@ -197,6 +199,11 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     const historical = historyById.get(item.id);
     if (item.is_deleted || historical?.is_deleted || historical?.metadata?.deleted || historical?.metadata?.dismissed
       || !Number.isFinite(proofTime) || proofTime > now) continue;
+    const completion = item.metadata?.coach_thank_you_episode;
+    if (persistent && item.provider === "app" && item.direction === "outbound" && typeof completion === "string"
+      && completion.startsWith("thank:" + participant.contact_id + ":")) {
+      recordedThanks.set(completion, Math.max(recordedThanks.get(completion) ?? -Infinity, proofTime));
+    }
     const radar = item.direction === "inbound" || item.direction === "outbound" ? latestRadarProof : latestUncertainTouch;
     radar.set(participant.contact_id, Math.max(radar.get(participant.contact_id) ?? -Infinity, proofTime));
   }
@@ -228,14 +235,16 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       const recordedEnd = temporal?.end?.instant;
       const end = !temporal?.end?.ambiguity && typeof recordedEnd === "string" ? instant(recordedEnd) : NaN;
       const { email, whatsapp } = planningContactChannels(contact);
-      const urgency = recommendationUrgency("thank", at, now);
+      const episodeId = "thank:" + id + ":" + appointmentId + ":" + transition?.id;
+      const urgency = recommendationUrgency("thank", at, now, persistent);
       if (urgency && meeting?.occurred_at && coffeeEligibility(meeting, sourcesByInteraction.get(meeting.id) ?? []) === "valid"
         && !temporal?.allDay && /^\d{4}-\d{2}-\d{2}T/i.test(meeting.occurred_at)
         && at >= start && at < now
         && (!Number.isFinite(end) || (end <= now && end <= marked))
         && transition?.next_status === status && marked >= at && marked <= now
-        && (latestMessages.get(id) ?? -Infinity) <= at && (email || whatsapp)) {
-        thank = { kind: "thank", id: "thank:" + id + ":" + meeting.id + ":" + transition.id, contact, urgency, importance, at, when: meeting.occurred_at, email, whatsapp };
+        && (persistent ? recordedThanks.get(episodeId) ?? -Infinity : latestMessages.get(id) ?? -Infinity) <= at
+        && (email || whatsapp)) {
+        thank = { kind: "thank", id: episodeId, contact, urgency, importance, at, when: meeting.occurred_at, persistent, email, whatsapp };
         if (omitted.has(thank.id)) thank = undefined;
         if (thank && urgency.level === "today") {
           today.push(thank);
