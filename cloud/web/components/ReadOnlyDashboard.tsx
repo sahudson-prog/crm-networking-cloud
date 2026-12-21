@@ -43,7 +43,11 @@ const planningOmissionDevClient = process.env.NODE_ENV === "development"
   && process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV === "1"
   && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://wwlbxrdnrojqkhdxkzdx.supabase.co" ? supabase : null;
 const planningOmissionPersistence: PlanningOmissionTransport | undefined = planningOmissionDevClient ? {
-  read: scope => readPlanningOmissions(planningOmissionDevClient, scope),
+  read: async scope => {
+    const rows = await readPlanningOmissions(planningOmissionDevClient, scope);
+    console.debug("[Planificar DEV] GET user_settings confirmado (cuenta y prefijo de omisiones)");
+    return rows;
+  },
   write: (scope, episode, state, previous) => writePlanningOmission(planningOmissionDevClient, scope, episode, state, previous),
 } : undefined;
 

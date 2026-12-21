@@ -620,7 +620,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     </button> : undefined} icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
     {onlyUpcoming && owner && dialogScope === omittedDialogOwner && omissionHistory && <ImportDialogFrame title="Candidatos omitidos" compact onClose={closeOmitted} closeLabel="Cerrar candidatos omitidos">
       <div ref={omittedDialog} className="planning-omitted-body">
-        {accountEnabled ? omissionError : <p className="meta">Los candidatos omitidos se guardan en este navegador.</p>}
+        {accountEnabled ? <><p className="meta">Las omisiones se guardan en tu cuenta.</p>{omissionError}</> : <p className="meta">Los candidatos omitidos se guardan en este navegador.</p>}
         {omissionHistory.size === 0 && <p>No tienes candidatos omitidos.</p>}
         {!!omittedContacts.length && <ul>{omittedContacts.map(contact => <li key={contact.id}>
           <span>{contact.display_name}</span>
@@ -716,7 +716,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         </div>
         {owner && followUpOmittedOwner === dialogScope && followUpOmissions && <ImportDialogFrame title="Seguimientos omitidos" compact onClose={closeFollowUpOmitted} closeLabel="Cerrar seguimientos omitidos">
           <div ref={followUpOmittedBody} className="planning-omitted-body">
-            {accountEnabled ? omissionError : <p className="meta">Los seguimientos omitidos se guardan en este navegador.</p>}
+            {accountEnabled ? <><p className="meta">Las omisiones se guardan en tu cuenta.</p>{omissionError}</> : <p className="meta">Los seguimientos omitidos se guardan en este navegador.</p>}
             {!followUpOmissions.length && <p>No tienes seguimientos omitidos.</p>}
             {!!followUpOmittedRows.length && <ul>{followUpOmittedRows.map(row => <li key={row.id}>
               <span>{row.name}<small className="planning-omitted-context">{row.label}</small></span>
