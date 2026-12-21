@@ -135,6 +135,9 @@ if (planningSmoke) {
       source.participants.push({ interaction_id: id + "-touch", contact_id: id });
     }
   }
+  if (params.has("busyAgenda")) {
+    for (let i=0; i<9; i++) coffee(source,"qa-busy-"+i, new Date(now+i*60000).toISOString(), "qa-fernanda");
+  }
   if (params.has("agendaTimes")) {
     for (const [id, date, contact] of [
       ["timeline-ten", "2026-10-27T13:00:00Z", "qa-fernanda"],

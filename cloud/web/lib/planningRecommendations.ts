@@ -15,6 +15,10 @@ const referralFollowupWindow = 14 * day;
 const radarWaitingPeriod = 35 * day;
 const planLimits = { today: 3, week: 4 } as const;
 
+export function limitPlanningRecommendations<T>(cards: { today: T[]; week: T[] }) {
+  return { today: cards.today.slice(0, planLimits.today), week: cards.week.slice(0, planLimits.week) };
+}
+
 export type PlanningReferral = ContactReferralRow & { createdAt: string; updatedAt?: string };
 type Importance = {
   level: "high" | "medium" | "base";

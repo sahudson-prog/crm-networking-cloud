@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
-import { hasReferralChannel, planningContactChannels, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { hasReferralChannel, limitPlanningRecommendations, planningContactChannels, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { planningFutureCoffeeFilters, type FutureCoffeeType } from "../lib/planningFutureCoffeeFilters";
 import { planningFutureInvites, type FutureCoffeeInvite } from "../lib/planningFutureInvites";
 import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "../lib/planningFutureCoffee";
@@ -31,6 +31,7 @@ type Props = {
   calendarBusy: boolean; calendarFailed: boolean;
   linkedReferrals: LinkedPlanningReferral[] | null; linkedBusy: boolean;
   onlyUpcoming?: boolean;
+  agenda?: ReactNode;
   weeklyCapacity?: number | "past" | null;
   weekMonday?: string | null;
   onNextWeek?: () => void;
@@ -114,7 +115,7 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, weeklyCapacity, weekMonday, detailsOwner, onNextWeek }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, agenda, weeklyCapacity, weekMonday, detailsOwner, onNextWeek }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
   const activeTab = onlyUpcoming ? "upcoming" : tab;
   const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
@@ -133,6 +134,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const [pending, setPending] = useState(false);
   const [exposures, setExposures] = useState<{ key: string; entries: Exposures } | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [commitmentAnnouncement, setCommitmentAnnouncement] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
   const omittedToggle = useRef<HTMLButtonElement | null>(null);
   const omittedDialog = useRef<HTMLDivElement | null>(null);
@@ -235,16 +237,28 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
     catch { /* In-memory only if this browser blocks localStorage. */ }
     setOmissions({ owner: scoped.owner, entries });
-    setAnnouncement("Se omitió esta sugerencia en este navegador.");
-    const panel = button.closest(".planning-recommendations-panel");
+    (agenda && card.kind !== "invite" ? setCommitmentAnnouncement : setAnnouncement)("Se omitió esta sugerencia en este navegador.");
+    const panel = button.closest(".planning-recommendations-panel, .planning-commitments-panel");
     requestAnimationFrame(() => {
       const next = [...(panel?.querySelectorAll<HTMLElement>(".planning-recommendation-primary:not([disabled])") ?? [])].find(el => el.getClientRects().length);
       (next ?? panel?.querySelector<HTMLElement>(".planning-recommendation-feedback[role=status]"))?.focus();
     });
   }
 
-  const cards = !busy && !failed && snapshot && details && referrals
-    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted) : null;
+  const allCommitments = useMemo(() => !busy && !failed && snapshot && details && referrals
+    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false)
+    : null, [busy, failed, snapshot, details, referrals, now]);
+  const cards = useMemo(() => {
+    if (!allCommitments || !snapshot || !details || !referrals) return null;
+    // Omitting a commitment can expose an alternative for the same person;
+    // preserve that behavior, while suggestions still exclude all eligible commitments.
+    if ([...omitted].some(id => !id.startsWith("invite:"))) {
+      return planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted);
+    }
+    return limitPlanningRecommendations(allCommitments);
+  }, [allCommitments, snapshot, details, referrals, now, omitted]);
+  const committedPeople = useMemo(() => new Set(allCommitments ? [...allCommitments.today, ...allCommitments.week].map(card => card.contact.id) : []),
+    [allCommitments]);
   const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
     ? planningFutureCoffeeEvidence(snapshot, now) : null, [calendarBusy, calendarFailed, snapshot, now]);
   const [lastFuture, setLastFuture] = useState<{ owner: string; data: NonNullable<typeof freshFuture> } | null>(null);
@@ -265,12 +279,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const inviteOptions = useMemo(() => {
     if (busy || failed || linkedBusy || !snapshot || !details || !referrals || !linkedReferrals
       || (owner && (!scoped || exposureKey && !scopedExposures))) return null;
-    const { today, week } = planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false);
-    const commitments = new Set([...today, ...week].map(card => card.contact.id));
     return planningFutureInvites({ snapshot, contacts: details.contacts, interactions: details.interactions, now,
       referrals: linkedReferrals, eligibleContactIds: futureContactIds, eligibleObjectiveIds: futureObjectiveIds,
-      commitments, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming, planificarBatch: onlyUpcoming ? batchSize ?? 0 : undefined });
-  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming, batchSize]);
+      commitments: committedPeople, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming, planificarBatch: onlyUpcoming ? batchSize ?? 0 : undefined });
+  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming, batchSize, committedPeople]);
   const pageKey = onlyUpcoming ? JSON.stringify([owner, snapshot?.cycle?.id, weekMonday, weeklyCapacity]) : null;
   const [paging, setPaging] = useState<{ key: string; limit: number; added: readonly string[] } | null>(null);
   const currentPage = pageKey && paging?.key === pageKey ? paging : null;
@@ -384,24 +396,24 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     if (pending) return;
     opener.current = button;
     setPending(true);
-    setAnnouncement("");
+    (agenda ? setCommitmentAnnouncement : setAnnouncement)("");
     try {
       const [referral, contacts] = await Promise.all([readPlanningReferral(card.referral.id, card.contact.id), readAllActiveContacts(true)]);
       if (!referral?.updatedAt || hasReferralChannel(referral)) {
-        setAnnouncement("Este referido ya no está pendiente.");
+        (agenda ? setCommitmentAnnouncement : setAnnouncement)("Este referido ya no está pendiente.");
         onRetry();
         return;
       }
       const currentReferrer = contacts.find(contact => contact.id === card.contact.id);
       if (!currentReferrer?.is_active || !currentReferrer.networking_focus
         || !["Cita concretada", "Agradecimiento enviado"].includes(currentReferrer.networking_status)) {
-        setAnnouncement("Este referido ya no está pendiente.");
+        (agenda ? setCommitmentAnnouncement : setAnnouncement)("Este referido ya no está pendiente.");
         onRetry();
         return;
       }
       setEditor({ card: { ...card, contact: currentReferrer, referral } });
     } catch {
-      setAnnouncement("No pudimos abrir el referido. Intenta de nuevo.");
+      (agenda ? setCommitmentAnnouncement : setAnnouncement)("No pudimos abrir el referido. Intenta de nuevo.");
     } finally { setPending(false); }
   }
 
@@ -461,7 +473,17 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const commitCount = cards ? cards.today.length + cards.week.length : null;
   const countBadge = (count: number | null) => count === null ? null
     : <span className="planning-coach-count">{count}</span>;
-  return <Panel title={onlyUpcoming ? "Candidatos para cafés" : "Recomendaciones del Coach"} className="planning-recommendations-panel"
+  const commitmentContent = <>
+        {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
+          : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
+          : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
+            {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
+          : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
+            {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
+  </>;
+  return <>
+    {agenda}
+    <Panel title={onlyUpcoming ? "Candidatos para cafés" : "Recomendaciones del Coach"} className="planning-recommendations-panel"
     headerAction={onlyUpcoming ? <button ref={omittedToggle} type="button" className="planning-omitted-trigger" aria-haspopup="dialog"
       disabled={!omissionHistory} onClick={() => { if (owner) { setRestoreFeedback(""); setOmittedDialogOwner(owner); } }}>
       {omissionHistory ? "Omitidos (" + omissionHistory.size + ")" : "Omitidos"}
@@ -490,12 +512,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       <div className="planning-recommendations-content">
         {!onlyUpcoming && <div className="planning-coach-tab-panel" hidden={activeTab !== "commitments"} role="tabpanel"
           id={tabId + "-commitments-panel"} aria-labelledby={tabId + "-commitments"}>
-        {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
-          : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
-          : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
-            {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
-          : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
-            {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
+        {commitmentContent}
         </div>}
         <div className="planning-coach-tab-panel planning-future-panel" hidden={activeTab !== "upcoming"} role={onlyUpcoming ? undefined : "tabpanel"}
           id={onlyUpcoming ? undefined : tabId + "-upcoming-panel"} aria-labelledby={onlyUpcoming ? undefined : tabId + "-upcoming"}>
@@ -551,5 +568,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     {editor && <ReferralEditorDialog open contacts={[]} referral={editor.card.referral}
       detailsOnlyExpectedUpdatedAt={editor.card.referral.updatedAt}
       referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }} onSaved={onRetry}/>}
-  </Panel>;
+    </Panel>
+    {agenda &&       <Panel title="Compromisos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+        {commitmentContent}
+        {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
+      </Panel>}
+  </>;
 }

@@ -104,14 +104,18 @@ button.planning-week-date:hover { background: var(--brand-cream); }
   .planning-layout--agenda .planning-week-create { margin-inline-start: auto; }
 }
 @container planificar (min-width: 875px) {
-  .planning-layout--agenda { grid-template-columns: minmax(0, 1.63fr) minmax(360px, 1fr); align-items: stretch; }
-  .planning-layout--agenda > .panel { block-size: clamp(470px, 61dvh, 640px); }
-  .planning-layout--agenda .planning-week-panel { display: flex; flex-direction: column; }
-  .planning-layout--agenda .planning-week-panel > .panel-header { flex: none; }
-  .planning-layout--agenda .planning-week-viewport { flex: 1; display: grid; min-block-size: 0; }
-  .planning-layout--agenda .planning-week-scroll { min-block-size: 0; }
-  .planning-layout--agenda .planning-week-days { min-block-size: 100%; }
-  .planning-layout--agenda .planning-week-events[data-many] { max-block-size: none; }
+  .planning-layout--agenda {
+    grid-template-columns: minmax(0, 1.63fr) minmax(360px, 1fr);
+    grid-template-rows: max-content minmax(0, 1fr);
+    grid-template-areas: "agenda candidates" "commitments candidates";
+    align-items: start;
+  }
+  .planning-layout--agenda > .planning-week-panel { grid-area: agenda; }
+  .planning-layout--agenda > .planning-commitments-panel { grid-area: commitments; }
+  .planning-layout--agenda > .planning-recommendations-panel {
+    grid-area: candidates; block-size: clamp(470px, 61dvh, 640px);
+  }
+
 }
 
 .planning-layout--agenda .planning-week-days[data-timeline] .planning-week-events {
@@ -127,9 +131,10 @@ button.planning-week-date:hover { background: var(--brand-cream); }
   inset-block-start: calc(var(--agenda-mobile-offset) + 2px);
 }
 @container planificar (width < 875px) {
-  .planning-layout--agenda .planning-week-scroll { max-block-size: 270px; }
+  .planning-layout--agenda .planning-week-scroll { max-block-size: 184px; }
 }
 @container planificar (min-width: 875px) {
+  .planning-layout--agenda .planning-week-scroll { max-block-size: 200px; }
   .planning-layout--agenda .planning-week-days[data-timeline] .planning-week-events {
     min-block-size: calc(var(--agenda-desktop-extent) + 4px);
   }

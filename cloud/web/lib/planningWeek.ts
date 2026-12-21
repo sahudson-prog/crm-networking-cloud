@@ -70,7 +70,7 @@ export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interac
 /** Shared local-time axis. A block's size is for legibility, not appointment duration. */
 export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>["days"], zone: string) {
   const block = 44, step = block + 4;
-  let earliest = 8 * 60, latest = 19 * 60, untimedLanes = 0, hasTime = false;
+  let earliest = 8 * 60, latest = 19 * 60, untimedLanes = 0;
   const minutes = (at: number) => {
     const [hour, minute, second] = localDateTimeValue(new Date(at), zone).slice(11).split(":").map(Number);
     return hour * 60 + minute + (second || 0) / 60;
@@ -79,7 +79,6 @@ export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>
     untimedLanes = Math.max(untimedLanes, day.events.filter(event => event.dayOnly).length);
     for (const event of day.events) {
       if (event.dayOnly) continue;
-      hasTime = true;
       const start = minutes(event.at);
       earliest = Math.min(earliest, Math.floor(start / 60) * 60);
       latest = Math.max(latest, Math.ceil(start / 60) * 60);
@@ -88,7 +87,7 @@ export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>
   const untimed = untimedLanes * step;
   const positions = (band: number) => {
     const offsets = new Map<string, number>();
-    let extent = untimed + (hasTime ? band + block : 0);
+    let extent = untimed;
     for (const day of days) {
       let nextTime = untimed, lane = 0;
       for (const event of day.events) {
@@ -100,5 +99,5 @@ export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>
     }
     return { offsets, extent };
   };
-  return { mobile: positions(140), desktop: positions(338) };
+  return { mobile: positions(64), desktop: positions(72) };
 }

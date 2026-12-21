@@ -1047,7 +1047,7 @@ async function verifyCoachUrgency(browser,url) {
   const page=await context.newPage();
   page.on("pageerror",error=>errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
-  const panel=page.locator(".planning-recommendations-panel");
+  const panel=page.locator(".planning-commitments-panel");
   const contrast = node => node.evaluate(el=>{
     const li=el.closest(".planning-recommendation");
     const a=document.createElement("canvas"); a.width=a.height=1;
@@ -1594,9 +1594,9 @@ async function verifyFutureCoach(browser,url,width) {
     });
     if(width>=1000){
       assert(Math.abs(layout.left.y-layout.right.y)<=1);
-      assert(Math.abs(layout.left.height-layout.right.height)<=1);
+      assert(layout.left.height<layout.right.height && layout.left.height<330);
       assert(layout.left.x+layout.left.width<=layout.right.x && layout.right.width>=360);
-      assert(layout.dayHeight>=300);
+      assert(layout.dayHeight>=94 && layout.dayHeight<=200);
     } else {
       assert(Math.abs(layout.left.x-layout.right.x)<=1 && layout.left.bottom<=layout.right.y);
       assert(layout.left.height<400);
@@ -1633,7 +1633,7 @@ async function verifyFutureCoach(browser,url,width) {
     assert(eventStyle.twoLines && eventStyle.height>=44 && eventStyle.fill!=="rgba(0, 0, 0, 0)");
     assert.equal(eventStyle.font,"11.5px");
     assert.match(await event.getAttribute("aria-label"),/Orellana|Soto|Mardones/);
-    assert.equal(await panel.locator(".planning-recommendation-name").first().evaluate(el=>getComputedStyle(el).fontSize),"14px");
+    assert.equal(await panel.locator(".planning-recommendation-name").first().evaluate(el=>getComputedStyle(el).fontSize),"13px");
     console.log("Planificar agenda + Próximos",width,layout);
     const surfaces=await page.evaluate(()=>{
       const computed=selector=>getComputedStyle(document.querySelector(selector));
@@ -2081,6 +2081,79 @@ async function verifyOmittedAndPaging(browser,url) {
   }
   console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos, foco y footer fuera del scroll; 320/390/1067/1440");
 }
+async function verifyCommitmentsStack(browser,url) {
+  for(const width of [320,390,607,910,1067,1440]) {
+    const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+    try {
+      const page=await context.newPage();
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      const route=url+"/planificar?planificarSmoke&futureCoach&pagedCandidates";
+      const calendar=page.locator(".planning-week-panel"), commitments=page.locator(".planning-commitments-panel"), candidates=page.locator(".planning-recommendations-panel");
+      const calendarRail=calendar.locator(".planning-week-scroll"), candidateFooter=candidates.locator(".planning-invite-more-actions");
+      await page.goto(route);
+      await commitments.getByRole("button",{name:"Registrar",exact:true}).first().waitFor();
+      await candidateFooter.waitFor();
+      const sizes=await page.locator(".planning-layout--agenda").evaluate(el=>{
+        const selector=[".planning-week-panel",".planning-recommendations-panel",".planning-commitments-panel"];
+        const panels=selector.map(s=>el.querySelector(s));
+        const rect=panel=>{const r=panel.getBoundingClientRect(),s=getComputedStyle(panel);return {
+          x:r.x,y:r.y,h:r.height,w:r.width,bottom:r.bottom,radius:s.borderRadius,
+          title:getComputedStyle(panel.querySelector(".panel-title")).fontSize
+        };};
+        return {panels:panels.map(rect),ordered:panels.slice(0,-1).every((p,i)=>p.compareDocumentPosition(panels[i+1])&Node.DOCUMENT_POSITION_FOLLOWING),
+          overflow:document.documentElement.scrollWidth-innerWidth};
+      });
+      const [a,c,b]=sizes.panels;
+      assert(sizes.ordered && sizes.overflow<=1);
+      assert(a.h<335 && a.h>165,JSON.stringify(sizes));
+      assert(Math.abs(a.w-b.w)<=1 && Math.abs(a.x-b.x)<=1 && b.y>a.bottom);
+      assert(sizes.panels.every(p=>p.radius===a.radius));
+      assert.equal(a.title,width<=360?"15px":"16px");
+      assert.equal(b.title,"16px"); assert.equal(c.title,"16px");
+      if(width<900) assert(c.y>=a.bottom && b.y>=c.bottom && Math.abs(a.w-c.w)<=1);
+      else assert(Math.abs(a.y-c.y)<=1 && c.x>=a.x+a.w && a.h<c.h);
+      const tail=calendar.locator('button:visible, a:visible, [tabindex="0"]:visible, input:visible').last();
+      await tail.focus();
+      await page.keyboard.press("Tab");
+      assert(await candidates.evaluate(el=>el.contains(document.activeElement)));
+      await candidateFooter.getByRole("button",{name:"Ver más",exact:true}).focus();
+      await page.keyboard.press("Tab");
+      assert(await commitments.evaluate(el=>el.contains(document.activeElement)));
+      const commitmentCards=commitments.locator(".planning-recommendation");
+      const first=commitmentCards.first();
+      assert.deepEqual(await first.evaluate(el=>{
+        const size=(selector)=>getComputedStyle(el.querySelector(selector)).fontSize;
+        return [size(".planning-recommendation-name"),size(".planning-recommendation-meta"),size(".planning-recommendation-body p"),
+          getComputedStyle(el).borderRadius,getComputedStyle(el).padding];
+      }),["14px","12px","13px","12px","6px 8px"]);
+      const actions=await first.locator(".planning-recommendation-primary").evaluateAll(els=>els.map(el=>[getComputedStyle(el).fontSize,el.getBoundingClientRect().height]));
+      assert(actions.length && actions.every(([font,height])=>font==="12px"&&height>=44));
+      const allCommitments=await commitmentCards.locator("h4").allTextContents();
+      const allCandidates=await candidates.locator("[data-invite-id] h4").allTextContents();
+      assert(!allCandidates.some(name=>allCommitments.includes(name)));
+      await calendar.getByRole("button",{name:"Semana siguiente"}).click();
+      assert.deepEqual(await commitmentCards.locator("h4").allTextContents(),allCommitments,"compromisos follows today, not browsing week");
+      await calendar.getByRole("button",{name:"Hoy",exact:true}).click();
+      const registrar=commitments.getByRole("button",{name:"Registrar",exact:true}).first();
+      await registrar.press("Enter");
+      const editor=page.getByRole("dialog",{name:/Registrar interacci.n/});
+      await editor.waitFor(); await editor.getByRole("button",{name:"Cancelar",exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
+      assert.equal(await page.locator(".planning-recommendation[id]").evaluateAll(nodes=>new Set(nodes.map(n=>n.id)).size),await page.locator(".planning-recommendation[id]").count());
+      assert(await candidateFooter.evaluate(el=>el.closest(".planning-recommendations-panel").contains(el)&&!el.closest(".planning-recommendations-scroll")));
+      if(width===390 || width===1440) {
+        await page.goto(route+"&busyAgenda");
+        const last=calendar.getByRole("button",{name:/13:08.*Fernanda/});
+        await last.waitFor();
+        assert((await calendarRail.evaluate(el=>el.scrollHeight-el.clientHeight))>=150);
+        await last.click(); const detail=page.getByRole("dialog",{name:"Detalle de la cita"});
+        await detail.waitFor(); await detail.press("Escape");
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      }
+      console.log("PASS Planificar agenda/Candidatos/Compromisos",width,"agenda",a.h,"ancho común",a.w);
+    } finally {await context.close();}
+  }
+}
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -2098,6 +2171,8 @@ async function main() {
     if (planningBoot || fullPlanning) {
       for(const width of (planningBoot ? [390] : [320,390,1100,1440])) await verifyFutureCoach(browser,url,width);
       if (fullPlanning) {
+        await verifyCommitmentsStack(browser,url);
+        await verifyCoachUrgency(browser,url);
         await verifyCiteAndWrite(browser,url);
         await verifyWeeklyCapacity(browser,url);
         await verifyOmittedAndPaging(browser,url);

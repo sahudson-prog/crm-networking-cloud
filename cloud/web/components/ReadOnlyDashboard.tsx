@@ -215,10 +215,11 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
     {view === "planning" ? <div className="planning-layout planning-layout--agenda"><PlanningCoffeeCreation contacts={details?.contacts ?? null} onSaved={refreshHome}>
-      <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} weekPage={weekPage} setWeekPage={setWeekPage} projected={projected}
-        requestedDay={requestedDay} setRequestedDay={setRequestedDay} moveWeek={moveWeek} weekLabel={weekLabel}/>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
         onlyUpcoming weeklyCapacity={weeklyCapacity} weekMonday={weekMonday} onNextWeek={() => moveWeek(1,true)} detailsOwner={detailFrame.owner}
+        agenda={<PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome}
+          weekPage={weekPage} setWeekPage={setWeekPage} projected={projected} requestedDay={requestedDay}
+          setRequestedDay={setRequestedDay} moveWeek={moveWeek} weekLabel={weekLabel}/>}
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
         calendarBusy={loading || detailLoading || snapshotKey !== readKey}
         calendarFailed={Boolean(error || detailError || modeled.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
