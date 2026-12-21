@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
@@ -10,16 +10,11 @@ import type { DashboardDetails } from "../lib/dashboardDetails";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { Button } from "./ui/Button";
-import { planningAppointmentOrigin, planningWeek, planningWeekAgendaTimeline, shiftWeekDay } from "../lib/planningWeek.ts";
+import { planningAppointmentOrigin, planningWeek, planningWeekAgendaTimeline } from "../lib/planningWeek.ts";
 import type { TrackingSnapshot } from "../lib/trackingModel";
+import { PlanningCoffeeAction } from "./PlanningCoffeeCreation";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
-
-function agendaDraft(day?: string) {
-  const params = new URLSearchParams({ action: "TEMPLATE" });
-  if (day) params.set("dates", day.replaceAll("-", "") + "/" + shiftWeekDay(day, 1).replaceAll("-", ""));
-  return "https://calendar.google.com/calendar/render?" + params;
-}
 
 const fullDay = new Intl.DateTimeFormat("es-CL", {
   timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric"
@@ -152,10 +147,8 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
             <span className="planning-weekend-track" aria-hidden="true" />
             Fin de semana
         </label> : null}
-        <a className="planning-week-create" href={agendaDraft(selected)} target="_blank" rel="noreferrer"
-          aria-label={selected ? "Citar café en Google Calendar para " + fullDay.format(dateAtNoon(selected)) : "Citar café en Google Calendar"}>
-          Citar café <ExternalLink size={12} aria-hidden="true"/>
-        </a>
+        <PlanningCoffeeAction day={selected} className="planning-week-create"
+          dateDescription={selected ? fullDay.format(dateAtNoon(selected)) : undefined}/>
       </div>
     </>}>
     {failed ? <p role="status" className="planning-week-notice">No pudimos actualizar tus citas.</p> : null}

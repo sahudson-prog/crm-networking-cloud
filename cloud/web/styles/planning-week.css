@@ -1,7 +1,7 @@
 .planning-week-panel { min-width: 0; }
 .planning-week-panel > .panel-header { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: 0 8px; }
 .planning-week-controls { grid-column: 3; display: flex; align-items: center; gap: 6px; }
-.planning-week-create { position: relative; isolation: isolate; min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; color: white; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.planning-week-create { position: relative; isolation: isolate; min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; color: white; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; font-family: inherit; border: 0; background: transparent; cursor: pointer; }
 .planning-week-create::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border-radius: 8px; background: var(--brand-coffee); }
 .planning-week-create:hover::before { background: var(--brand-espresso); }
 .planning-week-range { grid-column: 2; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--crm-text); font-weight: 650; }

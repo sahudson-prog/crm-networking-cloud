@@ -8,6 +8,15 @@ export function shiftWeekDay(day: string, amount: number) {
   return utc.toISOString().slice(0, 10);
 }
 
+/** Builds a draft only; opening it does not save a calendar event or invite anyone. */
+export function planningCoffeeDraft({ day, contactName }: { day?: string; contactName?: string } = {}) {
+  const params = new URLSearchParams({ action: "TEMPLATE" });
+  if (day) params.set("dates", day.replaceAll("-", "") + "/" + shiftWeekDay(day, 1).replaceAll("-", ""));
+  const name = contactName?.trim().replace(/\s+/g, " ");
+  if (name) params.set("text", "Café con " + name);
+  return "https://calendar.google.com/calendar/render?" + params;
+}
+
 // Only positively identified local events can use the local editing flow.
 export function planningAppointmentOrigin(provider: string | null | undefined, hasExternalSource: boolean) {
   if (provider === "app" && !hasExternalSource) return "local";

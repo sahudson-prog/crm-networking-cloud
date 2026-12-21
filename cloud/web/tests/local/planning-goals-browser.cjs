@@ -541,7 +541,7 @@ async function verifyFullPlanning(browser, url, width) {
     assert.equal(await page.getByRole("button", { name:"Asignar industrias" }).count(), 0);
     const selectors = week.getByRole("button", { name:/^Elegir/ });
     const dates = () => week.locator(".planning-week-date time").evaluateAll(nodes => nodes.map(n=>n.dateTime));
-    const schedule = week.getByRole("link", { name:/Citar caf. en Google Calendar/ });
+    const schedule = week.getByRole("button",{name:/^Citar caf./});
     const draftDate = async () => new URL(await schedule.getAttribute("href")).searchParams.get("dates");
     const mobile = width <= 760;
     const weekend = week.getByRole("switch", { name:"Fin de semana" });
@@ -1334,8 +1334,8 @@ async function verifyTodayAlignment(browser,url) {
   const today=week.getByRole("button",{name:"Hoy",exact:true});
   const rail=week.getByRole("region",{name:"Días de la agenda"});
   const weekend=week.getByRole("switch",{name:"Fin de semana"});
-  const draft=week.getByRole("link",{name:/Citar café en Google Calendar/});
-  const draftDate=async()=>new URL(await draft.getAttribute("href")).searchParams.get("dates");
+  const draft=week.getByRole("button",{name:/^Citar caf./});
+  const draftDate=async()=>draft.getAttribute("data-planning-date");
   const chosen=()=>week.locator(".planning-week-date[aria-pressed=true] time").getAttribute("datetime");
   try {
     for (const date of ["2026-10-26","2026-10-27","2026-11-01"]) {
@@ -1353,7 +1353,7 @@ async function verifyTodayAlignment(browser,url) {
       assert.equal(await page.evaluate(()=>scrollY),pageY);
       assert.equal(await chosen(),date);
       const day=date.replaceAll("-","");
-      assert((await draftDate()).startsWith(day+"/"));
+      assert.equal(await draftDate(),date);
       assert.equal(await weekend.isChecked(),date==="2026-11-01");
       const metrics=await rail.evaluate(el=>{
         const left=el.getBoundingClientRect().left, current=el.querySelector("[data-today]").getBoundingClientRect();
@@ -1369,7 +1369,7 @@ async function verifyTodayAlignment(browser,url) {
         const neutral=await wednesday.evaluate(el=>getComputedStyle(el).borderBottomColor);
         await wednesday.click();
         assert.equal(await chosen(),"2026-10-28");
-        assert.equal(await draftDate(),"20261028/20261029");
+        assert.equal(await draftDate(),"2026-10-28");
         assert.notEqual(await wednesday.evaluate(el=>getComputedStyle(el).borderBottomColor),neutral);
         await weekend.click();
         await today.click();
@@ -1577,7 +1577,7 @@ async function verifyFutureCoach(browser,url,width) {
       assert(layout.left.height<400);
     }
     assert(await week.getByRole("button",{name:"Semana siguiente"}).isVisible());
-    assert(await week.getByRole("link",{name:/Citar caf. en Google Calendar/}).isVisible());
+    assert(await week.getByRole("button",{name:/^Citar caf./}).isVisible());
     const badge=week.locator(".planning-week-projected");
     const badgeText=()=>badge.innerText();
     assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
@@ -1633,7 +1633,7 @@ async function verifyFutureCoach(browser,url,width) {
     assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
     assert.equal(await invites.count(),4);
     assert.match(await invites.first().locator("p").innerText(),/^Mat.as Oyarz.n Lagos te recomend. hablar con In.s Palma Salazar.$/);
-    const candidate=invites.first().getByRole("link",{name:/In.s Palma Salazar/});
+    const candidate=invites.first().getByRole("heading",{name:/^In.s Palma Salazar$/}).getByRole("link");
     const referrer=invites.first().getByRole("link",{name:/Referido por Mat.as Oyarz.n Lagos: ver ficha/});
     assert.equal(await candidate.getAttribute("href"),"/contactos?contactId=qa-invite-linked");
     assert.equal(await referrer.getAttribute("href"),"/contactos?contactId=qa-matias");
@@ -1649,15 +1649,30 @@ async function verifyFutureCoach(browser,url,width) {
       await invites.nth(3).waitFor();
     }
     assert.match(await invites.first().getByRole("link",{name:"Escribir",exact:true}).getAttribute("href"),/^mailto:qa-invite-linked%40planificar-qa.example/);
+    const cite=invites.first().getByRole("button",{name:/Citar caf. con In.s Palma Salazar/});
+    const citeMenu=page.getByRole("dialog",{name:/Dónde citar el café/});
+    await cite.click();
+    await citeMenu.waitFor();
+    assert.equal(await page.getByRole("dialog",{name:"Registrar cita"}).count(),0);
+    await citeMenu.getByRole("button",{name:"Registrar",exact:true}).click();
+    const register=page.getByRole("dialog",{name:"Registrar cita"});
+    await register.waitFor();
+    assert.match(await register.getByLabel(/T.tulo/).inputValue(),/Caf. con In.s Palma Salazar/);
+    assert.equal(await register.getByLabel("Fecha",{exact:true}).inputValue(),"");
+    assert.equal(await register.getByLabel("Hora",{exact:true}).inputValue(),"");
+    assert(await register.getByRole("button",{name:/Registrar interacci.n/}).isDisabled());
+    await register.getByRole("button",{name:"Cancelar",exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const cardMetrics=await invites.first().evaluate(el=>{
       const name=el.querySelector(".planning-recommendation-name").getBoundingClientRect(),
         action=el.querySelector(".planning-recommendation-action").getBoundingClientRect(),
         button=el.querySelector(".planning-recommendation-primary").getBoundingClientRect();
-      return {card:el.getBoundingClientRect().height,right:action.x>=name.right,touch:button.height};
+      return {card:el.getBoundingClientRect().height,listWidth:el.closest("ul").clientWidth,right:action.x>=name.right,touch:button.height,
+        fits:action.right<=el.getBoundingClientRect().right+1};
     });
-    assert.equal(cardMetrics.right,width>=390);
-    assert(cardMetrics.touch>=44);
+    assert.equal(cardMetrics.right,cardMetrics.listWidth>=380);
+    assert(cardMetrics.touch>=44&&cardMetrics.fits);
     console.log("Tarjeta compacta",width,cardMetrics);
     await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"planificar-agenda-"+width+".png")});
     await invites.first().getByRole("button",{name:/Omitir sugerencia/}).click();
@@ -1769,6 +1784,61 @@ async function verifyAgendaStartTimes(browser,url,width) {
     await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"agenda-horas-"+width+".png")});
   } finally {await context.close();}
 }
+async function verifyCiteAndWrite(browser,url) {
+  for (const width of [390,1440]) {
+    const ctx=await browser.newContext({viewport:{width,height:850},timezoneId:"America/Santiago",serviceWorkers:"block"});
+    try {
+      const page=await ctx.newPage();
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      const route=url+"/planificar?planificarSmoke&futureCoach&futureDual";
+      const panel=page.locator(".planning-recommendations-panel");
+      const menu=page.getByRole("dialog",{name:"Dónde citar el café"});
+      const title=page.locator(".planning-week-panel");
+      await page.goto(route);
+      const write=panel.getByRole("button",{name:/Escribir.*In.s Palma Salazar/});
+      await write.waitFor();
+      const before=(await write.boundingBox()).height;
+      await write.press("Enter");
+      const channels=page.getByRole("dialog",{name:/Cómo escribir a In.s/});
+      await channels.waitFor();
+      assert.match(await channels.getByRole("link",{name:"Correo"}).getAttribute("href"),/^mailto:/);
+      assert.match(await channels.getByRole("link",{name:"WhatsApp"}).getAttribute("href"),/^https:\/\/wa\.me\//);
+      assert.equal(await channels.locator("svg").count(),2);
+      assert.equal((await write.boundingBox()).height,before);
+      const box=await channels.boundingBox();
+      assert(box.x>=0&&box.width+box.x<=width);
+      await page.screenshot({path:path.join(out,"escribir-popover-"+width+".png")});
+      await page.keyboard.press("Escape");
+      await channels.waitFor({state:"hidden"});
+      assert(await write.evaluate(el=>el===document.activeElement));
+      await write.click();
+      await title.getByRole("heading",{name:"Mi semana"}).click();
+      await channels.waitFor({state:"hidden"});
+      for (const [feed,text] of [["googleShared","Elige tu calendario compartido"],["icalShared","Crea la cita en tu calendario compartido"],["sourceFailure","No pudimos verificar tu calendario"]]) {
+        await page.goto(route+"&"+feed);
+        for (const [scope,pattern] of [[panel,/Citar caf. con In.s Palma Salazar/],[title,/^Citar caf./]]) {
+          const cite=scope.getByRole("button",{name:pattern});
+          await cite.click();
+          await menu.getByText(new RegExp(text)).waitFor();
+          assert.equal(await menu.getByRole("button",{name:"Registrar"}).count(),0);
+          const link=menu.getByRole("link",{name:"Citar",exact:true});
+          assert.equal(await link.count(),feed==="googleShared"?1:0);
+          if (feed==="googleShared") {
+            const external=new URL(await link.getAttribute("href"));
+            assert.equal(external.origin,"https://calendar.google.com");
+            assert.equal(external.searchParams.get("action"),"TEMPLATE");
+            assert.equal(external.searchParams.has("add"),false);
+            if (scope===panel) assert.match(external.searchParams.get("text"),/In.s Palma Salazar/);
+          }
+          await page.keyboard.press("Escape");
+          await menu.waitFor({state:"hidden"});
+        }
+      }
+      assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
+    } finally { await ctx.close(); }
+  }
+  console.log("PASS Citar (Google, ICS, fallo) y Escribir popover (canales/keyboard/afuera) 390/1440");
+}
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -1784,6 +1854,7 @@ async function main() {
     if (planningBoot || fullPlanning) {
       for(const width of (planningBoot ? [390] : [320,390,1100,1440])) await verifyFutureCoach(browser,url,width);
       if (fullPlanning) {
+        await verifyCiteAndWrite(browser,url);
         await verifyCalendarEditOrigin(browser,url);
         for(const width of [320,390,850,1440]) await verifyCalendarStripNavigation(browser,url,width);
         await verifyTodayAlignment(browser,url);

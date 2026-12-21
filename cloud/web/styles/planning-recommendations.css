@@ -64,8 +64,6 @@
 }
 .planning-recommendation-action .planning-recommendation-primary:not(:disabled):hover { transform: none; }
 .planning-recommendation-action .planning-recommendation-primary:not(:disabled):hover::before { background: var(--brand-cream); }
-.planning-recommendation-channels { display: flex; flex-basis: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-.planning-recommendation-channels[hidden] { display: none; }
 .planning-recommendations-panel :is(a, button):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
 /* The old block flow collapsed this leading margin with the panel header. */
@@ -91,9 +89,9 @@
 .referral-editor-body.referral-editor-details-only { grid-template-columns: minmax(0, 1fr); }
 
 .planning-future-invites .planning-recommendation { padding-block: 4px; row-gap: 2px; }
-@container planning-coach-list (min-width: 300px) {
+@container planning-coach-list (min-width: 380px) {
   .planning-future-invites .planning-recommendation { grid-template-columns: 30px minmax(0, 1fr) auto; }
-  .planning-future-invites .planning-recommendation-action { grid-column: 3; align-self: start; width: 7rem; }
+  .planning-future-invites .planning-recommendation-action { grid-column: 3; align-self: start; width: 11rem; }
 }
 
 .planning-layout--agenda .planning-recommendation-name { font-size: 14px; }
@@ -111,3 +109,27 @@
 .planning-candidate-referrer { display: inline-flex; min-block-size: 24px; padding: 0 5px; align-items: center; border-radius: 5px;
   background: var(--brand-warm-white); border: 1px solid var(--crm-border); color: var(--brand-coffee); font-size: 10px; font-weight: 700; text-decoration: none; }
 .planning-candidate-referrer:hover { text-decoration: underline; }
+
+.planning-recommendation-action .planning-candidate-cite { gap: 3px; }
+
+.planning-write-menu { z-index: 1300; display: grid; gap: 2px; min-inline-size: 142px; max-inline-size: calc(100vw - 24px); padding: 5px; border: 1px solid var(--crm-border); border-radius: 8px; background: var(--crm-surface); box-shadow: var(--crm-shadow-panel); }
+.planning-write-menu a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 9px; border-radius: 6px; color: var(--brand-espresso); font-size: 13px; text-decoration: none; }
+.planning-write-menu p { margin: 5px 9px; max-inline-size: 205px; font-size: 12px; }
+.planning-write-menu a svg { width: 17px; height: 17px; color: var(--brand-coffee); }
+.planning-write-menu a:hover, .planning-write-menu a:focus-visible { background: var(--brand-cream); }
+.planning-write-menu a:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
+/* Only the two-panel Planificar layout: keep the three actions on one line and reclaim card gaps. */
+.planning-layout--agenda .planning-future-invites ul { gap: 4px; }
+.planning-layout--agenda .planning-future-invites .planning-recommendation { padding: 2px 7px; row-gap: 0; column-gap: 6px; grid-template-columns: 26px minmax(0, 1fr); }
+.planning-layout--agenda .planning-future-invites .planning-recommendation-avatar { width: 26px; height: 26px; font-size: 12px; margin-block-start: 2px; }
+.planning-layout--agenda .planning-future-invites .planning-recommendation-meta { margin-block-start: 0; }
+.planning-layout--agenda .planning-future-invites .planning-recommendation-body p { margin-block-start: 2px; }
+.planning-layout--agenda .planning-future-invites .planning-recommendation-action { gap: 0 3px; }
+@container planning-coach-list (min-width: 380px) {
+  .planning-layout--agenda .planning-future-invites .planning-recommendation { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .planning-layout--agenda .planning-future-invites .planning-recommendation-action { width: max-content; align-self: center; }
+}
+.planning-layout--agenda .planning-future-invites .planning-recommendation-primary { font-size: 12px; }
+@media (min-width: 1000px) {
+  .planning-layout--agenda .planning-recommendations-panel > .panel-header { min-block-size: 44px; }
+}

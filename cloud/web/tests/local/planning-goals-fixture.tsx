@@ -158,7 +158,8 @@ export function PriorityCardsFixture() {
 }
 const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.get(c.id)?.name ?? ("Contacto " + c.id),
   company: knownContacts.get(c.id)?.company ?? "", role: knownContacts.get(c.id)?.role ?? "", is_active: true,
-  updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }]
+  updated_at: source.as_of, contact_phones: c.id === "qa-invite-linked" && params.has("futureDual") ? [{ phone: "+56900000000" }]
+    : c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }]
     : c.id === "qa-matias" && !params.has("noReferrerChannel") && !params.has("singleChannel") ? [{ phone: "+56912345678" }]
     : c.id === "qa-matias" && params.has("noReferrerChannel") ? [{phone:"123"}] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
 const bootRead = { hold: params.has("slowBoot"), waits: [] as Array<() => void>, reject: false };
@@ -225,7 +226,12 @@ export { normalizeEmail, isValidEmail } from "../../lib/emailValidation";
 export { isValidPhone } from "../../lib/phoneValidation";
 export const normalizePhone = (phone: string) => phone.replace(/[^\d+]/g, "");
 export const readHeadhunterCompanyMaster = async () => [];
-export const lifecycleEnabled = false;
+export const lifecycleEnabled = params.has("googleShared") || params.has("icalShared") || params.has("sourceFailure");
+export const listSources = async () => {
+  if (params.has("sourceFailure")) throw new Error("fixture failure");
+  return {calendars: [{provider: params.has("googleShared") ? "google" : "icalendar", paused: false, disconnected: false}]};
+};
+export const connectedCalendars = (inventory: Awaited<ReturnType<typeof listSources>>) => inventory.calendars.filter(source => !source.disconnected);
 export const lifecycleAvailable = async () => false;
 export const manualRequest = forbidden;
 export const dismissInteraction = forbidden, deactivateContacts = forbidden;

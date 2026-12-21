@@ -19,6 +19,8 @@ import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
 import { ImportTabs } from "./ImportTabs";
 import { Button } from "./ui/Button";
+import { PlanningCoffeeAction } from "./PlanningCoffeeCreation";
+import { Icon } from "./ui/Icon";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 
@@ -111,7 +113,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const [now, setNow] = useState(() => Date.now());
   const [editor, setEditor] = useState<{ card: ReferralCard } | null>(null);
   const [thanks, setThanks] = useState<ThankCard | null>(null);
-  const [openWrite, setOpenWrite] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [exposures, setExposures] = useState<{ key: string; entries: Exposures } | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -284,8 +285,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const subtitle = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
     const copy = card.kind === "invite" ? { prefix: null, detail: card.reason } : planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
-    const writeId = "planning-write-" + card.id;
-    const writeExpanded = openWrite === card.id;
     const channels = card.kind === "referral" ? planningContactChannels(contact) : card;
     const subject = card.kind === "thank" ? thanksSubject : card.kind === "radar" ? "Una novedad profesional" : card.kind === "invite" ? "¿Coordinamos un café?" : "Datos de contacto del referido";
     const message = card.kind === "thank" ? thanksMessage
@@ -310,21 +309,25 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         <p>{copy.prefix && card.kind !== "invite" && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
       </div>
       <div className="planning-recommendation-action">
-        {email && whatsapp ? <Button className="planning-recommendation-primary"
-          aria-expanded={writeExpanded} aria-controls={writeId} onClick={() => setOpenWrite(writeExpanded ? null : card.id)}>Escribir</Button>
-          : email ? <a className="button secondary planning-recommendation-primary" href={email}>Escribir</a>
+        {email && whatsapp ? <Popover.Root>
+          <Popover.Trigger asChild><Button className="planning-recommendation-primary" aria-label={"Escribir a " + contact.display_name}>Escribir</Button></Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content className="planning-write-menu" align="end" sideOffset={5} collisionPadding={12}
+              aria-label={"Cómo escribir a " + contact.display_name}>
+              <a href={email}><Icon name="mail" />Correo</a>
+              <a target="_blank" rel="noreferrer" href={whatsapp}><Icon name="whatsapp" />WhatsApp</a>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root> : email ? <a className="button secondary planning-recommendation-primary" href={email}>Escribir</a>
           : whatsapp ? <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>Escribir</a> : null}
         {card.kind === "thank" ? <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
           opener.current = event.currentTarget;
           setThanks(card);
         }}>Registrar</Button> : card.kind === "referral" ? <Button className="planning-recommendation-primary" disabled={pending}
           onClick={event => void editReferral(card, event.currentTarget)}>Actualizar referido</Button> : null}
+        {card.kind === "invite" && <PlanningCoffeeAction contact={contact} className="button secondary planning-recommendation-primary planning-candidate-cite"/>}
         {scoped && <button className="planning-recommendation-omit" type="button" aria-label={"Omitir sugerencia para " + contact.display_name}
           onClick={event => omit(card, event.currentTarget)}>Omitir</button>}
-        {email && whatsapp && <div className="planning-recommendation-channels" hidden={!writeExpanded} id={writeId}>
-          <a className="button secondary planning-recommendation-primary" href={email}>Correo</a>
-          <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>WhatsApp</a>
-        </div>}
       </div>
     </li>;
   }

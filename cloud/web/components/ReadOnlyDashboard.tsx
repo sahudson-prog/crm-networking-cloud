@@ -17,6 +17,7 @@ import { DEFAULT_CONTACT_FILTERS, filterContacts, type ContactFilters } from "..
 import type { ObjectiveRow } from "../lib/readModel";
 import { ContactFilterControls } from "./ContactFilterControls";
 import { TrackingView, TrackingPyramid, TrackingBars } from "./TrackingView";
+import { PlanningCoffeeCreation } from "./PlanningCoffeeCreation";
 import { PlanningWeekPanel } from "./PlanningWeekPanel";
 import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
 import { readLinkedPlanningReferrals } from "../lib/planningLinkedReferralRead";
@@ -193,14 +194,14 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
-    {view === "planning" ? <div className="planning-layout planning-layout--agenda">
+    {view === "planning" ? <div className="planning-layout planning-layout--agenda"><PlanningCoffeeCreation contacts={details?.contacts ?? null} onSaved={refreshHome}>
       <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome}/>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
         onlyUpcoming
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
         calendarBusy={loading || detailLoading || snapshotKey !== readKey}
         calendarFailed={Boolean(error || detailError || modeled.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
-    </div> : null}
+    </PlanningCoffeeCreation></div> : null}
     {view !== "home" ? detailFeedback : null}
     {view === "all" || view === "interactions" ? <Panel status={operationalStatus} title="Últimas interacciones" icon={<MessagesSquare aria-hidden="true" />} className={blockClass} caption={hideFilters ? "Interacciones de contactos en foco" : selectedDomains.size ? "Filtradas por empresas headhunter seleccionadas" : "Interacciones según filtros actuales"}>
       {details&&model ? <InteractionTimelineList contactsById={contactMap} interactions={latest} participantsByInteraction={participantMap} sourcesByInteraction={sourceMap} showContactContext
