@@ -2158,8 +2158,8 @@ async function verifyFollowUpOmissions(browser,url) {
       }
       await title(1).click();
       await dialog.getByText("Los seguimientos omitidos se guardan en este navegador.",{exact:true}).waitFor();
-      await dialog.getByText(name,{exact:true}).waitFor();
-      await dialog.getByRole("button",{name:/Restituir seguimiento/}).click();
+      assert.match(await dialog.locator("li").first().innerText(),new RegExp(name));
+      await dialog.getByRole("button",{name:new RegExp("Restituir seguimiento de "+name)}).click();
       await dialog.getByText("No tienes seguimientos omitidos.",{exact:true}).waitFor();
       await title(0).waitFor(); await candidateOmitted.waitFor();
       await page.keyboard.press("Escape");
