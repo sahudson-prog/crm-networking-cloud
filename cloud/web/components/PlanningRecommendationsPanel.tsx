@@ -450,7 +450,9 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
             aria-label={"Referido por " + card.referredBy.name + ": ver ficha"}>Referido</Link>}
         </div> : <h4 className="planning-recommendation-name">{card.kind === "reconnect" ? "Retoma con " + contact.display_name : contact.display_name}</h4>}
         {!compactFollowUp && subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{copy.prefix && card.kind !== "invite" && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
+        <p>{copy.prefix && card.kind !== "invite" && <>{card.kind === "reconnect"
+          ? <span className="planning-reconnect-age" title="Días desde el café confirmado">Café <span className="sr-only">confirmado </span>{copy.prefix.toLocaleLowerCase("es-CL")}</span>
+          : <RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>}{" "}</>}{copy.detail}</p>
       </div>
       <div className="planning-recommendation-action">
         {email && whatsapp ? <Popover.Root>
@@ -488,7 +490,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
             {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}
             {followUpMode && cards.pending.length > 0 && <details className="planning-followup-pending">
               <summary>Siguen abiertos ({cards.pending.length})</summary>
-              <p className="planning-recommendation-feedback">No están destacados esta semana.</p>
               <ul>{cards.pending.map(row)}</ul>
             </details>}</>}
   </>;

@@ -108,7 +108,7 @@ export function planningRecommendationCopy(card: PlanningRecommendation, now: nu
     return { prefix: null, detail: "Hace " + days + " días fue tu último contacto registrado. Si tienes una novedad profesional, cuéntasela para seguir en su radar." };
   }
   if (card.kind === "reconnect") {
-    return { prefix: null, detail: "Cuéntale qué te sirvió de lo que conversaron en el café." };
+    return { prefix: planningElapsedLabel(card.at, now, zone ?? planningDefaultZone), detail: "Cuéntale qué te sirvió de lo que conversaron en el café." };
   }
   if (card.kind === "referral") {
     const referrer = card.contact.display_name.trim().split(/\s+/)[0];

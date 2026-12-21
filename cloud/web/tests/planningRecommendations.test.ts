@@ -322,6 +322,9 @@ test("Seguimientos R04 becomes a neutral reconnect after 48h and retains older p
     assert.equal(retoma.id,card.id);
     assert.equal(retoma.urgency.attention,"neutral");
     assert.equal(planningUrgencyDetail(retoma,episodeAt+age),null);
+    if (age === 6*24*hour || age === 30*24*hour) {
+      assert.equal(planningRecommendationCopy(retoma,episodeAt+age).prefix,`Hace ${age/(24*hour)} días`);
+    }
   }
   const recorded:InteractionRow={id:"thanks",provider:"app",interaction_type:"email",direction:"outbound",
     occurred_at:new Date(episodeAt+hour).toISOString(),subject:"Editable",metadata:{coach_thank_you_episode:card.id}};
@@ -341,6 +344,19 @@ test("Seguimientos R04 becomes a neutral reconnect after 48h and retains older p
   assert.equal(run(oldClock,[],true,new Set([card.id])).pending.length,0);
   snapshot.cycle!.started_at=new Date(episodeAt+1).toISOString();
   assert.equal(run(oldClock).pending.length,0);
+});
+
+test("Retoma sorts by the oldest confirmed coffee first within its own group",()=>{
+  const contacts=["joven","antiguo","reciente","mas-antiguo"].map(id=>contact(id));
+  const {snapshot,coffeeHistory}=fixture(contacts);
+  for (let i=0;i<contacts.length;i++) {
+    const date=new Date(now-[4,6,8,10][i]*86_400_000).toISOString();
+    coffeeHistory.interactions[i].occurred_at=date;
+    coffeeHistory.transitions[i].changed_at=date;
+  }
+  const result=evaluateRecommendations(snapshot,contacts,[],[],now,[],new Set(),true,"follow-up");
+  assert.deepEqual(result.week.map(c=>c.contact.id),["antiguo","joven"]);
+  assert.deepEqual(result.pending.map(c=>c.contact.id),["mas-antiguo","reciente"]);
 });
 
 test("Seguimientos keeps older referrals and weekly overflow reachable",()=>{

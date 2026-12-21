@@ -1116,6 +1116,12 @@ async function verifyCoachUrgency(browser,url) {
     const retoma=panel.getByRole("region",{name:"Esta semana",exact:true}).locator(".planning-followup-row").filter({hasText:"Retoma con Fernanda Soto Neira"});
     await retoma.getByRole("button",{name:"Registrar contacto",exact:true}).waitFor();
     assert.equal(await retoma.locator(".planning-recommendation-age").count(),0);
+    const recency=retoma.locator(".planning-reconnect-age");
+    assert.equal((await recency.innerText()).replace(/\s+/g," "),"Café confirmado hace 6 días");
+    const recencyStyle=await recency.evaluate(el=>({ink:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));
+    assert.deepEqual(recencyStyle,{ink:"rgb(48, 69, 95)",background:"rgb(230, 238, 248)"});
+    assert.equal(await retoma.getByRole("button",{name:/café.*día/i}).count(),0);
+    await page.setViewportSize({width:320,height:844});
     await page.goto(url+"/planificar?planificarSmoke&coffeeTone=old&oldReferral");
     const pending=panel.locator("details");
     await pending.locator("summary").waitFor();
@@ -1123,9 +1129,16 @@ async function verifyCoachUrgency(browser,url) {
     assert.match(await pending.locator("summary").textContent(),/Siguen abiertos \(2\)/);
     await pending.locator("summary").focus();
     await page.keyboard.press("Enter");
-    await pending.getByText("No están destacados esta semana.",{exact:true}).waitFor();
+    assert.equal(await pending.getByText("No están destacados esta semana.",{exact:true}).count(),0);
     await pending.getByRole("heading",{name:"Retoma con Fernanda Soto Neira"}).waitFor();
+    assert.equal((await pending.locator(".planning-reconnect-age").innerText()).replace(/\s+/g," "),"Café confirmado hace 8 días");
+    assert.equal(await pending.locator(".planning-recommendation-age").count(),0);
+    assert(await pending.locator(".planning-reconnect-age").evaluate(el=>{
+      const chip=el.getBoundingClientRect(), row=el.closest(".planning-followup-row").getBoundingClientRect();
+      return chip.right<=row.right && document.documentElement.scrollWidth<=innerWidth+1;
+    }));
     await pending.getByRole("button",{name:"Actualizar referido"}).waitFor();
+    await page.setViewportSize({width:390,height:844});
     await page.goto(url+"/planificar?planificarSmoke&coffeeTone=critical&recordThanks");
     const late=panel.getByRole("region",{name:"Hoy",exact:true}).locator(".planning-followup-row").filter({hasText:"Fernanda Soto Neira"});
     await late.getByRole("button",{name:"Registrar",exact:true}).click();
