@@ -17,6 +17,7 @@ import type { TrackingSnapshot } from "../lib/trackingModel";
 import { CoachMokaAvatar } from "./CoachMokaAvatar";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
+import { ImportDialogFrame } from "./ImportDialogFrame";
 import { ImportTabs } from "./ImportTabs";
 import { Button } from "./ui/Button";
 import { PlanningCoffeeAction } from "./PlanningCoffeeCreation";
@@ -31,6 +32,8 @@ type Props = {
   linkedReferrals: LinkedPlanningReferral[] | null; linkedBusy: boolean;
   onlyUpcoming?: boolean;
   weeklyCapacity?: number | "past" | null;
+  weekMonday?: string | null;
+  detailsOwner?: string | null;
 };
 type InviteCard = FutureCoffeeInvite & { kind: "invite" };
 type CoachCard = PlanningRecommendation | InviteCard;
@@ -55,6 +58,18 @@ function readExposures(key: string): Exposures {
   } catch { return {}; }
 }
 const noOmissions: ReadonlySet<string> = new Set();
+function inviteOmissionGroups(entries: Record<string, number>) {
+  const groups = new Map<string, { id: string; cycle: string }[]>();
+  for (const id of Object.keys(entries)) {
+    const parsed = /^invite:([\w-]+):([\w-]+)$/.exec(id);
+    if (!parsed) continue;
+    const [,cycle,contact] = parsed;
+    const rows = groups.get(contact) ?? [];
+    rows.push({ id, cycle });
+    groups.set(contact, rows);
+  }
+  return groups;
+}
 function readOmissions(owner: string): Record<string, number> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(omissionPrefix + owner) ?? "{}");
@@ -98,7 +113,7 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, weeklyCapacity }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, weeklyCapacity, weekMonday, detailsOwner }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
   const activeTab = onlyUpcoming ? "upcoming" : tab;
   const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
@@ -118,6 +133,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const [exposures, setExposures] = useState<{ key: string; entries: Exposures } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
+  const omittedToggle = useRef<HTMLButtonElement | null>(null);
+  const omittedDialog = useRef<HTMLDivElement | null>(null);
+  const [omittedDialogOwner, setOmittedDialogOwner] = useState<string | null>(null);
+  const [restoreFeedback, setRestoreFeedback] = useState("");
+  useEffect(() => {
+    if (omittedDialogOwner && omittedDialogOwner !== owner) { setOmittedDialogOwner(null); setRestoreFeedback(""); }
+  }, [omittedDialogOwner, owner]);
   useEffect(() => {
     const refresh = () => setNow(Date.now());
     const interval = window.setInterval(refresh, 30_000);
@@ -152,6 +174,53 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     : noOmissions, [exposureDay, scopedExposures]);
   const scoped = owner && omissions?.owner === owner ? omissions : null;
   const omitted = useMemo(() => scoped ? new Set(Object.keys(scoped.entries)) : noOmissions, [scoped]);
+  const omissionHistory = useMemo(() => scoped ? inviteOmissionGroups(scoped.entries) : null, [scoped]);
+  const omittedContacts = useMemo(() => {
+    if (!omissionHistory || !owner || detailsOwner !== owner || !details) return [];
+    return details.contacts.filter(c => c.is_active && c.display_name.trim() && omissionHistory.has(c.id))
+      .sort((a,b) => a.display_name.localeCompare(b.display_name, "es-CL") || a.id.localeCompare(b.id));
+  }, [details, detailsOwner, omissionHistory, owner]);
+  const unavailableOmissions = (omissionHistory?.size ?? 0) - omittedContacts.length;
+  function closeOmitted() {
+    setOmittedDialogOwner(null);
+    setRestoreFeedback("");
+    requestAnimationFrame(() => omittedToggle.current?.focus());
+  }
+  function restore(contactId: string) {
+    if (!scoped || omittedDialogOwner !== scoped.owner || getSharedReadOwner() !== scoped.owner
+      || !omittedContacts.some(contact => contact.id === contactId)) return;
+    // Keep other kinds of dismissals intact, and never scan storage keys
+    // for accounts/cycles: only use this owner and cycles proven by these IDs.
+    const entries = { ...scoped.entries, ...readOmissions(scoped.owner) };
+    const explicit = inviteOmissionGroups(entries).get(contactId);
+    if (!explicit?.length) return;
+    const cycles = new Set(explicit.map(row => row.cycle));
+    if (snapshot?.cycle?.id) cycles.add(snapshot.cycle.id);
+    for (const { id } of explicit) delete entries[id];
+    try {
+      for (const cycle of cycles) {
+        const key = exposurePrefix + scoped.owner + ":" + cycle;
+        if (key === exposureKey) continue;
+        const prior = readExposures(key);
+        const anchor = "invite:" + cycle + ":" + contactId;
+        if (!(anchor in prior)) continue;
+        delete prior[anchor];
+        localStorage.setItem(key, JSON.stringify(prior));
+      }
+      localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries));
+    } catch { /* Restore remains scoped to this view if storage is blocked. */ }
+    if (exposureKey && snapshot?.cycle?.id) {
+      const anchor = "invite:" + snapshot.cycle.id + ":" + contactId;
+      setExposures(current => {
+        const next = { ...readExposures(exposureKey), ...(current?.key === exposureKey ? current.entries : {}) };
+        delete next[anchor];
+        return { key: exposureKey, entries: next };
+      });
+    }
+    setOmissions({ owner: scoped.owner, entries });
+    setRestoreFeedback("Candidato restituido. Volverá a competir si sigue siendo elegible.");
+    requestAnimationFrame(() => omittedDialog.current?.querySelector<HTMLElement>("button")?.focus());
+  }
   function omit(card: CoachCard, button: HTMLButtonElement) {
     if (!scoped || getSharedReadOwner() !== scoped.owner) return;
     const entries = { ...readOmissions(scoped.owner), ...scoped.entries };
@@ -198,11 +267,41 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const commitments = new Set([...today, ...week].map(card => card.contact.id));
     return planningFutureInvites({ snapshot, contacts: details.contacts, interactions: details.interactions, now,
       referrals: linkedReferrals, eligibleContactIds: futureContactIds, eligibleObjectiveIds: futureObjectiveIds,
-      commitments, omitted, shownThreeDays: suppressedByExposure });
-  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds]);
+      commitments, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming });
+  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming]);
+  const pageKey = onlyUpcoming ? JSON.stringify([owner, snapshot?.cycle?.id, weekMonday, weeklyCapacity]) : null;
+  const [paging, setPaging] = useState<{ key: string; index: number; shown: ReadonlySet<string> } | null>(null);
+  const transition = useRef<Animation | null>(null);
+  const currentPage = pageKey && paging?.key === pageKey ? paging : null;
+  const leftToShow = useMemo(() => currentPage && inviteOptions
+    ? inviteOptions.filter(card => !currentPage.shown.has(card.id)) : inviteOptions, [currentPage, inviteOptions]);
   const displayedInvites = useMemo(() => weeklyCapacity === undefined ? inviteOptions
-    : typeof weeklyCapacity === "number" && weeklyCapacity > 0 && inviteOptions
-      ? inviteOptions.slice(0, weeklyCapacity) : null, [weeklyCapacity, inviteOptions]);
+    : typeof weeklyCapacity === "number" && weeklyCapacity > 0 && leftToShow
+      ? leftToShow.slice(0, weeklyCapacity) : null, [weeklyCapacity, inviteOptions, leftToShow]);
+  const hasNext = Boolean(displayedInvites?.length && leftToShow && leftToShow.length > displayedInvites.length);
+  useEffect(() => {
+    setPaging(current => current?.key === pageKey ? current : null);
+    return () => { transition.current?.cancel(); transition.current = null; };
+  }, [pageKey]);
+  function changeInvitePage(reset: boolean) {
+    if (!pageKey || transition.current || (!reset && !hasNext)) return;
+    const next = reset ? null : {
+      key: pageKey, index: (currentPage?.index ?? 0) + 1,
+      shown: new Set([...(currentPage?.shown ?? []), ...(displayedInvites ?? []).map(card => card.id)])
+    };
+    const apply = () => {
+      setPaging(next);
+      if (list.current) list.current.scrollTop = 0;
+    };
+    const group = list.current?.querySelector<HTMLElement>(".planning-future-invites > ul");
+    if (!group?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
+    const animation = group.animate([{ opacity: 1, transform: "translateY(0)" },
+      { opacity: 0, transform: "translateY(-7px)" }], { duration: 105, easing: "ease-in", fill: "both" });
+    transition.current = animation;
+    void animation.finished.then(() => {
+      if (transition.current === animation) { transition.current = null; apply(); }
+    }, () => {});
+  }
   const capacityMessage = weeklyCapacity === "past" ? "Esta semana ya terminó."
     : weeklyCapacity === null ? "Aún no podemos confirmar cuántos cafés faltan esta semana."
     : weeklyCapacity === 0 ? "Ya completaste tu meta de cafés de esta semana"
@@ -344,7 +443,25 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const commitCount = cards ? cards.today.length + cards.week.length : null;
   const countBadge = (count: number | null) => count === null ? null
     : <span className="planning-coach-count">{count}</span>;
-  return <Panel title={onlyUpcoming ? "Candidatos para cafés" : "Recomendaciones del Coach"} className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+  return <Panel title={onlyUpcoming ? "Candidatos para cafés" : "Recomendaciones del Coach"} className="planning-recommendations-panel"
+    headerAction={onlyUpcoming ? <button ref={omittedToggle} type="button" className="planning-omitted-trigger" aria-haspopup="dialog"
+      disabled={!omissionHistory} onClick={() => { if (owner) { setRestoreFeedback(""); setOmittedDialogOwner(owner); } }}>
+      {omissionHistory ? "Omitidos (" + omissionHistory.size + ")" : "Omitidos"}
+    </button> : undefined} icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+    {onlyUpcoming && owner && owner === omittedDialogOwner && omissionHistory && <ImportDialogFrame title="Candidatos omitidos" compact onClose={closeOmitted} closeLabel="Cerrar candidatos omitidos">
+      <div ref={omittedDialog} className="planning-omitted-body">
+        <p className="meta">Los candidatos omitidos se guardan en este navegador.</p>
+        {omissionHistory.size === 0 && <p>No tienes candidatos omitidos.</p>}
+        {!!omittedContacts.length && <ul>{omittedContacts.map(contact => <li key={contact.id}>
+          <span>{contact.display_name}</span>
+          <Button aria-label={"Restituir a " + contact.display_name} onClick={() => restore(contact.id)}>Restituir</Button>
+        </li>)}</ul>}
+        {unavailableOmissions > 0 && <p className="meta">{unavailableOmissions === 1 ? "1 contacto no disponible."
+          : unavailableOmissions + " contactos no disponibles."} Sus fichas no están disponibles en esta vista.</p>}
+        <p className="meta" role="status">{restoreFeedback}</p>
+        <div className="modal-actions"><Button onClick={closeOmitted}>Cerrar</Button></div>
+      </div>
+    </ImportDialogFrame>}
     {!onlyUpcoming && <ImportTabs id={tabId} className="planning-coach-tabs" label="Tipos de recomendaciones"
       items={coachTabs} labels={{
         commitments: <>Compromisos{countBadge(commitCount)}</>,
@@ -392,10 +509,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
               {freshFuture && (weeklyCapacity === undefined || typeof weeklyCapacity === "number" && weeklyCapacity > 0) && <section className="planning-future-invites" aria-label="Para agendar">{!onlyUpcoming && <h3>Para agendar</h3>}
                 {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
-                  : displayedInvites?.length ? <ul>{displayedInvites.map(item => row({ ...item, kind: "invite" }))}</ul>
+                                    : displayedInvites?.length ? <ul key={currentPage?.index ?? 0} data-page-turn={Boolean(currentPage) || undefined}>
+                    {displayedInvites.map(item => row({ ...item, kind: "invite" }))}</ul>
                   : <p className="planning-recommendation-feedback">{objectiveFilter ? "No hay sugerencias para " + objectiveFilter.name + "."
                     : futureType !== null && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
                     : "Por ahora no hay sugerencias para agendar."}</p>}
+                {onlyUpcoming && (hasNext || currentPage) && <button type="button" className="planning-invite-next"
+                  onClick={() => changeInvitePage(!hasNext)}>{hasNext ? "Ver más" : "Volver al inicio"}</button>}
               </section>}
             </> : null}
         </div>

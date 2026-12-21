@@ -12,12 +12,12 @@ export type FutureCoffeeInvite = ReturnType<typeof planningContactChannels> & {
   id: string; contact: ContactRow; tier: 1 | 2 | 3 | 4;
   reason: string; age: number | null; deficit: number | null; referredBy?: { id: string; name: string };
 };
-const limit = 5;
+const defaultLimit = 5;
 const day = 86_400_000;
 
 /** Evidence-based first or next café. Unknown input is not an empty recommendation set. */
 export function planningFutureInvites(input: {
-  snapshot: TrackingSnapshot; now: number; contacts: readonly ContactRow[];
+  snapshot: TrackingSnapshot; now: number; contacts: readonly ContactRow[]; includeAll?: boolean;
   interactions: readonly import("./readModel.ts").InteractionRow[];
   referrals: readonly LinkedPlanningReferral[] | null; eligibleContactIds?: ReadonlySet<string> | null; eligibleObjectiveIds?: ReadonlySet<string> | null; commitments: ReadonlySet<string>; omitted: ReadonlySet<string>; shownThreeDays: ReadonlySet<string>;
 }): FutureCoffeeInvite[] | null {
@@ -141,6 +141,7 @@ export function planningFutureInvites(input: {
         age: added === undefined ? null : today - ordinal(added), deficit: priority?.missing ?? null });
     }
   }
-  return invites.sort((a, b) => a.tier - b.tier || (b.deficit ?? 0) - (a.deficit ?? 0)
-    || (b.age ?? -1) - (a.age ?? -1) || a.id.localeCompare(b.id)).slice(0, limit);
+  const ranked = invites.sort((a, b) => a.tier - b.tier || (b.deficit ?? 0) - (a.deficit ?? 0)
+    || (b.age ?? -1) - (a.age ?? -1) || a.id.localeCompare(b.id));
+  return input.includeAll ? ranked : ranked.slice(0, defaultLimit);
 }

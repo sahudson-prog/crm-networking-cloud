@@ -1920,6 +1920,95 @@ async function verifyWeeklyCapacity(browser,url) {
   }
   console.log("PASS capacidad semanal 0/1/3/4/5, cambio de semana, semana pasada y error; 390/1440");
 }
+async function verifyOmittedAndPaging(browser,url) {
+  for(const width of [320,1440]) {
+    const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:width===320?"reduce":"no-preference",
+      timezoneId:"America/Santiago",serviceWorkers:"block"});
+    try {
+      const page=await ctx.newPage();
+      const route=url+"/planificar?planificarSmoke&futureCoach&weeklyCount=0&pagedCandidates";
+      const panel=page.locator(".planning-recommendations-panel");
+      const cards=panel.locator("[data-invite-id]");
+      const idList=()=>cards.evaluateAll(items=>items.map(el=>el.dataset.inviteId));
+      const omitted=(n)=>panel.getByRole("button",{name:"Omitidos ("+n+")",exact:true});
+      const dialog=page.getByRole("dialog",{name:"Candidatos omitidos"});
+      const next=panel.getByRole("button",{name:"Ver más",exact:true});
+      const start=panel.getByRole("button",{name:"Volver al inicio",exact:true});
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      await page.goto(route);
+      await cards.nth(3).waitFor();
+      const first=await idList();
+      await omitted(0).click(); await dialog.getByText("No tienes candidatos omitidos.").waitFor();
+      await page.keyboard.press("Escape"); await dialog.waitFor({state:"hidden"});
+      await next.click();
+      await page.waitForFunction(id=>document.querySelector("[data-invite-id]")?.dataset.inviteId!==id,first[0]);
+      const second=await idList();
+      assert.equal(second.length,4);
+      assert(!second.some(id=>first.includes(id)));
+      await next.click(); await start.waitFor();
+      const third=await idList();
+      assert.equal(third.length,2);
+      assert.equal(new Set([...first,...second,...third]).size,10);
+      await start.click(); await cards.nth(3).waitFor(); assert.deepEqual(await idList(),first);
+      await next.click();
+      await page.waitForFunction(id=>document.querySelector("[data-invite-id]")?.dataset.inviteId!==id,first[0]);
+      await page.getByRole("button",{name:"Semana siguiente"}).click();
+      await cards.nth(2).waitFor();
+      assert.deepEqual(await idList(),first.slice(0,3),"new week resets page and uses its smaller capacity");
+      await page.getByRole("button",{name:"Hoy",exact:true}).click(); await cards.nth(3).waitFor();
+      const firstCard=cards.first();
+      const contact=await firstCard.locator("h4").innerText();
+      await firstCard.getByRole("button",{name:/Omitir sugerencia/}).click();
+      await omitted(1).waitFor();
+      assert.equal(await cards.count(),4);
+      assert(!(await idList()).includes(first[0]));
+      await page.evaluate(id=>{
+        const [,cycle,contactId]=id.split(":");
+        const owner="planning-qa-owner",prefix="coffeecito.planificar.omit.v1:";
+        const k=prefix+owner,past="cycle-anterior";
+        const o=JSON.parse(localStorage.getItem(k)||"{}");
+        o["invite:"+past+":"+contactId]=Number.MAX_SAFE_INTEGER;
+        o["invite:"+past+":qa-unresolved"]=Number.MAX_SAFE_INTEGER;
+        o["referral:keep"]=Number.MAX_SAFE_INTEGER;
+        localStorage.setItem(k,JSON.stringify(o));
+        localStorage.setItem(prefix+"other",JSON.stringify({[id]:Number.MAX_SAFE_INTEGER}));
+        localStorage.setItem("coffeecito.planificar.invite-exposure.v1:"+owner+":"+cycle,
+          JSON.stringify({[id]:["2026-10-24","2026-10-25","2026-10-26"]}));
+        localStorage.setItem("coffeecito.planificar.invite-exposure.v1:"+owner+":"+past,
+          JSON.stringify({["invite:"+past+":"+contactId]:["2026-10-24","2026-10-25","2026-10-26"]}));
+      },first[0]);
+      await page.reload();
+      await omitted(2).click();
+      await dialog.getByText("1 contacto no disponible.",{exact:false}).waitFor();
+      assert(!await dialog.getByText("qa-unresolved",{exact:true}).count());
+      await dialog.getByRole("button",{name:"Restituir a "+contact,exact:true}).click();
+      await dialog.getByRole("status").getByText(/Candidato restituido/).waitFor();
+      await dialog.getByRole("button",{name:"Cerrar",exact:true}).click();
+      await omitted(1).waitFor();
+      assert.deepEqual(await idList(),first);
+      await page.reload(); await cards.nth(3).waitFor(); assert.deepEqual(await idList(),first);
+      const isolated=await page.evaluate(id=>{
+        const [,cycle,contactId]=id.split(":"); const owner="planning-qa-owner";
+        const prefix="coffeecito.planificar.omit.v1:";
+        const own=JSON.parse(localStorage.getItem(prefix+owner)||"{}");
+        const exposure=(key,anchor)=>JSON.parse(localStorage.getItem("coffeecito.planificar.invite-exposure.v1:"+owner+":"+key)||"{}")[anchor]??[];
+        const current=exposure(cycle,id);
+        return !own[id]&&!own["invite:cycle-anterior:"+contactId]&&own["referral:keep"]>0
+          &&own["invite:cycle-anterior:qa-unresolved"]>0&&JSON.parse(localStorage.getItem(prefix+"other"))[id]>0
+          &&current.every(day=>day==="2026-10-30")&&exposure("cycle-anterior","invite:cycle-anterior:"+contactId).length===0;
+      },first[0]);
+      assert(isolated);
+      await page.goto(route+"&fixtureOwner=other");
+      await omitted(1).waitFor();
+      await page.goto(route.replace("weeklyCount=0","weeklyCount=4"));
+      await omitted(1).click();
+      await dialog.getByText("1 contacto no disponible.",{exact:false}).waitFor();
+      assert.equal(await cards.count(),0);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    } finally {await ctx.close();}
+  }
+  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3 páginas únicas; 320/1440");
+}
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -1937,6 +2026,7 @@ async function main() {
       if (fullPlanning) {
         await verifyCiteAndWrite(browser,url);
         await verifyWeeklyCapacity(browser,url);
+        await verifyOmittedAndPaging(browser,url);
         await verifyCalendarEditOrigin(browser,url);
         for(const width of [320,390,880,910,946,1000,1440]) await verifyCalendarStripNavigation(browser,url,width);
         await verifyTodayAlignment(browser,url);

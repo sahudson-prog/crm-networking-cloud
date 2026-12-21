@@ -139,3 +139,23 @@
   .planning-layout--agenda .planning-recommendations-panel > .panel-header { min-block-size: 44px; }
 }
 .planning-week-capacity { margin: 0 0 5px; color: var(--brand-coffee); font-size: 12px; font-weight: 650; line-height: 1.4; }
+.planning-omitted-trigger {
+  margin-inline-start: auto; min-height: 44px; border: 0; padding: 0 3px; background: transparent;
+  color: var(--brand-coffee); font: inherit; font-size: 12px; font-weight: 650; white-space: nowrap; cursor: pointer;
+}
+.planning-omitted-trigger:hover:not(:disabled) { text-decoration: underline; }
+.planning-omitted-trigger:disabled { color: var(--crm-muted); cursor: default; }
+.planning-omitted-body { min-width: 0; }
+.planning-omitted-body ul { max-block-size: min(45dvh, 340px); overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.planning-omitted-body li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--crm-border); }
+.planning-omitted-body li span { overflow-wrap: anywhere; }
+.planning-omitted-body li button { flex-shrink: 0; min-block-size: 44px; }
+.planning-invite-next {
+  display: block; margin-inline-start: auto; min-height: 44px; border: 0; padding: 0 5px;
+  background: transparent; color: var(--brand-coffee); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+}
+.planning-invite-next:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .planning-future-invites > ul[data-page-turn] { animation: planning-invite-in 140ms ease-out both; }
+  @keyframes planning-invite-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
 import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
-import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView } from "../lib/indicatorReads";
+import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView, getSharedReadOwner } from "../lib/indicatorReads";
 import {getNetworkingDataRevision,getServerNetworkingDataRevision,subscribeNetworkingDataRevision} from "../lib/networkingDataRevision";
 import { buildTracking, defaultTrackingFilters, type TrackingSnapshot } from "../lib/trackingModel";
 import { selectNetworkingContacts } from "../lib/networkingScope";
@@ -44,7 +44,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     getGlobalActivitySyncServerSnapshot).lastSuccess?.calendar;
   const [snapshot, setSnapshot] = useState<TrackingSnapshot | null>(peekTrackingSnapshot);
   const [snapshotKey,setSnapshotKey]=useState(`0:${dataRevision}:${calendarSyncedAt??""}`);
-  const [detailFrame, setDetailFrame] = useState(() => ({ scope: view, value: peekSharedView<DashboardDetails>(`dashboard-details:${view}`) }));
+  const [detailFrame, setDetailFrame] = useState(() => ({ scope: view, owner: getSharedReadOwner(), value: peekSharedView<DashboardDetails>(`dashboard-details:${view}`) }));
   const details = detailFrame.scope === view ? detailFrame.value : null;
   const savedFilters = useTrackingViewFilters();
   const { setFilters, setQuickQuery, setSelectedDomains } = savedFilters;
@@ -89,7 +89,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
         setDetailError(detail.status === "rejected");
         if (main.status === "fulfilled" && detail.status === "fulfilled") {
           publishSnapshot(main.value);
-          setDetailFrame({ scope: view, value: detail.value });
+          setDetailFrame({ scope: view, owner: getSharedReadOwner(), value: detail.value });
         }
         setDetailLoading(false);
       });
@@ -161,11 +161,13 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
   </>;
   const [weekPage, setWeekPage] = useState(0);
+  const weekMonday = useMemo(() => view === "planning" && snapshot
+    ? planningWeekAnchor(snapshot.as_of, snapshot.cycle?.timezone_name || "America/Santiago", weekPage).monday : null,
+    [view, snapshot, weekPage]);
   const projected = useMemo(() => {
-    if (view !== "planning" || !snapshot || loading || error || detailLoading || detailError || snapshotKey !== readKey) return null;
-    const { monday } = planningWeekAnchor(snapshot.as_of, snapshot.cycle?.timezone_name || "America/Santiago", weekPage);
-    return planningWeekFutureCoffeeCount(snapshot, monday);
-  }, [view, snapshot, loading, error, detailLoading, detailError, snapshotKey, readKey, weekPage]);
+    if (!weekMonday || !snapshot || loading || error || detailLoading || detailError || snapshotKey !== readKey) return null;
+    return planningWeekFutureCoffeeCount(snapshot, weekMonday);
+  }, [weekMonday, snapshot, loading, error, detailLoading, detailError, snapshotKey, readKey]);
   const weeklyCapacity = weekPage < 0 ? "past" : projected === null ? null : Math.max(0, weeklyProjectedCoffeeTarget - projected);
   const blockClass = view === "all" ? "" : "functional-block";
   const operationalStatus = {
@@ -207,7 +209,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     {view === "planning" ? <div className="planning-layout planning-layout--agenda"><PlanningCoffeeCreation contacts={details?.contacts ?? null} onSaved={refreshHome}>
       <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} weekPage={weekPage} setWeekPage={setWeekPage} projected={projected}/>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
-        onlyUpcoming weeklyCapacity={weeklyCapacity}
+        onlyUpcoming weeklyCapacity={weeklyCapacity} weekMonday={weekMonday} detailsOwner={detailFrame.owner}
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
         calendarBusy={loading || detailLoading || snapshotKey !== readKey}
         calendarFailed={Boolean(error || detailError || modeled.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
