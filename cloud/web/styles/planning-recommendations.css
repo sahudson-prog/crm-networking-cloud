@@ -186,6 +186,11 @@
   background: transparent; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer;
 }
 .planning-commitments-panel { min-inline-size: 0; }
+.planning-followup-scroll { min-inline-size: 0; }
+.planning-followup-scroll:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
+@container planificar (min-width: 875px) {
+  .planning-followup-scroll { block-size: 174px; overflow-y: auto; scrollbar-gutter: stable; }
+}
 .planning-commitments-panel .planning-recommendation { min-inline-size: 0; }
 .planning-commitments-panel ul { gap: 0; }
 .planning-followup-pending { margin-block-start: 6px; }

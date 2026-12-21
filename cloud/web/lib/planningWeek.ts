@@ -87,7 +87,7 @@ export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>
   const untimed = untimedLanes * step;
   const positions = (band: number) => {
     const offsets = new Map<string, number>();
-    let extent = untimed;
+    let extent = untimed, sparseExtent = 0;
     for (const day of days) {
       let nextTime = untimed, lane = 0;
       for (const event of day.events) {
@@ -95,9 +95,10 @@ export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>
         if (!event.dayOnly) nextTime = start + step;
         offsets.set(event.id, start);
         extent = Math.max(extent, start + block);
+        if (day.events.length <= 2) sparseExtent = Math.max(sparseExtent, start + block);
       }
     }
-    return { offsets, extent };
+    return { offsets, extent, sparseExtent };
   };
   return { mobile: positions(64), desktop: positions(72) };
 }

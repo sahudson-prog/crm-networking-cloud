@@ -586,8 +586,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }} onSaved={onRetry}/>}
     </Panel>
     {agenda && <Panel title="Seguimientos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
-        {commitmentContent}
-        {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
+        <div className="planning-followup-scroll" role="region" aria-label="Lista de seguimientos" tabIndex={0}>
+          {commitmentContent}
+          {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
+        </div>
       </Panel>}
   </>;
 }

@@ -142,8 +142,10 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage
     </>}>
     {failed ? <p role="status" className="planning-week-notice">No pudimos actualizar tus citas.</p> : null}
     {week && visible.length > 0 ? <>
-      {!failed && visible.every(day => !day.events.length) ? <p className="planning-week-notice">No tienes citas en estos días.</p> : null}
-      <div className="planning-week-viewport" data-more-left={leftFade || undefined} data-more-right={rightFade || undefined}>
+      <div className="planning-week-viewport" data-more-left={leftFade || undefined} data-more-right={rightFade || undefined}
+        style={{"--agenda-mobile-sparse-extent": (timeline?.mobile.sparseExtent ?? 0) + "px",
+          "--agenda-desktop-sparse-extent": (timeline?.desktop.sparseExtent ?? 0) + "px"} as CSSProperties}>
+        {!failed && visible.every(day => !day.events.length) ? <p className="planning-week-empty planning-week-notice">No tienes citas en estos días.</p> : null}
         <div ref={strip} className="planning-week-scroll" role="region" aria-label="Días de la agenda" tabIndex={0}
           onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
           onLostPointerCapture={endDrag} onPointerLeave={event => { if (!gesture.current?.dragging) endDrag(event); }}

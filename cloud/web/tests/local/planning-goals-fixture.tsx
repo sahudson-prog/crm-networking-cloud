@@ -138,6 +138,16 @@ if (planningSmoke) {
   if (params.has("busyAgenda")) {
     for (let i=0; i<9; i++) coffee(source,"qa-busy-"+i, new Date(now+i*60000).toISOString(), "qa-fernanda");
   }
+  if (params.has("agendaPairs")) {
+    for (const [id,date,contact] of [
+      ["pair-early","2026-10-26T08:30:00Z","qa-julia"],
+      ["pair-late","2026-10-27T02:50:00Z","qa-bruno"],
+      ["pair-same-one","2026-10-28T02:15:00Z","qa-julia"],
+      ["pair-same-two","2026-10-28T02:15:00Z","qa-bruno"],
+      ["pair-near-one","2026-10-29T02:32:00Z","qa-julia"],
+      ["pair-near-two","2026-10-29T02:33:00Z","qa-bruno"],
+    ] as const) coffee(source,id,date,contact);
+  }
   if (params.has("agendaTimes")) {
     for (const [id, date, contact] of [
       ["timeline-ten", "2026-10-27T13:00:00Z", "qa-fernanda"],

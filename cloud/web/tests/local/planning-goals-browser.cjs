@@ -1638,7 +1638,7 @@ async function verifyFutureCoach(browser,url,width) {
       assert(Math.abs(layout.left.y-layout.right.y)<=1);
       assert(layout.left.height<layout.right.height && layout.left.height<330);
       assert(layout.left.x+layout.left.width<=layout.right.x && layout.right.width>=360);
-      assert(layout.dayHeight>=94 && layout.dayHeight<=200);
+      assert(layout.dayHeight>=220 && layout.dayHeight<=270);
     } else {
       assert(Math.abs(layout.left.x-layout.right.x)<=1 && layout.left.bottom<=layout.right.y);
       assert(layout.left.height<400);
@@ -2149,13 +2149,13 @@ async function verifyCommitmentsStack(browser,url) {
       });
       const [a,c,b]=sizes.panels;
       assert(sizes.ordered && sizes.overflow<=1);
-      assert(a.h<335 && a.h>165,JSON.stringify(sizes));
+      assert(a.h<370 && a.h>200,JSON.stringify(sizes));
       assert(Math.abs(a.w-b.w)<=1 && Math.abs(a.x-b.x)<=1 && b.y>a.bottom);
       assert(sizes.panels.every(p=>p.radius===a.radius));
       assert.equal(a.title,width<=360?"15px":"16px");
       assert.equal(b.title,"16px"); assert.equal(c.title,"16px");
       if(width<900) assert(c.y>=a.bottom && b.y>=c.bottom && Math.abs(a.w-c.w)<=1);
-      else assert(Math.abs(a.y-c.y)<=1 && c.x>=a.x+a.w && a.h<c.h);
+      else assert(Math.abs(a.y-c.y)<=1 && c.x>=a.x+a.w && a.h<c.h && Math.abs(b.bottom-c.bottom)<=1);
       const tail=calendar.locator('button:visible, a:visible, [tabindex="0"]:visible, input:visible').last();
       await tail.focus();
       await page.keyboard.press("Tab");
@@ -2213,8 +2213,37 @@ async function verifyCommitmentsStack(browser,url) {
       assert.equal(await page.evaluate(()=>window.goalTest.interactionWrites),0);
       assert.equal(await page.locator(".planning-recommendation[id]").evaluateAll(nodes=>new Set(nodes.map(n=>n.id)).size),await page.locator(".planning-recommendation[id]").count());
       assert(await candidateFooter.evaluate(el=>el.closest(".planning-recommendations-panel").contains(el)&&!el.closest(".planning-recommendations-scroll")));
-      if(width===390 || width===1440) {
-        await page.goto(route+"&busyAgenda");
+      if([320,390,910,1067,1440].includes(width)) {
+        await page.goto(route+"&agendaPairs");
+        const paired=calendar.locator(".planning-week-event-trigger").filter({hasText:/05:30|23:50|23:15|23:32|23:33/});
+        await paired.nth(5).waitFor();
+        const measure=()=>calendarRail.evaluate(el=>{
+          const a=el.getBoundingClientRect();
+          const pairs=[...el.querySelectorAll(".planning-week-event-trigger")].filter(e=>/05:30|23:50|23:15|23:32|23:33/.test(e.textContent));
+          return {delta:el.scrollHeight-el.clientHeight, height:a.height, top:el.scrollTop, days:[...el.querySelectorAll(".planning-week-day")].map(day=>({n:day.querySelectorAll(".planning-week-event-trigger").length, h:day.querySelector(".planning-week-date").getBoundingClientRect().height})), pairs:pairs.map(e=>[e.textContent,e.getBoundingClientRect().top-a.top,e.getBoundingClientRect().bottom-a.top]), fullyVisible:pairs.every(e=>{
+            const b=e.getBoundingClientRect();return b.top>=a.top-1 && b.bottom<=a.bottom+1;
+          })};
+        });
+        assert.deepEqual(await paired.count(),6);
+        const sparse=await measure();
+        assert(sparse.delta<=1 && sparse.fullyVisible,JSON.stringify(sparse));
+        await page.goto(route+"&agendaPairs&busyAgenda&pairOverflow");
+        await paired.nth(5).waitFor();
+        const dense=await measure();
+        assert(dense.delta>=150 && dense.fullyVisible);
+        console.log("Agenda pares/busy",width,{sparse,dense});
+        const followScroll=commitments.getByRole("region",{name:"Lista de seguimientos"});
+        await followScroll.getByText("Te falta el dato de contacto del referido.",{exact:true}).first().waitFor();
+        const follow=await followScroll.evaluate(el=>({view:el.clientHeight,full:el.scrollHeight}));
+        if(width>=900) {
+          assert.equal(follow.view,174);
+          assert(follow.full>follow.view);
+          await followScroll.focus();
+          await page.keyboard.press("End");
+          await page.waitForFunction(()=>document.querySelector(".planning-followup-scroll").scrollTop>0);
+          assert(await commitments.getByRole("heading",{name:"Seguimientos"}).isVisible());
+        } else assert.equal(follow.view,follow.full);
+
         const last=calendar.getByRole("button",{name:/13:08.*Fernanda/});
         await last.waitFor();
         assert((await calendarRail.evaluate(el=>el.scrollHeight-el.clientHeight))>=150);
