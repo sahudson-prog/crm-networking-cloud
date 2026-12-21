@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
 import { hasReferralChannel, planningContactChannels, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { planningFutureInvites, type FutureCoffeeInvite } from "../lib/planningFutureInvites";
+import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "../lib/planningFutureCoffee";
 import { readAllActiveContacts } from "../lib/cloudData";
 import { getSharedReadOwner, subscribeSharedReadOwner } from "../lib/indicatorReads";
 import { readPlanningReferral } from "../lib/planningReferralRead";
+import { localDateTimeValue } from "../lib/networkingCycleTime";
 import type { TrackingSnapshot } from "../lib/trackingModel";
 import { CoachMokaAvatar } from "./CoachMokaAvatar";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
@@ -19,20 +22,40 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 type Props = {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null;
   referrals: PlanningReferral[] | null; busy: boolean; failed: boolean; onRetry: () => void;
+  calendarBusy: boolean; calendarFailed: boolean;
+  linkedReferrals: LinkedPlanningReferral[] | null; linkedBusy: boolean;
 };
+type InviteCard = FutureCoffeeInvite & { kind: "invite" };
+type CoachCard = PlanningRecommendation | InviteCard;
 type ReferralCard = Extract<PlanningRecommendation, { kind: "referral" }>;
 type ThankCard = Extract<PlanningRecommendation, { kind: "thank" }>;
+const coachTabs = [
+  ["commitments", "Compromisos"],
+  ["upcoming", "Próximos Cafés"]
+] as const;
+const futureCoffeeGoal = 5;
 const thanksMessage = "Hola, gracias por el café y por tu tiempo.";
 const thanksSubject = "Agradecimiento por el café";
 
 const omissionPrefix = "coffeecito.planificar.omit.v1:";
+const exposurePrefix = "coffeecito.planificar.invite-exposure.v1:";
 const noOwner = () => null;
+type Exposures = Record<string, string[]>;
+function readExposures(key: string): Exposures {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).flatMap(([id, days]) =>
+      id.startsWith("invite:") && Array.isArray(days)
+        ? [[id, [...new Set(days.filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)))].sort().slice(0,3)]] : []));
+  } catch { return {}; }
+}
 const noOmissions: ReadonlySet<string> = new Set();
 function readOmissions(owner: string): Record<string, number> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(omissionPrefix + owner) ?? "{}");
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter(([id, expiration]) => /^(thank|referral|radar):/.test(id) &&
+    return Object.fromEntries(Object.entries(raw).filter(([id, expiration]) => /^(thank|referral|radar|invite):/.test(id) &&
       typeof expiration === "number" && Number.isFinite(expiration) && expiration > Date.now()));
   } catch { return {}; }
 }
@@ -71,7 +94,15 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, onRetry }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry }: Props) {
+  const [tab, setTab] = useState<(typeof coachTabs)[number][0]>("commitments");
+  const tabId = useId();
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const list = useRef<HTMLDivElement>(null);
+  function selectTab(index: number) {
+    setTab(coachTabs[index][0]);
+    if (list.current) list.current.scrollTop = 0;
+  }
   const owner = useSyncExternalStore(subscribeSharedReadOwner, getSharedReadOwner, noOwner);
   const [omissions, setOmissions] = useState<{ owner: string; entries: Record<string, number> } | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -79,6 +110,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const [thanks, setThanks] = useState<ThankCard | null>(null);
   const [openWrite, setOpenWrite] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exposures, setExposures] = useState<{ key: string; entries: Exposures } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -96,9 +128,26 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [owner]);
+  const exposureKey = owner && snapshot?.cycle ? exposurePrefix + owner + ":" + snapshot.cycle.id : null;
+  const exposureDay = useMemo(() => {
+    try { return localDateTimeValue(new Date(now), snapshot?.cycle?.timezone_name || "America/Santiago").slice(0, 10); }
+    catch { return null; }
+  }, [now, snapshot?.cycle?.timezone_name]);
+  const scopedExposures = exposures?.key === exposureKey ? exposures?.entries : null;
+  useEffect(() => {
+    if (!exposureKey) return;
+    const sync = () => setExposures({ key: exposureKey, entries: readExposures(exposureKey) });
+    const onStorage = (event: StorageEvent) => { if (event.key === exposureKey || event.key === null) sync(); };
+    sync();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [exposureKey]);
+  const suppressedByExposure = useMemo(() => exposureDay && scopedExposures
+    ? new Set(Object.entries(scopedExposures).filter(([, days]) => days.filter(day => day < exposureDay).length >= 3).map(([id]) => id))
+    : noOmissions, [exposureDay, scopedExposures]);
   const scoped = owner && omissions?.owner === owner ? omissions : null;
-  const omitted = scoped ? new Set(Object.keys(scoped.entries)) : noOmissions;
-  function omit(card: PlanningRecommendation, button: HTMLButtonElement) {
+  const omitted = useMemo(() => scoped ? new Set(Object.keys(scoped.entries)) : noOmissions, [scoped]);
+  function omit(card: CoachCard, button: HTMLButtonElement) {
     if (!scoped || getSharedReadOwner() !== scoped.owner) return;
     const entries = { ...readOmissions(scoped.owner), ...scoped.entries };
     if (card.kind === "radar") {
@@ -107,7 +156,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       const key = "radar:" + card.contact.id + ":";
       for (const id of Object.keys(entries)) if (id.startsWith(key)) delete entries[id];
     }
-    entries[card.id] = card.kind === "radar" ? Number.MAX_SAFE_INTEGER : Date.now() + 90 * 86_400_000;
+    entries[card.id] = card.kind === "radar" || card.kind === "invite" ? Number.MAX_SAFE_INTEGER : Date.now() + 90 * 86_400_000;
     try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
     catch { /* In-memory only if this browser blocks localStorage. */ }
     setOmissions({ owner: scoped.owner, entries });
@@ -121,6 +170,81 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
 
   const cards = !busy && !failed && snapshot && details && referrals
     ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted) : null;
+  const inviteOptions = useMemo(() => {
+    if (busy || failed || linkedBusy || !snapshot || !details || !referrals || !linkedReferrals
+      || (owner && (!scoped || exposureKey && !scopedExposures))) return null;
+    const { today, week } = planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false);
+    const commitments = new Set([...today, ...week].map(card => card.contact.id));
+    return planningFutureInvites({ snapshot, contacts: details.contacts, interactions: details.interactions, now,
+      referrals: linkedReferrals, commitments, omitted, shownThreeDays: suppressedByExposure });
+  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure]);
+  useEffect(() => {
+    const rail = list.current;
+    if (tab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !inviteOptions?.length || !rail) return;
+    const eligible = new Set(inviteOptions.map(card => card.id));
+    const visible = new Map<HTMLElement, number>();
+    const timers = new Map<HTMLElement, number>();
+    const clear = (element: HTMLElement) => { const id = timers.get(element); if (id !== undefined) window.clearTimeout(id); timers.delete(element); };
+    const consider = (element: HTMLElement, ratio: number) => {
+      clear(element);
+      const id = element.dataset.inviteId;
+      if (!id || !eligible.has(id) || ratio < 0.6 || document.visibilityState !== "visible"
+        || (scopedExposures[id]?.length ?? 0) >= 3 || scopedExposures[id]?.includes(exposureDay)) return;
+      const activeOwner = owner;
+      timers.set(element, window.setTimeout(() => {
+        timers.delete(element);
+        if (!element.isConnected || document.visibilityState !== "visible" || getSharedReadOwner() !== activeOwner) return;
+        const persisted = readExposures(exposureKey);
+        setExposures(current => {
+          if (current?.key !== exposureKey) return current;
+          const entries = { ...persisted, ...current.entries };
+          const days = [...new Set([...(persisted[id] ?? []), ...(current.entries[id] ?? []), exposureDay])].sort().slice(0,3);
+          if (current.entries[id]?.join() === days.join()) return current;
+          entries[id] = days;
+          return { key: exposureKey, entries };
+        });
+      }, 1000));
+    };
+    // Root is the visible viewport, so an offscreen panel is not an impression
+    // even if a card intersects the inner scroller's own dimensions.
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const element = entry.target as HTMLElement;
+        visible.set(element, entry.intersectionRatio);
+        consider(element, entry.intersectionRatio);
+      }
+    }, { threshold: 0.6 });
+    for (const element of rail.querySelectorAll<HTMLElement>("[data-invite-id]")) observer.observe(element);
+    const onVisibility = () => { for (const [element, ratio] of visible) consider(element, ratio); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      for (const element of timers.keys()) clear(element);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [tab, exposureKey, exposureDay, scopedExposures, inviteOptions, owner]);
+  useEffect(() => {
+    if (!exposureKey || exposures?.key !== exposureKey) return;
+    try { localStorage.setItem(exposureKey, JSON.stringify(exposures.entries)); }
+    catch { /* The frame stays scoped in memory if storage is blocked. */ }
+  }, [exposureKey, exposures]);
+  const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
+    ? planningFutureCoffeeEvidence(snapshot, now) : null, [calendarBusy, calendarFailed, snapshot, now]);
+  const [lastFuture, setLastFuture] = useState<{ owner: string; data: NonNullable<typeof freshFuture> } | null>(null);
+  useEffect(() => {
+    if (owner && freshFuture) setLastFuture({ owner, data: freshFuture });
+  }, [owner, freshFuture]);
+  // A retry cannot turn a previously known agenda into a confirmed zero.
+  const retainedFuture = owner && lastFuture?.owner === owner ? lastFuture.data : null;
+  const future = freshFuture ?? retainedFuture;
+  const formats = useMemo(() => {
+    const zone = snapshot?.cycle?.timezone_name || "America/Santiago";
+    return {
+      date: new Intl.DateTimeFormat("es-CL", { timeZone: zone, day: "numeric", month: "short" }),
+      hour: new Intl.DateTimeFormat("es-CL", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    };
+  }, [snapshot?.cycle?.timezone_name]);
+  const names = useMemo(() => new Map(details?.contacts.map(contact => [contact.id, contact.display_name.trim()]) ?? []), [details]);
   function returnFocus() {
     const button = opener.current;
     opener.current = null;
@@ -152,27 +276,28 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     } finally { setPending(false); }
   }
 
-  function row(card: PlanningRecommendation) {
+  function row(card: CoachCard) {
     const { contact } = card;
     const subtitle = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
-    const copy = planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
+    const copy = card.kind === "invite" ? { prefix: null, detail: card.reason } : planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
     const writeId = "planning-write-" + card.id;
     const writeExpanded = openWrite === card.id;
     const channels = card.kind === "referral" ? planningContactChannels(contact) : card;
-    const subject = card.kind === "thank" ? thanksSubject : card.kind === "radar" ? "Una novedad profesional" : "Datos de contacto del referido";
+    const subject = card.kind === "thank" ? thanksSubject : card.kind === "radar" ? "Una novedad profesional" : card.kind === "invite" ? "¿Coordinamos un café?" : "Datos de contacto del referido";
     const message = card.kind === "thank" ? thanksMessage
       : card.kind === "radar" ? "Hola, espero que estés bien. Quería contarte una novedad profesional:\n\n[Completa tu novedad aquí]"
+      : card.kind === "invite" ? "Hola, ¿te tinca que coordinemos un café para conversar?"
       : "Hola, ¿me podrías compartir los datos de contacto de " + card.referral.referredName.trim().replace(/\s+/g, " ") + "? ¡Gracias!";
     const email = channels.email ? "mailto:" + encodeURIComponent(channels.email)
       + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message) : null;
     const whatsapp = channels.whatsapp ? "https://wa.me/" + channels.whatsapp + "?text=" + encodeURIComponent(message) : null;
-    return <li key={card.id} className="planning-recommendation">
+    return <li key={card.id} className="planning-recommendation" data-invite-id={card.kind === "invite" ? card.id : undefined}>
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
         <h4 className="planning-recommendation-name">{contact.display_name}</h4>
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{copy.prefix && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
+        <p>{copy.prefix && card.kind !== "invite" && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
       </div>
       <div className="planning-recommendation-action">
         {email && whatsapp ? <Button className="planning-recommendation-primary"
@@ -195,15 +320,60 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }
 
   return <Panel title="Recomendaciones del Coach" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
-    <div className="planning-recommendations-scroll" role="region" aria-label="Lista de sugerencias"
-      tabIndex={cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
+    <div className="planning-coach-tabs" role="tablist" aria-label="Tipos de recomendaciones">
+      {coachTabs.map(([key, title], index) => {
+        const count = key === "commitments" ? cards ? cards.today.length + cards.week.length : null : inviteOptions?.length ?? null;
+        return <button key={key} ref={element => { tabButtons.current[index] = element; }} type="button" role="tab"
+          id={tabId + "-" + key} aria-selected={tab === key} aria-controls={tabId + "-panel-" + key}
+          tabIndex={tab === key ? 0 : -1} onClick={() => selectTab(index)} onKeyDown={event => {
+            const target = event.key === "Home" ? 0 : event.key === "End" ? coachTabs.length - 1
+              : event.key === "ArrowLeft" ? (index + coachTabs.length - 1) % coachTabs.length
+              : event.key === "ArrowRight" ? (index + 1) % coachTabs.length : -1;
+            if (target < 0) return;
+            event.preventDefault();
+            selectTab(target);
+            tabButtons.current[target]?.focus();
+          }}>{title}{count !== null && <span className="planning-coach-count" aria-label={count + " recomendaciones"}>{count}</span>}</button>;
+      })}
+    </div>
+    <div ref={list} className="planning-recommendations-scroll" role="region" aria-label="Lista de sugerencias"
+      tabIndex={tab === "upcoming" || cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
       <div className="planning-recommendations-content">
+        <div className="planning-coach-tab-panel" hidden={tab !== "commitments"} role="tabpanel"
+          id={tabId + "-panel-commitments"} aria-labelledby={tabId + "-commitments"}>
         {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
           : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
           : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
             {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
           : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
             {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
+        </div>
+        <div className="planning-coach-tab-panel" hidden={tab !== "upcoming"} role="tabpanel"
+          id={tabId + "-panel-upcoming"} aria-labelledby={tabId + "-upcoming"}>
+          {calendarFailed || (!calendarBusy && !freshFuture)
+            ? <div className="planning-recommendation-feedback" role="alert"><p>{retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
+          {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label="Próximos Cafés"/> : null}
+          {future ? <>
+              <div className="planning-future-summary">
+                <strong>{future.scheduled.length} de {futureCoffeeGoal} cafés futuros</strong>
+                <progress aria-label="Meta de cafés futuros" value={Math.min(future.scheduled.length, futureCoffeeGoal)} max={futureCoffeeGoal} />
+              </div>
+              {future.scheduled.length > 0 ? <ol className="planning-future-list" aria-label="Citas futuras">
+                {future.scheduled.map(event => {
+                  const date = new Date(event.at);
+                  const title = [...event.contactIds].map(id => names.get(id)).filter(Boolean).join(", ") || "Sin contacto vinculado";
+                  return <li key={event.id}><time dateTime={date.toISOString()}>{formats.date.format(date)} <span>{formats.hour.format(date)}</span></time><span>{title}</span></li>;
+                })}
+              </ol> : <p className="planning-recommendation-feedback">No hay cafés futuros con fecha confirmada.</p>}
+              {future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
+              {freshFuture && <section className="planning-future-invites" aria-label="Para agendar"><h3>Para agendar</h3>
+                {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
+                  : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
+                  : inviteOptions.length ? <ul>{inviteOptions.map(item => row({ ...item, kind: "invite" }))}</ul>
+                  : <p className="planning-recommendation-feedback">Por ahora no hay sugerencias para agendar.</p>}
+              </section>}
+            </> : null}
+        </div>
         {announcement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{announcement}</p>}
       </div>
     </div>

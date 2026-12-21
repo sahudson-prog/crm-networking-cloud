@@ -128,7 +128,7 @@ function datedInteraction(value: string | null | undefined) {
 
 export function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number,
-  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[], omitted: ReadonlySet<string> = new Set()) {
+  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[], omitted: ReadonlySet<string> = new Set(), limitResults = true) {
   const today: PlanningRecommendation[] = [], week: PlanningRecommendation[] = [];
   const start = instant(snapshot.cycle?.started_at);
   const evidence = snapshot.coffeeHistory;
@@ -279,7 +279,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     }
   }
   return {
-    today: today.sort(compareWithinSection).slice(0, planLimits.today),
-    week: week.sort(compareWithinSection).slice(0, planLimits.week)
+    today: today.sort(compareWithinSection).slice(0, limitResults ? planLimits.today : undefined),
+    week: week.sort(compareWithinSection).slice(0, limitResults ? planLimits.week : undefined)
   };
 }

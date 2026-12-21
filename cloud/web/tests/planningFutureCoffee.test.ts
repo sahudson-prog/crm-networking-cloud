@@ -1,0 +1,121 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { planningFutureCoffeeEvidence } from "../lib/planningFutureCoffee.ts";
+import type { TrackingSnapshot } from "../lib/trackingModel.ts";
+
+const now = Date.parse("2026-12-20T02:00:00Z"); // Saturday 19 in Santiago.
+const future = "2027-04-20T13:00:00Z"; // Never bounded by the visible week.
+const contact = (id: string, networking_status = "Agendado") => ({
+  id, company: null, networking_status, networking_focus: true, is_headhunter: false,
+  headhunter_domains: [], contact_emails: []
+});
+const event = (id: string, occurred_at: string | null = future,
+  metadata: TrackingSnapshot["interactions"][number]["metadata"] = {}) => ({
+  id, interaction_type: "calendar", occurred_at, metadata
+});
+const snapshot = (): TrackingSnapshot => ({
+  version: 1, as_of: new Date(now).toISOString(),
+  cycle: { id: "cycle", started_at: "2026-08-20T10:00:00Z", timezone_name: "America/Santiago" },
+  contacts: [contact("confirmed"), contact("other"), contact("without-date"), contact("ambiguous"), contact("uncertain", "Contactado"),
+    contact("unconfirmed", "Pendiente"), contact("canceled", "Contactado"), contact("tentative")],
+  priorities: [{ id: "industry", objective_name: "Comercio", objective_type: "INDUSTRY", priority_level: "HIGH" },
+    { id: "role", objective_name: "Operaciones", objective_type: "ROLE", priority_level: "LOW" }],
+  assignments: [
+    { contact_id: "confirmed", objective_id: "industry" }, { contact_id: "confirmed", objective_id: "industry" },
+    { contact_id: "other", objective_id: "industry" }, { contact_id: "confirmed", objective_id: "role" },
+    { contact_id: "without-date", objective_id: "industry" }, { contact_id: "ambiguous", objective_id: "industry" }, { contact_id: "unconfirmed", objective_id: "industry" },
+    { contact_id: "tentative", objective_id: "role" }
+  ],
+  transitions: [], interactions: [], participants: [], sources: [], opportunities: [], companies: [],
+  coffeeHistory: {
+    transitions: [], sources: [],
+    interactions: [event("one"), event("two"), event("shared"), event("personal"), event("unconfirmed"), event("unknown", null),
+      event("today", "2026-12-19"), event("cancel", future, { ics_import: { status: "CANCELLED" } }),
+      event("maybe", future, { ics_import: { status: "TENTATIVE" } })],
+    participants: [
+      { interaction_id: "one", contact_id: "ambiguous" }, { interaction_id: "two", contact_id: "ambiguous" },
+      { interaction_id: "shared", contact_id: "confirmed" }, { interaction_id: "shared", contact_id: "other" },
+      { interaction_id: "unconfirmed", contact_id: "unconfirmed" }, { interaction_id: "unknown", contact_id: "uncertain" },
+      { interaction_id: "today", contact_id: "uncertain" }, { interaction_id: "cancel", contact_id: "canceled" },
+      { interaction_id: "maybe", contact_id: "tentative" }
+    ]
+  }
+});
+test("counts distinct people per priority across complete future evidence", () => {
+  const result = planningFutureCoffeeEvidence(snapshot(), now)!;
+  assert.deepEqual([...result.confirmedByPriority.get("industry")!].sort(), ["confirmed", "other"]);
+  assert.deepEqual([...result.confirmedByPriority.get("role")!], ["confirmed"]);
+  assert.equal(result.unresolved,3);
+  assert.deepEqual(result.scheduled.map(item=>item.id),["shared"]);
+  assert.deepEqual([...result.scheduled[0].contactIds].sort(),["confirmed","other"]);
+  assert.deepEqual([...result.noInvite].sort(), ["ambiguous", "confirmed", "other", "tentative", "uncertain", "unconfirmed", "without-date"]);
+});
+test("source-deleted meetings do not count; missing evidence is not zero", () => {
+  const input = snapshot();
+  input.coffeeHistory!.sources.push({ interaction_id: "shared", provider: "shared_calendar", source_service: "ics", sync_status: "deleted_at_source", is_active: false });
+  const withoutShared = planningFutureCoffeeEvidence(input, now)!;
+  assert.equal(withoutShared.confirmedByPriority.get("industry"), undefined);
+  assert.deepEqual(withoutShared.scheduled, []);
+  assert.equal(withoutShared.unresolved, 5);
+  input.coffeeHistoryError = true;
+  assert.equal(planningFutureCoffeeEvidence(input, now), null);
+  input.coffeeHistoryError = false;
+  delete input.coffeeHistory;
+  assert.equal(planningFutureCoffeeEvidence(input, now), null);
+});
+
+import type { ContactRow, InteractionRow } from "../lib/readModel.ts";
+import { planningFutureInvites } from "../lib/planningFutureInvites.ts";
+
+test("ranked tiers only invite active Pendiente and Contactado, retaining evidence and hard exclusions", () => {
+  const s = snapshot();
+  s.priorities[0].coffee_goal = 20;
+  s.priorities[1].coffee_goal = 2;
+  const contacts: ContactRow[] = [];
+  function add(id: string, status: string, options: { age?: number; objective?: string; active?: boolean; channel?: boolean; focus?: boolean } = {}) {
+    s.contacts.push({ ...contact(id, status), networking_focus: options.focus ?? true });
+    contacts.push({ id, display_name: "Nombre " + id, company: "Empresa de prueba", role: "Jefa de Área", networking_status: status,
+      is_headhunter: false, is_active: options.active ?? true, networking_focus: options.focus ?? true, updated_at: future,
+      contact_emails: options.channel === false ? [] : [{ email: id + "@example.invalid", domain: "example.invalid" }] });
+    if (options.objective) s.assignments.push({ contact_id: id, objective_id: options.objective });
+    if (options.age !== undefined) {
+      const occurred_at = new Date(now - options.age * 86_400_000).toISOString();
+      s.coffeeHistory!.interactions.push({ id: id + "-linked", interaction_type: "email", occurred_at, metadata: {} });
+      s.coffeeHistory!.participants.push({ contact_id: id, interaction_id: id + "-linked" });
+    }
+  }
+  add("recommend", "Agradecimiento enviado");
+  add("ref", "Pendiente", { focus: false });
+  add("priority-first", "Contactado", { age: 50, objective: "industry" });
+  add("priority-second", "Contactado", { age: 95, objective: "role" });
+  add("cool", "Contactado", { age: 61 });
+  add("near-cool", "Contactado", { age: 60 });
+  add("new", "Pendiente");
+  add("extra", "Pendiente");
+  add("omit", "Pendiente", { objective: "industry" });
+  add("seen", "Pendiente", { objective: "industry" });
+  add("commit", "Contactado", { age: 74, objective: "industry" });
+  add("previous", "Contactado", { age: 82, objective: "industry" });
+  add("archived", "Pendiente", { active: false });
+  add("phone-none", "Pendiente", { channel: false });
+  add("appointment", "Agendado", { age: 80, objective: "industry" });
+  add("previous-state", "Pendiente", { objective: "industry" });
+  s.coffeeHistory!.transitions.push(
+    { id: "old-cafe", contact_id: "previous", previous_status: "Cita concretada", next_status: "Contactado", changed_at: "2026-09-12T18:00:00Z" },
+    { id: "old-intro", contact_id: "previous-state", previous_status: "Contactado", next_status: "Pendiente", changed_at: "2026-09-12T18:00:00Z" },
+    { id: "new-first", contact_id: "new", previous_status: null, next_status: "Pendiente", event_kind: "initialized", changed_at: "2026-10-01T18:00:00Z" }
+  );
+  const interactions = s.coffeeHistory!.interactions.filter(event => event.interaction_type === "email")
+    .map(event => ({ ...event, direction: "outbound", subject: null } as InteractionRow));
+  const input = { snapshot: s, now, contacts, interactions,
+    referrals: [{ id: "linked-ref", linkedContactId: "ref", referredByContactId: "recommend", createdAt: "2026-12-01T18:00:00Z" }],
+    commitments: new Set(["commit"]), omitted: new Set(["invite:cycle:omit"]), shownThreeDays: new Set(["invite:cycle:seen"]) };
+  const ranked = planningFutureInvites(input)!;
+  assert.deepEqual(ranked.map(card => [card.tier, card.contact.id]),
+    [[1,"ref"],[2,"priority-first"],[2,"priority-second"],[3,"cool"],[4,"new"]]);
+  assert.match(ranked[0].reason, /^Nombre recommend te recomendó hablar con Nombre ref\.$/);
+  assert.equal(planningFutureInvites({ ...input, referrals: null }), null);
+  s.priorities = [];
+  const noPriorities = planningFutureInvites(input)!;
+  assert.deepEqual(noPriorities.slice(0,3).map(card => [card.tier, card.contact.id]), [[1,"ref"],[2,"priority-second"],[2,"cool"]]);
+});

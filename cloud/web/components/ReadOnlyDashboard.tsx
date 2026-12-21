@@ -23,6 +23,7 @@ import { ObjectiveMetricsTable } from "./ObjectiveMetricsTable";
 import { PlanningPriorityCards } from "./PlanningPriorityCards";
 import { PlanningWeekPanel } from "./PlanningWeekPanel";
 import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
+import { readLinkedPlanningReferrals } from "../lib/planningLinkedReferralRead";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
 import type { PlanningReferral } from "../lib/planningRecommendations";
 import { hasCoffeeGoals, planningDevelopmentBands } from "../lib/planningCoffeeGoals";
@@ -106,6 +107,17 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     );
     return () => { active = false; };
   }, [view, readKey]);
+  const [linkedReferrals, setLinkedReferrals] = useState<{ key: string; items: Awaited<ReturnType<typeof readLinkedPlanningReferrals>> | null } | null>(null);
+  useEffect(() => {
+    if (view !== "planning") return;
+    let active = true;
+    readLinkedPlanningReferrals().then(
+      items => { if (active) setLinkedReferrals({ key: readKey, items }); },
+      () => { if (active) setLinkedReferrals({ key: readKey, items: null }); },
+    );
+    return () => { active = false; };
+  }, [view, readKey]);
+  const linkedRead = linkedReferrals?.key === readKey ? linkedReferrals : null;
   const referralRead = planningReferrals?.key === readKey ? planningReferrals : null;
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
@@ -261,7 +273,9 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     {view === "planning" ? <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} /> : null}
     {view === "planning" ? <div className="planning-layout" ref={planningLayout}>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
-        busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
+        busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
+        calendarBusy={loading || detailLoading || snapshotKey !== readKey}
+        calendarFailed={Boolean(error || detailError || modeled.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
       {prioritiesPanel}
     </div> : null}
     {view !== "home" ? detailFeedback : null}

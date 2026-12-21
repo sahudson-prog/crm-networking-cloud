@@ -1,5 +1,6 @@
 // Only bundled by the local browser test. The production writer calls this in-memory adapter.
 import { forwardRef, useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { notifyNetworkingDataChanged } from "../../lib/networkingDataRevision";
 import { Button } from "../../components/ui/Button";
 import { coffee, trackingFixture } from "../trackingFixtures";
 import { defaultCoffeeGoal } from "../../lib/planningCoffeeGoals";
@@ -75,6 +76,14 @@ const cohort = [
   { id: "qa-matias", name: "Matías Oyarzún Lagos", role: "Jefe de expansión", company: "Paseo Cordillera", status: "Agradecimiento enviado" },
   { id: "qa-julia", name: "Julia Mardones Gil", role: "Gerenta de ingeniería", company: "Código Bahía", status: "Agendado" },
   ...overflowCohort,
+  ...(params.has("futureCoach") ? [
+    { id:"qa-future-uno", name:"Claudia Rubio Araya", role:"Analista", company:"Parque Austral", status:"Agendado" },
+    { id:"qa-future-dos", name:"Francisco Narea Díaz", role:"Ejecutivo", company:"Canal del Sur", status:"Agendado" },
+    { id:"qa-invite-linked", name:"Inés Palma Salazar", role:"Jefa de comercialización", company:"Litoral Verde", status:"Pendiente" },
+    { id:"qa-invite-priority", name:"Esteban Saavedra Muñoz", role:"Jefe de operaciones", company:"Puerto Andino", status:"Contactado" },
+    { id:"qa-invite-cool", name:"Rebeca Loyola Silva", role:"Analista de proyectos", company:"Taller Costero", status:"Contactado" },
+    { id:"qa-invite-new", name:"Marcelo Concha Reyes", role:"Gerente de área", company:"Valle Austral", status:"Pendiente" }
+  ] : []),
   ...(params.has("headhunterRadar") ? [{ id:"qa-radar", name:"Paula Valdés Soto", role:"Consultora de selección", company:"Cordillera Talento", status:"Contactado" }] : [])
 ];
 const knownContacts = new Map(cohort.map(c => [c.id, c]));
@@ -91,12 +100,22 @@ if (planningSmoke) {
   for (const row of cohort) {
     const domain = "planificar-qa.example";
     source.contacts.push({ id: row.id, company: row.company, networking_status: row.status,
-      networking_focus: true, is_headhunter: row.id === "qa-radar", headhunter_domains: [], contact_emails: row.id === "qa-matias" && params.has("noReferrerChannel") ? [{ email: "correo inválido", domain: "" }] : [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
+      networking_focus: row.id !== "qa-invite-linked", is_headhunter: row.id === "qa-radar", headhunter_domains: [], contact_emails: row.id === "qa-matias" && params.has("noReferrerChannel") ? [{ email: "correo inválido", domain: "" }] : [{ email: row.id === "qa-julia" && params.has("referralMatch") ? "cristobal@" + domain : row.id + "@" + domain, domain }] });
   }
   coffee(source, "qa-date-fernanda", new Date(now - coffeeAge * 3600000).toISOString(), "qa-fernanda");
   coffee(source, "qa-date-bruno", daysAgo(1), "qa-bruno");
   coffee(source, "qa-date-julia", new Date(now + (params.has("todayWeekend") ? 0 : 86400000)).toISOString(), "qa-julia");
   coffee(source, "qa-date-julia-next", new Date(now + 8 * 86400000).toISOString(), "qa-julia");
+  if (params.has("futureCoach")) {
+    source.participants = source.participants.map(row => row.interaction_id === "qa-date-julia-next" ? { ...row, contact_id: "qa-future-uno" } : row);
+    coffee(source, "qa-date-julia-later", new Date(now + 91 * 86400000).toISOString(), "qa-future-dos");
+    source.participants.push({ interaction_id: "qa-date-julia-later", contact_id: "qa-fernanda" });
+    source.assignments.push({ contact_id: "qa-invite-priority", objective_id: "salud" });
+    for (const [id, age] of [["qa-invite-priority", 58], ["qa-invite-cool", 75]] as const) {
+      source.interactions.push({ id: id + "-touch", interaction_type: "email", occurred_at: daysAgo(age), metadata: {} });
+      source.participants.push({ interaction_id: id + "-touch", contact_id: id });
+    }
+  }
   if (params.get("appointmentOrigin") !== "conflict") source.sources = source.sources.filter(s => s.interaction_id !== "qa-date-julia");
 }
 const cycle = source.cycle!;
@@ -117,7 +136,7 @@ const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.ge
     : c.id === "qa-matias" && params.has("noReferrerChannel") ? [{phone:"123"}] : [], contact_objective_assignments: source.assignments.filter(a=>a.contact_id===c.id) }));
 const bootRead = { hold: params.has("slowBoot"), waits: [] as Array<() => void>, reject: false };
 let bootCache: TrackingSnapshot | null = null;
-const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0, bootRead };
+const test = { reads: 0, calls: 0, failure: false, stale: false, contactWrites: 0, interactionWrites: 0, referralWrites: 0, bootRead, refresh: notifyNetworkingDataChanged };
 Object.assign(window, { goalTest: test });
 
 export const expectedNetworkingContext = async () => ({ cycleId: test.stale ? "different" : cycle.id, token: "snapshot" });
@@ -154,7 +173,7 @@ export const readAllInteractions = async () => {
   if (params.has("appointmentReadFailure")) throw Error("Synthetic appointment details failure");
   const origin = params.get("appointmentOrigin");
   const items = source.interactions.map(item => item.id === "qa-date-julia" ? { ...item,
-    provider: origin === "shared" ? "shared_calendar" : origin === "unknown" ? null : "app" } : item);
+    provider: origin === "shared" ? "shared_calendar" : origin === "unknown" ? null : "app" } : item.id.startsWith("qa-invite-") ? { ...item, direction: "outbound" } : item);
   if (params.has("headhunterRadar")) return [...items, radarCommunication];
   return params.has("newerOutbound") ? [...items, { id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : items;
 };
@@ -165,6 +184,12 @@ export const readDashboardReferrals = async () => [];
 export const readPlanningReferrals = async () => {
   if (params.has("planningFailure")) throw Error("Synthetic referral read failure");
   return planningSmoke && !params.has("empty") ? fixtureReferrals : [];
+};
+export const readLinkedPlanningReferrals = async () => {
+  if (params.has("linkedFailure")) throw Error("Synthetic linked referral failure");
+  return params.has("futureCoach") ? [
+    { id: "qa-linked-one", linkedContactId: "qa-invite-linked", referredByContactId: "qa-matias", createdAt: daysAgo(2) }
+  ] : [];
 };
 export const readPlanningReferral = async (id: string) => fixtureReferrals.find(r => r.id === id) ?? null;
 export { normalizeEmail, isValidEmail } from "../../lib/emailValidation";

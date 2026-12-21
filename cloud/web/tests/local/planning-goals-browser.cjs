@@ -8,6 +8,7 @@ const web = path.resolve(__dirname, "../..");
 const option = key => process.argv.includes(key) ? process.argv[process.argv.indexOf(key) + 1] : undefined;
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
+const futureCoach = process.argv.includes("--future-coach");
 const fullPlanning = process.argv.includes("--planificar");
 const planningBoot = process.argv.includes("--boot");
 const testRuntimeBands = process.argv.includes("--runtime-bands");
@@ -51,7 +52,7 @@ async function bundle() {
       ...(!testRuntimeBands ? [replace(/^\.\/PlanningPriorityCards$/)] : []),
       replace(/^\.\/(AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
       // Only these app imports are replaced; boundary may re-export the real pure formatters.
-      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient|planningReferralRead|interactionActions|referralActions|calendarSourceLifecycle|sharedCalendarClient|headhunterCompanyActions)(\.ts)?$/)
+      replace(/^(\.\/|\.\.\/lib\/)(cloudData|workspaceRead|networkingCycles|indicatorReads|cycleObjectiveActions|contactActions|activitySyncExecution|sharedCalendarEnvironment|supabaseClient|planningReferralRead|planningLinkedReferralRead|interactionActions|referralActions|calendarSourceLifecycle|sharedCalendarClient|headhunterCompanyActions)(\.ts)?$/)
     ]
   });
   const stats = await new Promise((resolve, reject) => compiler.run((error, result) =>
@@ -1531,6 +1532,117 @@ async function verifyRuntimeBands(browser,url) {
   }
 }
 
+async function verifyFutureCoach(browser,url,width) {
+  const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  await context.route("**/*",route=>{
+    const request=route.request(), t=new URL(request.url());
+    return t.origin===url&&request.method()==="GET"&&(assets.has(t.pathname)||pages.has(t.pathname))?route.continue():route.abort();
+  });
+  const page=await context.newPage();
+  const route=url+"/planificar?planificarSmoke&futureCoach";
+  try {
+    await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+    await page.goto(route);
+    const panel=page.locator(".planning-recommendations-panel");
+    const first=panel.getByRole("tab",{name:/Compromisos/}), second=panel.getByRole("tab",{name:/Pr.ximos Caf.s/});
+    await first.waitFor();
+    assert.equal(await first.getAttribute("aria-selected"),"true");
+    await panel.getByRole("region",{name:"Hoy",exact:true}).waitFor();
+    await first.press("ArrowRight");
+    assert.equal(await second.getAttribute("aria-selected"),"true");
+    assert(await second.evaluate(el=>document.activeElement===el&&el.scrollWidth<=el.clientWidth+1));
+    await panel.getByText("3 de 5 cafés futuros",{exact:true}).waitFor();
+    assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
+    const appointments=panel.getByRole("list",{name:"Citas futuras"}).getByRole("listitem");
+    assert.equal(await appointments.count(),3);
+    assert.match(await appointments.last().innerText(),/Francisco Narea D.az/);
+    const invites=panel.getByRole("region",{name:"Para agendar"}).locator("li");
+    await invites.nth(3).waitFor();
+    const nomes=()=>invites.locator("h4").allTextContents();
+    assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
+    assert.equal(await second.locator(".planning-coach-count").innerText(),"4");
+    assert.match(await invites.first().locator("p").innerText(),/^Mat.as Oyarz.n Lagos te recomend. hablar con In.s Palma Salazar.$/);
+    assert.match(await invites.first().getByRole("link",{name:"Escribir",exact:true}).getAttribute("href"),/^mailto:qa-invite-linked%40planificar-qa.example/);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await panel.screenshot({path:path.join(out,"proximos-cafes-"+width+".png")});
+    await invites.first().getByRole("button",{name:/Omitir sugerencia/}).click();
+    assert.equal(await second.locator(".planning-coach-count").innerText(),"3");
+    assert.equal(await panel.getByRole("list",{name:"Citas futuras"}).getByRole("listitem").count(),3);
+    await page.reload();
+    await second.click();
+    await invites.nth(2).waitFor();
+    assert.equal(await invites.count(),3);
+    await page.goto(route+"&linkedFailure");
+    await second.click();
+    await panel.getByText("No pudimos confirmar a quién invitar.",{exact:true}).waitFor();
+    assert.equal(await second.locator(".planning-coach-count").count(),0);
+    assert.equal(await panel.getByRole("list",{name:"Citas futuras"}).getByRole("listitem").count(),3);
+    if (width===1440) {
+      await page.goto(route);
+      await second.click();
+      await panel.getByText("3 de 5 cafés futuros",{exact:true}).waitFor();
+      await page.evaluate(()=>{window.goalTest.bootRead.reject=true;window.goalTest.refresh();});
+      await panel.getByText("No pudimos actualizar los próximos cafés. Se muestra la última lectura.",{exact:true}).waitFor();
+      assert.equal(await panel.getByRole("list",{name:"Citas futuras"}).getByRole("listitem").count(),3);
+      assert.equal(await second.locator(".planning-coach-count").count(),0);
+      await page.evaluate(()=>{window.goalTest.bootRead.reject=false;});
+      await panel.getByRole("tabpanel",{name:/Pr.ximos Caf.s/}).getByRole("button",{name:"Reintentar",exact:true}).click();
+      await invites.nth(2).waitFor();
+      assert.equal(await panel.getByRole("alert").count(),0);
+    }
+    console.log("PASS Próximos Cafés, cuatro peldaños y error aislado",width);
+  } finally { await context.close(); }
+}
+async function verifyInviteExposure(browser,url) {
+  const context=await browser.newContext({viewport:{width:1440,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  await context.route("**/*",route=>{
+    const request=route.request(), t=new URL(request.url());
+    return t.origin===url&&request.method()==="GET"&&(assets.has(t.pathname)||pages.has(t.pathname))?route.continue():route.abort();
+  });
+  const page=await context.newPage();
+  const route=url+"/planificar?planificarSmoke&futureCoach";
+  const tab=page.getByRole("tab",{name:/Pr.ximos Caf.s/});
+  const named=page.locator(".planning-recommendation").filter({has:page.getByRole("heading",{name:/In.s Palma Salazar/})});
+  const read=(id)=>page.evaluate(id=>JSON.parse(localStorage[Object.keys(localStorage).find(key=>key.startsWith("coffeecito.planificar.invite-exposure.v1:"))]||"{}")[id]||[],id);
+  async function open(day, hidden=false) {
+    await page.clock.setFixedTime(new Date(day+"T16:00:00Z"));
+    await page.goto(route);
+    await tab.waitFor();
+    if (hidden) return;
+    await tab.click();
+    await named.waitFor();
+    await named.scrollIntoViewIfNeeded();
+  }
+  const waitForCount=(id,count)=>page.waitForFunction(({id,count})=>{
+    const key=Object.keys(localStorage).find(key=>key.startsWith("coffeecito.planificar.invite-exposure.v1:"));
+    const days=JSON.parse(localStorage[key]||"{}")[id]||[];
+    return days.length===count;
+  },{id,count});
+  try {
+    await open("2026-10-30", true);
+    await page.waitForTimeout(1100);
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes("invite-exposure")).map(k=>localStorage[k])),["{}"]);
+    await open("2026-10-30");
+    const id=await named.getAttribute("data-invite-id");
+    await waitForCount(id,1);
+    for (let round=0;round<3;round++) {
+      await open("2026-10-30");
+      await page.waitForTimeout(1100);
+      assert.deepEqual(await read(id),["2026-10-30"]);
+    }
+    await open("2026-10-31");
+    await waitForCount(id,2);
+    await open("2026-11-01");
+    await waitForCount(id,3);
+    assert(await named.isVisible());
+    await open("2026-11-02",true);
+    await tab.click();
+    await page.getByRole("region",{name:"Para agendar"}).getByRole("heading",{name:/Esteban Saavedra/}).waitFor();
+    assert.equal(await named.count(),0);
+    assert.deepEqual(await read(id),["2026-10-30","2026-10-31","2026-11-01"]);
+    console.log("PASS Próximos: tres recargas un solo día; tres días reales y retiro el cuarto");
+  } finally { await context.close(); }
+}
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -1539,8 +1651,9 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands ? "msedge" : "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach ? "msedge" : "chrome", headless: true });
   try {
+    if (futureCoach) { for(const width of [320,390,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
     if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
