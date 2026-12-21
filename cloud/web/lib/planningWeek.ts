@@ -24,9 +24,15 @@ export function planningAppointmentOrigin(provider: string | null | undefined, h
   return "unknown";
 }
 
+/** One civil Monday for the calendar rail and its shared weekly target. */
+export function planningWeekAnchor(asOf: string, zone: string, page = 0) {
+  const today = localDateTimeValue(new Date(asOf), zone).slice(0, 10);
+  const weekday = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7;
+  return { today, monday: shiftWeekDay(today, -weekday + Math.trunc(page) * 7) };
+}
+
 export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interactions" | "participants" | "sources">, zone: string, page = 0, showWeekend = true) {
-  const now = new Date(snapshot.as_of);
-  const today = localDateTimeValue(now, zone).slice(0, 10);
+  const { today, monday } = planningWeekAnchor(snapshot.as_of, zone, page);
   const sources = new Map<string, TrackingSnapshot["sources"]>();
   const contacts = new Map<string, Set<string>>();
   for (const source of snapshot.sources) {
@@ -37,8 +43,6 @@ export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interac
     if (!contacts.has(p.interaction_id)) contacts.set(p.interaction_id, new Set());
     contacts.get(p.interaction_id)!.add(p.contact_id);
   }
-  const weekday = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7;
-  const monday = shiftWeekDay(today, -weekday + Math.trunc(page) * 7);
   const keys = weekDayNames.slice(0, showWeekend ? 7 : 5).map((_, i) => shiftWeekDay(monday, i));
   const visibleDates = new Set(keys);
   const appointments = new Map<string, Array<{ id: string; at: number; dayOnly: boolean; contactIds: string[]; hasExternalSource: boolean }>>();

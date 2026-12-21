@@ -19,6 +19,9 @@ import { ContactFilterControls } from "./ContactFilterControls";
 import { TrackingView, TrackingPyramid, TrackingBars } from "./TrackingView";
 import { PlanningCoffeeCreation } from "./PlanningCoffeeCreation";
 import { PlanningWeekPanel } from "./PlanningWeekPanel";
+import { planningWeekAnchor } from "../lib/planningWeek";
+import { planningWeekFutureCoffeeCount } from "../lib/planningFutureCoffee";
+import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
 import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
 import { readLinkedPlanningReferrals } from "../lib/planningLinkedReferralRead";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
@@ -157,6 +160,13 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
     {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
   </>;
+  const [weekPage, setWeekPage] = useState(0);
+  const projected = useMemo(() => {
+    if (view !== "planning" || !snapshot || loading || error || detailLoading || detailError || snapshotKey !== readKey) return null;
+    const { monday } = planningWeekAnchor(snapshot.as_of, snapshot.cycle?.timezone_name || "America/Santiago", weekPage);
+    return planningWeekFutureCoffeeCount(snapshot, monday);
+  }, [view, snapshot, loading, error, detailLoading, detailError, snapshotKey, readKey, weekPage]);
+  const weeklyCapacity = weekPage < 0 ? "past" : projected === null ? null : Math.max(0, weeklyProjectedCoffeeTarget - projected);
   const blockClass = view === "all" ? "" : "functional-block";
   const operationalStatus = {
     resolved: Boolean(model && details), busy: loading || detailLoading,
@@ -195,9 +205,9 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
     {view === "planning" ? <div className="planning-layout planning-layout--agenda"><PlanningCoffeeCreation contacts={details?.contacts ?? null} onSaved={refreshHome}>
-      <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome}/>
+      <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} weekPage={weekPage} setWeekPage={setWeekPage} projected={projected}/>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
-        onlyUpcoming
+        onlyUpcoming weeklyCapacity={weeklyCapacity}
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
         calendarBusy={loading || detailLoading || snapshotKey !== readKey}
         calendarFailed={Boolean(error || detailError || modeled.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />

@@ -30,6 +30,7 @@ type Props = {
   calendarBusy: boolean; calendarFailed: boolean;
   linkedReferrals: LinkedPlanningReferral[] | null; linkedBusy: boolean;
   onlyUpcoming?: boolean;
+  weeklyCapacity?: number | "past" | null;
 };
 type InviteCard = FutureCoffeeInvite & { kind: "invite" };
 type CoachCard = PlanningRecommendation | InviteCard;
@@ -97,7 +98,7 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, weeklyCapacity }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
   const activeTab = onlyUpcoming ? "upcoming" : tab;
   const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
@@ -199,10 +200,18 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       referrals: linkedReferrals, eligibleContactIds: futureContactIds, eligibleObjectiveIds: futureObjectiveIds,
       commitments, omitted, shownThreeDays: suppressedByExposure });
   }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds]);
+  const displayedInvites = useMemo(() => weeklyCapacity === undefined ? inviteOptions
+    : typeof weeklyCapacity === "number" && weeklyCapacity > 0 && inviteOptions
+      ? inviteOptions.slice(0, weeklyCapacity) : null, [weeklyCapacity, inviteOptions]);
+  const capacityMessage = weeklyCapacity === "past" ? "Esta semana ya terminó."
+    : weeklyCapacity === null ? "Aún no podemos confirmar cuántos cafés faltan esta semana."
+    : weeklyCapacity === 0 ? "Ya completaste tu meta de cafés de esta semana"
+    : weeklyCapacity === 1 ? "Te falta un café para completar la semana"
+    : typeof weeklyCapacity === "number" ? "Te faltan " + weeklyCapacity + " cafés para completar la semana" : null;
   useEffect(() => {
     const rail = list.current;
-    if (activeTab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !inviteOptions?.length || !rail) return;
-    const eligible = new Set(inviteOptions.map(card => card.id));
+    if (activeTab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !displayedInvites?.length || !rail) return;
+    const eligible = new Set(displayedInvites.map(card => card.id));
     const visible = new Map<HTMLElement, number>();
     const timers = new Map<HTMLElement, number>();
     const clear = (element: HTMLElement) => { const id = timers.get(element); if (id !== undefined) window.clearTimeout(id); timers.delete(element); };
@@ -243,7 +252,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       for (const element of timers.keys()) clear(element);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [activeTab, exposureKey, exposureDay, scopedExposures, inviteOptions, owner]);
+  }, [activeTab, exposureKey, exposureDay, scopedExposures, displayedInvites, owner]);
   useEffect(() => {
     if (!exposureKey || exposures?.key !== exposureKey) return;
     try { localStorage.setItem(exposureKey, JSON.stringify(exposures.entries)); }
@@ -355,7 +364,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         </div>}
         <div className="planning-coach-tab-panel planning-future-panel" hidden={activeTab !== "upcoming"} role={onlyUpcoming ? undefined : "tabpanel"}
           id={onlyUpcoming ? undefined : tabId + "-upcoming-panel"} aria-labelledby={onlyUpcoming ? undefined : tabId + "-upcoming"}>
-          {calendarFailed || (!calendarBusy && !freshFuture)
+          {capacityMessage && <p className="planning-week-capacity" role="status">{capacityMessage}</p>}
+          {weeklyCapacity !== "past" && (calendarFailed || (!calendarBusy && !freshFuture))
             ? <div className="planning-recommendation-feedback" role="alert"><p>{onlyUpcoming ? "No pudimos confirmar los candidatos para cafés." : retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
           {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label={onlyUpcoming ? "Candidatos para cafés" : "Próximos Cafés"}/> : null}
           {future ? <>
@@ -379,10 +389,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
                   onClick={() => setFutureObjective(item.id)}>{item.name}{countBadge(item.count)}</button>)}
               </div>}
               {!onlyUpcoming && future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
-              {freshFuture && <section className="planning-future-invites" aria-label="Para agendar">{!onlyUpcoming && <h3>Para agendar</h3>}
+              {freshFuture && (weeklyCapacity === undefined || typeof weeklyCapacity === "number" && weeklyCapacity > 0) && <section className="planning-future-invites" aria-label="Para agendar">{!onlyUpcoming && <h3>Para agendar</h3>}
                 {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
-                  : inviteOptions.length ? <ul>{inviteOptions.map(item => row({ ...item, kind: "invite" }))}</ul>
+                  : displayedInvites?.length ? <ul>{displayedInvites.map(item => row({ ...item, kind: "invite" }))}</ul>
                   : <p className="planning-recommendation-feedback">{objectiveFilter ? "No hay sugerencias para " + objectiveFilter.name + "."
                     : futureType !== null && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
                     : "Por ahora no hay sugerencias para agendar."}</p>}

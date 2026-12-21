@@ -71,7 +71,12 @@ const overflowCohort = params.has("pairOverflow") ? [
   { id: "qa-ignacio", name: "Ignacio Ruiz Toro", role: "Analista", company: "Bodega Costa", status: "Agradecimiento enviado" },
   { id: "qa-lorena", name: "Lorena Fuentes Gil", role: "Gerenta de personas", company: "Mercado Norte", status: "Agradecimiento enviado" }
 ] : [];
+const weeklyCount = params.has("weeklyCount") ? Number(params.get("weeklyCount")) : null;
+const capacityPeople = Array.from({length: weeklyCount ?? 0}, (_,i)=>({
+  id:"qa-weekly-"+i, name:"Contacto ficticio "+i, role:"Especialista", company:"Sur", status:"Agendado"
+}));
 const cohort = [
+  ...capacityPeople,
   { id: "qa-fernanda", name: "Fernanda Soto Neira", role: "Directora de operaciones", company: "Nodo Arrayán", status: "Cita concretada" },
   { id: "qa-bruno", name: "Bruno Orellana Lira", role: "Jefe de transporte", company: "Ruta de Cobre", status: "Cita concretada" },
   { id: "qa-matias", name: "Matías Oyarzún Lagos", role: "Jefe de expansión", company: "Paseo Cordillera", status: "Agradecimiento enviado" },
@@ -134,6 +139,9 @@ if (planningSmoke) {
       ["timeline-afternoon", "2026-10-30T19:00:00Z", "qa-julia"]
     ] as const) coffee(source,id,date,contact);
   }
+  for (const [i, person] of capacityPeople.entries()) {
+    coffee(source, person.id + "-date", new Date(now + (i+1)*3600000).toISOString(), person.id);
+  }
   if (params.get("appointmentOrigin") !== "conflict") source.sources = source.sources.filter(s => s.interaction_id !== "qa-date-julia");
 }
 const cycle = source.cycle!;
@@ -142,6 +150,12 @@ source.coffeeHistory = { participants: source.participants, interactions: source
 if (planningSmoke) {
   const historical = source.coffeeHistory!;
   historical.participants = source.participants.map(p => ({ ...p, is_coffee_date: p.interaction_id === "qa-date-fernanda" && !params.has("empty") }));
+  if (weeklyCount !== null) {
+    const disabled = new Set(["qa-date-fernanda", "qa-date-julia"]);
+    historical.interactions = historical.interactions.filter(row=>!disabled.has(row.id));
+    historical.participants = historical.participants.filter(row=>!disabled.has(row.interaction_id));
+  }
+  if (params.has("capacityUnavailable")) source.coffeeHistoryError = true;
   historical.transitions = ["qa-fernanda", "qa-bruno"].map(id => ({ id: id + "-done",
     contact_id: id, previous_status: "Agendado", next_status: "Cita concretada", changed_at: new Date(now - Math.min(23, coffeeAge - 1) * 3600000).toISOString(),
     changed_fields: ["networking_status"], event_kind: "changed" }));

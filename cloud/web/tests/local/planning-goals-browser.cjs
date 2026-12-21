@@ -1571,7 +1571,7 @@ async function verifyFutureCoach(browser,url,width) {
     return t.origin===url&&request.method()==="GET"&&(assets.has(t.pathname)||pages.has(t.pathname))?route.continue():route.abort();
   });
   const page=await context.newPage();
-  const route=url+"/planificar?planificarSmoke&futureCoach";
+  const route=url+"/planificar?planificarSmoke&futureCoach&weeklyCount=0";
   try {
     await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
     await page.goto(route);
@@ -1603,16 +1603,18 @@ async function verifyFutureCoach(browser,url,width) {
     assert(await week.getByRole("button",{name:/^Citar caf./}).isVisible());
     const badge=week.locator(".planning-week-projected");
     const badgeText=()=>badge.innerText();
-    assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
+    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
     const weekend=week.getByRole("switch",{name:"Fin de semana"});
     await weekend.click();
-    assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
+    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
     await weekend.click();
     const previous=week.getByRole("button",{name:"Semana anterior"}), next=week.getByRole("button",{name:"Semana siguiente"});
     await previous.click();
+    await panel.getByText("Esta semana ya terminó.").waitFor();
+    assert.equal(await panel.locator("[data-invite-id]").count(),0);
     assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
     await next.click();
-    assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
+    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
     assert(await badge.evaluate(el=>{
       const a=el.getBoundingClientRect(), header=el.closest(".panel-header"), h=header.getBoundingClientRect();
       return a.left>=h.left-1 && a.right<=h.right+1 && [...header.querySelectorAll("button,a,.planning-weekend")].every(node=>{
@@ -1878,6 +1880,46 @@ async function verifyCiteAndWrite(browser,url) {
   }
   console.log("PASS Citar (Google, ICS, fallo) y Escribir popover (canales/keyboard/afuera) 390/1440");
 }
+async function verifyWeeklyCapacity(browser,url) {
+  for(const width of [390,1440]) {
+    const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+    try {
+      const page=await context.newPage();
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      const route=url+"/planificar?planificarSmoke&futureCoach&weeklyCount=";
+      const panel=page.locator(".planning-recommendations-panel"), week=page.locator(".planning-week-panel");
+      const candidates=panel.locator("[data-invite-id]"), message=panel.locator(".planning-week-capacity");
+      const badge=week.locator(".planning-week-projected");
+      const waitCount=(count)=>page.waitForFunction(n=>document.querySelectorAll(".planning-recommendations-panel [data-invite-id]").length===n,count);
+      for (const [count,copy] of [[0,"Te faltan 4 cafés para completar la semana"],[1,"Te faltan 3 cafés para completar la semana"],[3,"Te falta un café para completar la semana"],[4,"Ya completaste tu meta de cafés de esta semana"],[5,"Ya completaste tu meta de cafés de esta semana"]]) {
+        await page.goto(route+count);
+        await message.getByText(copy,{exact:true}).waitFor();
+        await waitCount(Math.max(0,4-count));
+        assert.match(await badge.innerText(),new RegExp("^"+count+" de 4"));
+        if (count===3) {
+          await week.getByRole("switch",{name:"Fin de semana"}).click();
+          assert.equal(await candidates.count(),1);
+          await week.getByRole("button",{name:"Semana siguiente"}).click();
+          await message.getByText("Te faltan 3 cafés para completar la semana",{exact:true}).waitFor();
+          await waitCount(3);
+          assert.match(await badge.innerText(),/^1 de 4/);
+          await week.getByRole("button",{name:"Hoy",exact:true}).click();
+          await waitCount(1);
+          assert.match(await badge.innerText(),/^3 de 4/);
+          await week.getByRole("button",{name:"Semana anterior"}).click();
+          await message.getByText("Esta semana ya terminó.",{exact:true}).waitFor();
+          await waitCount(0);
+        }
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      }
+      await page.goto(route+"0&capacityUnavailable");
+      await message.getByText(/no podemos confirmar/).waitFor();
+      assert.equal(await candidates.count(),0);
+      assert.doesNotMatch(await badge.innerText(),/^0 de 4/);
+    } finally {await context.close();}
+  }
+  console.log("PASS capacidad semanal 0/1/3/4/5, cambio de semana, semana pasada y error; 390/1440");
+}
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -1894,6 +1936,7 @@ async function main() {
       for(const width of (planningBoot ? [390] : [320,390,1100,1440])) await verifyFutureCoach(browser,url,width);
       if (fullPlanning) {
         await verifyCiteAndWrite(browser,url);
+        await verifyWeeklyCapacity(browser,url);
         await verifyCalendarEditOrigin(browser,url);
         for(const width of [320,390,880,910,946,1000,1440]) await verifyCalendarStripNavigation(browser,url,width);
         await verifyTodayAlignment(browser,url);

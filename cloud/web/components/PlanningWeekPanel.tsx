@@ -5,7 +5,6 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
-import { planningWeekFutureCoffeeCount } from "../lib/planningFutureCoffee";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
@@ -27,12 +26,12 @@ function dayRange(from: string, to: string) {
   return { from: a.getUTCDate() + firstMonth, to: b.getUTCDate() + " " + shortMonth.format(b).replace(/\.$/, "") };
 }
 
-export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
+export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage, setWeekPage, projected }: {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null; failed: boolean; onSaved?: () => void;
+  weekPage: number; setWeekPage: React.Dispatch<React.SetStateAction<number>>; projected: number | null;
 }) {
   const [requestedDay, setRequestedDay] = useState<string | null>(null);
   const [showWeekend, setShowWeekend] = useState(false);
-  const [weekPage, setWeekPage] = useState(0);
   const [todayJump, setTodayJump] = useState(0);
   const [editor, setEditor] = useState<{ contact: ContactRow; item: InteractionRow } | null>(null);
   const movingToEditor = useRef(false);
@@ -47,8 +46,6 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     [snapshot, zone, weekPage, showWeekend]);
   const timeline = useMemo(() => week ? planningWeekAgendaTimeline(week.days, zone) : null, [week, zone]);
   const firstDay = week?.days[0]?.key;
-  const projected = useMemo(() => !failed && snapshot && firstDay
-    ? planningWeekFutureCoffeeCount(snapshot, firstDay) : null, [snapshot, failed, firstDay]);
   const visible = week?.days ?? [];
   const range = firstDay ? dayRange(firstDay, visible[visible.length - 1].key) : null;
   useEffect(() => {

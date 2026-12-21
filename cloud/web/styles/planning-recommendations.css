@@ -138,3 +138,4 @@
 @container planificar (min-width: 875px) {
   .planning-layout--agenda .planning-recommendations-panel > .panel-header { min-block-size: 44px; }
 }
+.planning-week-capacity { margin: 0 0 5px; color: var(--brand-coffee); font-size: 12px; font-weight: 650; line-height: 1.4; }
