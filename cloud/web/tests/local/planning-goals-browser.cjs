@@ -1120,10 +1120,10 @@ async function verifyCoachUrgency(browser,url) {
     const pending=panel.locator("details");
     await pending.locator("summary").waitFor();
     assert.equal(await pending.getAttribute("open"),null);
-    assert.match(await pending.locator("summary").textContent(),/Otros seguimientos \(2\)/);
+    assert.match(await pending.locator("summary").textContent(),/Siguen abiertos \(2\)/);
     await pending.locator("summary").focus();
     await page.keyboard.press("Enter");
-    await pending.getByText("Siguen abiertos, pero no están destacados esta semana.",{exact:true}).waitFor();
+    await pending.getByText("No están destacados esta semana.",{exact:true}).waitFor();
     await pending.getByRole("heading",{name:"Retoma con Fernanda Soto Neira"}).waitFor();
     await pending.getByRole("button",{name:"Actualizar referido"}).waitFor();
     await page.goto(url+"/planificar?planificarSmoke&coffeeTone=critical&recordThanks");
