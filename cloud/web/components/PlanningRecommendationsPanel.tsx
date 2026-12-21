@@ -340,30 +340,30 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
             {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
         </div>
-        <div className="planning-coach-tab-panel" hidden={tab !== "upcoming"} role="tabpanel"
+        <div className="planning-coach-tab-panel planning-future-panel" hidden={tab !== "upcoming"} role="tabpanel"
           id={tabId + "-upcoming-panel"} aria-labelledby={tabId + "-upcoming"}>
           {calendarFailed || (!calendarBusy && !freshFuture)
             ? <div className="planning-recommendation-feedback" role="alert"><p>{retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
           {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label="Próximos Cafés"/> : null}
           {future ? <>
-              <div className="planning-future-summary">
-                <strong>{future.scheduled.length} de {futureCoffeeGoal} cafés futuros</strong>
-                <progress aria-label="Meta de cafés futuros" value={Math.min(future.scheduled.length, futureCoffeeGoal)} max={futureCoffeeGoal} />
-              </div>
-              {futureFilters && <div className="planning-future-filters">
-                <div className="planning-future-chip-list" role="group" aria-label="Filtrar por tipo de prioridad">
+              <div className="planning-future-toolbar">
+                <div className="planning-future-summary">
+                  <strong>{future.scheduled.length} de {futureCoffeeGoal} cafés futuros</strong>
+                  <progress aria-label="Meta de cafés futuros" value={Math.min(future.scheduled.length, futureCoffeeGoal)} max={futureCoffeeGoal} />
+                </div>
+                {futureFilters && <div className="planning-future-chip-list planning-future-types" role="group" aria-label="Filtrar por tipo de prioridad">
                   {futureFilters.types.map(item => <button key={item.id} type="button" aria-pressed={futureType === item.id}
                     onClick={() => {
                       if (futureType !== item.id) { setFutureType(item.id); setFutureObjective(null); }
                     }}>{item.label}{countBadge(item.count)}</button>)}
-                </div>
-                {futureType !== "ALL" && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
-                  <button type="button" aria-pressed={!objectiveFilter} onClick={() => setFutureObjective(null)}>
-                    Todos{countBadge(typeFilter?.count ?? null)}
-                  </button>
-                  {availableObjectives.map(item => <button key={item.id} type="button" aria-pressed={objectiveFilter?.id === item.id}
-                    onClick={() => setFutureObjective(item.id)}>{item.name}{countBadge(item.count)}</button>)}
                 </div>}
+              </div>
+              {futureType !== "ALL" && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
+                <button type="button" aria-pressed={!objectiveFilter} onClick={() => setFutureObjective(null)}>
+                  Todos{countBadge(typeFilter?.count ?? null)}
+                </button>
+                {availableObjectives.map(item => <button key={item.id} type="button" aria-pressed={objectiveFilter?.id === item.id}
+                  onClick={() => setFutureObjective(item.id)}>{item.name}{countBadge(item.count)}</button>)}
               </div>}
               {future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
               {freshFuture && <section className="planning-future-invites" aria-label="Para agendar"><h3>Para agendar</h3>

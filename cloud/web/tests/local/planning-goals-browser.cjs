@@ -1581,6 +1581,24 @@ async function verifyFutureCoach(browser,url,width) {
     const type = label => types.getByRole("button",{name:new RegExp("^"+label)});
     const objective = label => objectives.getByRole("button",{name:new RegExp("^"+label)});
     const count=locator=>locator.locator(".planning-coach-count").innerText();
+    const toolbar=panel.locator(".planning-future-toolbar");
+    const geometry=await toolbar.evaluate(el=>{
+      const box=el.getBoundingClientRect(), summary=el.querySelector(".planning-future-summary").getBoundingClientRect(),
+        types=el.querySelector(".planning-future-types"), chips=types.getBoundingClientRect();
+      return {width:box.width, ratio:summary.width/box.width, count:types.querySelectorAll("button").length,
+        side:summary.right<=chips.left+1 && Math.abs(summary.y+summary.height/2-chips.y-chips.height/2)<=1,
+        stacked:summary.bottom<=chips.top+1,
+        fits:[...types.querySelectorAll("button")].every(button=>{
+          const b=button.getBoundingClientRect();
+          return b.right<=chips.right+1 && b.left>=chips.left-1 && button.scrollWidth<=button.clientWidth+1;
+        }),
+        singleRow:new Set([...types.querySelectorAll("button")].map(button=>button.getBoundingClientRect().top)).size===1
+      };
+    });
+    assert.equal(geometry.count,4);
+    assert.equal(geometry.side,geometry.width>=560);
+    assert(geometry.fits && (geometry.side ? geometry.singleRow && geometry.ratio>0.35 && geometry.ratio<0.6 : geometry.stacked));
+    console.log("Barra global / chips",width,geometry.width,geometry.side?"paralelo":"apilado",geometry.ratio);
     assert.equal(await type("Todas").getAttribute("aria-pressed"),"true");
     assert.deepEqual(await Promise.all(["Todas","Industrias","Empresas","Cargos"].map(label=>count(type(label)))),["3","2","1","0"]);
     const invites=panel.getByRole("region",{name:"Para agendar"}).locator("li");
@@ -1601,8 +1619,11 @@ async function verifyFutureCoach(browser,url,width) {
     assert(cardMetrics.touch>=44);
     console.log("Selector Coach igual a Avance y tarjeta compacta",width,metrics,cardMetrics);
     await panel.screenshot({path:path.join(out,"proximos-cafes-"+width+".png")});
-    await type("Empresas").click();
+    await type("Empresas").press("Space");
+    assert(await type("Empresas").evaluate(el=>document.activeElement===el));
     assert.equal(await count(objective("Bodega Cobalto")),"1");
+    const chipsRect=await objectives.boundingBox(), toolbarRect=await toolbar.boundingBox();
+    assert(Math.abs(chipsRect.x-toolbarRect.x)<=1 && Math.abs(chipsRect.width-toolbarRect.width)<=1 && chipsRect.y>=toolbarRect.y+toolbarRect.height-1);
     assert.equal(await objective("Todos").getAttribute("aria-pressed"),"true");
     assert.deepEqual(await nomes(),["Esteban Saavedra Muñoz"]);
     assert.match(await invites.first().locator("p").innerText(),/Bodega Cobalto/);
@@ -1717,7 +1738,7 @@ async function main() {
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
   const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach ? "msedge" : "chrome", headless: true });
   try {
-    if (futureCoach) { for(const width of [320,390,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
+    if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
     if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
     if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
     if (planningBoot) return;
