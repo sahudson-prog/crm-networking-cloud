@@ -26,11 +26,12 @@ function dayRange(from: string, to: string) {
   return { from: a.getUTCDate() + firstMonth, to: b.getUTCDate() + " " + shortMonth.format(b).replace(/\.$/, "") };
 }
 
-export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage, setWeekPage, projected }: {
+export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage, setWeekPage, projected, requestedDay, setRequestedDay, moveWeek, weekLabel }: {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null; failed: boolean; onSaved?: () => void;
   weekPage: number; setWeekPage: React.Dispatch<React.SetStateAction<number>>; projected: number | null;
+  requestedDay: string | null; setRequestedDay: (day: string | null) => void;
+  moveWeek: (offset: number) => void; weekLabel: React.Ref<HTMLSpanElement>;
 }) {
-  const [requestedDay, setRequestedDay] = useState<string | null>(null);
   const [showWeekend, setShowWeekend] = useState(false);
   const [todayJump, setTodayJump] = useState(0);
   const [editor, setEditor] = useState<{ contact: ContactRow; item: InteractionRow } | null>(null);
@@ -63,6 +64,7 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage
     update();
     return () => { observer.disconnect(); rail.removeEventListener("scroll", update); };
   }, [firstDay, showWeekend]);
+  useLayoutEffect(() => { if (strip.current) strip.current.scrollLeft = 0; }, [weekPage]);
   useLayoutEffect(() => {
     const rail = strip.current;
     if (!todayJump || !rail) return;
@@ -75,11 +77,6 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage
   const time = new Intl.DateTimeFormat("es-CL", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const contacts = new Map(details?.contacts.map(c => [c.id, c]) ?? []);
   const items = new Map(details?.interactions.map(c => [c.id, c]) ?? []);
-  function navigate(offset: number) {
-    setWeekPage(current => current + offset);
-    setRequestedDay(null);
-    if (strip.current) strip.current.scrollLeft = 0;
-  }
   function jumpToToday() {
     if (!week) return;
     const weekday = dateAtNoon(week.today).getUTCDay();
@@ -134,9 +131,9 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage
     headerAction={<>
       {range ? <div className="planning-week-range">
         <button className="planning-week-today" type="button" onClick={jumpToToday}>Hoy</button>
-        <button type="button" aria-label="Semana anterior" onClick={() => navigate(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
-        <span className="planning-week-range-text" aria-live="polite"><span>{range.from}–</span><wbr/><span>{range.to}</span></span>
-        <button type="button" aria-label="Semana siguiente" onClick={() => navigate(1)}><ChevronRight size={17} aria-hidden="true"/></button>
+        <button type="button" aria-label="Semana anterior" onClick={() => moveWeek(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
+        <span ref={weekLabel} tabIndex={-1} className="planning-week-range-text" aria-live="polite"><span>{range.from}–</span><wbr/><span>{range.to}</span></span>
+        <button type="button" aria-label="Semana siguiente" onClick={() => moveWeek(1)}><ChevronRight size={17} aria-hidden="true"/></button>
       </div> : null}
       <div className="planning-week-controls">
         {firstDay ? <label className="planning-weekend">

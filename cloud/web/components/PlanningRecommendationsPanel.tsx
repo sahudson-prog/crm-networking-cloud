@@ -33,6 +33,7 @@ type Props = {
   onlyUpcoming?: boolean;
   weeklyCapacity?: number | "past" | null;
   weekMonday?: string | null;
+  onNextWeek?: () => void;
   detailsOwner?: string | null;
 };
 type InviteCard = FutureCoffeeInvite & { kind: "invite" };
@@ -113,7 +114,7 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, weeklyCapacity, weekMonday, detailsOwner }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, weeklyCapacity, weekMonday, detailsOwner, onNextWeek }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
   const activeTab = onlyUpcoming ? "upcoming" : tab;
   const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
@@ -269,12 +270,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       referrals: linkedReferrals, eligibleContactIds: futureContactIds, eligibleObjectiveIds: futureObjectiveIds,
       commitments, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming });
   }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming]);
+  const batchSize = typeof weeklyCapacity === "number" ? Math.min(3, weeklyCapacity) : null;
   const pageKey = onlyUpcoming ? JSON.stringify([owner, snapshot?.cycle?.id, weekMonday, weeklyCapacity]) : null;
   const [paging, setPaging] = useState<{ key: string; limit: number; added: readonly string[] } | null>(null);
   const currentPage = pageKey && paging?.key === pageKey ? paging : null;
   const displayedInvites = useMemo(() => weeklyCapacity === undefined ? inviteOptions
-    : typeof weeklyCapacity === "number" && weeklyCapacity > 0 && inviteOptions
-      ? inviteOptions.slice(0, currentPage?.limit ?? weeklyCapacity) : null, [weeklyCapacity, inviteOptions, currentPage?.limit]);
+    : batchSize && inviteOptions
+      ? inviteOptions.slice(0, currentPage?.limit ?? batchSize) : null, [weeklyCapacity, batchSize, inviteOptions, currentPage?.limit]);
   const hasNext = Boolean(displayedInvites?.length && inviteOptions && inviteOptions.length > displayedInvites.length);
   const appendTarget = useRef<{ key: string; id: string; collapse?: boolean } | null>(null);
   const [appendAnnouncement, setAppendAnnouncement] = useState("");
@@ -304,8 +306,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     return () => cancelAnimationFrame(frame);
   }, [pageKey, currentPage, displayedInvites]);
   function appendInvitePage() {
-    if (!pageKey || !hasNext || !displayedInvites || !inviteOptions || typeof weeklyCapacity !== "number" || appendTarget.current) return;
-    const added = inviteOptions.slice(displayedInvites.length, displayedInvites.length + weeklyCapacity).map(card => card.id);
+    if (!pageKey || !hasNext || !displayedInvites || !inviteOptions || !batchSize || appendTarget.current) return;
+    const added = inviteOptions.slice(displayedInvites.length, displayedInvites.length + batchSize).map(card => card.id);
     if (!added.length) return;
     appendTarget.current = { key: pageKey, id: added[0] };
     setPaging({ key: pageKey, limit: displayedInvites.length + added.length, added });
@@ -319,7 +321,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }
   const capacityMessage = weeklyCapacity === "past" ? "Esta semana ya terminó."
     : weeklyCapacity === null ? "Aún no podemos confirmar cuántos cafés faltan esta semana."
-    : weeklyCapacity === 0 ? "Ya completaste tu meta de cafés de esta semana"
+    : weeklyCapacity === 0 ? "Tu semana está completa"
     : weeklyCapacity === 1 ? "Te falta un café para completar la semana"
     : typeof weeklyCapacity === "number" ? "Te faltan " + weeklyCapacity + " cafés para completar la semana" : null;
   useEffect(() => {
@@ -497,7 +499,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         </div>}
         <div className="planning-coach-tab-panel planning-future-panel" hidden={activeTab !== "upcoming"} role={onlyUpcoming ? undefined : "tabpanel"}
           id={onlyUpcoming ? undefined : tabId + "-upcoming-panel"} aria-labelledby={onlyUpcoming ? undefined : tabId + "-upcoming"}>
-          {capacityMessage && <p className="planning-week-capacity" role="status">{capacityMessage}</p>}
+          {capacityMessage && <div className="planning-week-capacity">
+            <span role="status">{capacityMessage}</span>
+            {weeklyCapacity === 0 && onNextWeek && <button type="button" className="planning-capacity-next" onClick={onNextWeek}>Ver siguiente semana</button>}
+          </div>}
           {weeklyCapacity !== "past" && (calendarFailed || (!calendarBusy && !freshFuture))
             ? <div className="planning-recommendation-feedback" role="alert"><p>{onlyUpcoming ? "No pudimos confirmar los candidatos para cafés." : retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
           {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label={onlyUpcoming ? "Candidatos para cafés" : "Próximos Cafés"}/> : null}

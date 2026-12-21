@@ -9,8 +9,9 @@ const option = key => process.argv.includes(key) ? process.argv[process.argv.ind
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
 const futureCoach = process.argv.includes("--future-coach");
+const capacityOnly = process.argv.includes("--week-capacity");
 const invitePagingOnly = process.argv.includes("--invite-paging");
-const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands","--invite-paging"].includes(arg));
+const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands","--invite-paging","--week-capacity"].includes(arg));
 const planningBoot = process.argv.includes("--boot");
 const testRuntimeBands = process.argv.includes("--runtime-bands");
 const browserDevOrigin = "https://wwlbxrdnrojqkhdxkzdx.supabase.co";
@@ -1654,6 +1655,9 @@ async function verifyFutureCoach(browser,url,width) {
     assert.equal(await panel.getByText(/sin una fecha futura identificable/).count(),0);
     assert.equal(await panel.getByRole("list",{name:"Citas futuras"}).count(),0);
     const invites=panel.getByRole("region",{name:"Para agendar"}).locator("li");
+    await invites.nth(2).waitFor();
+    assert.equal(await invites.count(),3);
+    await panel.getByRole("button",{name:"Ver más",exact:true}).click();
     await invites.nth(3).waitFor();
     const nomes=()=>invites.locator("h4").allTextContents();
     assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
@@ -1672,7 +1676,7 @@ async function verifyFutureCoach(browser,url,width) {
       await candidate.click();
       await page.waitForURL(url+"/contactos?contactId=qa-invite-linked");
       await page.goBack();
-      await invites.nth(3).waitFor();
+      await invites.nth(2).waitFor();
     }
     assert.match(await invites.first().getByRole("link",{name:"Escribir",exact:true}).getAttribute("href"),/^mailto:qa-invite-linked%40planificar-qa.example/);
     const cite=invites.first().getByRole("button",{name:/Citar caf. con In.s Palma Salazar/});
@@ -1892,11 +1896,30 @@ async function verifyWeeklyCapacity(browser,url) {
       const candidates=panel.locator("[data-invite-id]"), message=panel.locator(".planning-week-capacity");
       const badge=week.locator(".planning-week-projected");
       const waitCount=(count)=>page.waitForFunction(n=>document.querySelectorAll(".planning-recommendations-panel [data-invite-id]").length===n,count);
-      for (const [count,copy] of [[0,"Te faltan 4 cafés para completar la semana"],[1,"Te faltan 3 cafés para completar la semana"],[3,"Te falta un café para completar la semana"],[4,"Ya completaste tu meta de cafés de esta semana"],[5,"Ya completaste tu meta de cafés de esta semana"]]) {
+      for (const [count,copy] of [[0,"Te faltan 4 cafés para completar la semana"],[1,"Te faltan 3 cafés para completar la semana"],[2,"Te faltan 2 cafés para completar la semana"],[3,"Te falta un café para completar la semana"],[4,"Tu semana está completa"],[5,"Tu semana está completa"]]) {
         await page.goto(route+count);
         await message.getByText(copy,{exact:true}).waitFor();
-        await waitCount(Math.max(0,4-count));
+        await waitCount(Math.min(3,Math.max(0,4-count)));
         assert.match(await badge.innerText(),new RegExp("^"+count+" de 4"));
+        if (count>=4) {
+          if (width===1440 && count===4) await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"semana-completa.png")});
+          const link=panel.getByRole("button",{name:"Ver siguiente semana",exact:true});
+          assert.equal(await panel.getByRole("button",{name:/Ver más|Ver menos/}).count(),0);
+          await panel.getByRole("button",{name:/^Omitidos/}).waitFor();
+          const period=week.locator(".planning-week-range-text");
+          const start=await period.innerText();
+          if (count===4) await link.press("Enter"); else await link.click();
+          await message.getByText("Te faltan 3 cafés para completar la semana",{exact:true}).waitFor();
+          await waitCount(3);
+          if (width===1440 && count===4) await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"semana-siguiente.png")});
+          assert.match(await badge.innerText(),/^1 de 4/);
+          assert.notEqual(await period.innerText(),start);
+          await page.waitForFunction(()=>document.activeElement?.classList.contains("planning-week-range-text"));
+          await week.getByRole("button",{name:"Semana anterior",exact:true}).click();
+          await week.getByRole("button",{name:"Semana siguiente",exact:true}).click();
+          assert.match(await badge.innerText(),/^1 de 4/,"calendar arrow and link go to the same week");
+          await waitCount(3);
+        }
         if (count===3) {
           await week.getByRole("switch",{name:"Fin de semana"}).click();
           assert.equal(await candidates.count(),1);
@@ -1919,7 +1942,7 @@ async function verifyWeeklyCapacity(browser,url) {
       assert.doesNotMatch(await badge.innerText(),/^0 de 4/);
     } finally {await context.close();}
   }
-  console.log("PASS capacidad semanal 0/1/3/4/5, cambio de semana, semana pasada y error; 390/1440");
+  console.log("PASS capacidad semanal 0/1/2/3/4/5, cambio de semana, semana pasada y error; 390/1440");
 }
 async function verifyOmittedAndPaging(browser,url) {
   for(const width of [320,390,1440]) {
@@ -1937,7 +1960,7 @@ async function verifyOmittedAndPaging(browser,url) {
       const start=panel.getByRole("button",{name:"Ver menos",exact:true});
       await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
       await page.goto(route);
-      await cards.nth(3).waitFor();
+      await cards.nth(2).waitFor();
       const first=await idList();
       await omitted(0).click(); await dialog.getByText("No tienes candidatos omitidos.").waitFor();
       await page.keyboard.press("Escape"); await dialog.waitFor({state:"hidden"});
@@ -1948,26 +1971,28 @@ async function verifyOmittedAndPaging(browser,url) {
         const rail=el?.closest(".planning-recommendations-scroll"), scroll=rail?.getBoundingClientRect();
         return b && b.top<innerHeight-25 && b.bottom>100 && scroll && b.top<scroll.bottom;
       },index);
-      await next.click(); await cards.nth(7).waitFor(); await focused(4); await visible(4);
+      await next.click(); await cards.nth(5).waitFor(); await focused(3); await visible(3);
       const second=await idList();
-      assert.equal(second.length,8); assert.deepEqual(second.slice(0,4),first);
+      assert.equal(second.length,6); assert.deepEqual(second.slice(0,3),first);
       await start.waitFor();
-      await next.click(); await cards.nth(9).waitFor(); await focused(8); await visible(8);
+      await next.click(); await cards.nth(8).waitFor(); await focused(6); await visible(6);
+      assert.equal(await cards.count(),9);
+      await next.click(); await cards.nth(9).waitFor(); await focused(9); await visible(9);
       const third=await idList();
-      assert.equal(third.length,10); assert.deepEqual(third.slice(0,8),second);
+      assert.equal(third.length,10); assert.deepEqual(third.slice(0,6),second);
       assert.equal(new Set(third).size,10);
       assert.equal(await next.count(),0);
       await start.click();
-      await cards.nth(4).waitFor({state:"hidden"}); await focused(0); await visible(0);
+      await cards.nth(3).waitFor({state:"hidden"}); await focused(0); await visible(0);
       assert.deepEqual(await idList(),first);
       assert.equal(await start.count(),0);
       assert.equal(await omitted(0).count(),1,"collapse is not dismissal");
-      await next.click(); await cards.nth(7).waitFor(); await focused(4);
+      await next.click(); await cards.nth(5).waitFor(); await focused(3);
       assert.deepEqual(await idList(),second,"the same candidates can be expanded again");
       await page.getByRole("button",{name:"Semana siguiente"}).click();
       await cards.nth(2).waitFor();
       assert.deepEqual(await idList(),first.slice(0,3),"new week resets page and uses its smaller capacity");
-      await page.getByRole("button",{name:"Hoy",exact:true}).click(); await cards.nth(3).waitFor();
+      await page.getByRole("button",{name:"Hoy",exact:true}).click(); await cards.nth(2).waitFor();
       if(width===1440) {
         await page.goto(route.replace("weeklyCount=0","weeklyCount=1"));
         await cards.nth(2).waitFor();
@@ -1982,13 +2007,13 @@ async function verifyOmittedAndPaging(browser,url) {
         await page.getByRole("button",{name:"Hoy",exact:true}).click();
         await cards.nth(3).waitFor({state:"hidden"});
         assert.equal(await cards.count(),3,"Hoy also resets equal capacity");
-        await page.goto(route); await cards.nth(3).waitFor();
+        await page.goto(route); await cards.nth(2).waitFor();
       }
       const firstCard=cards.first();
       const contact=await firstCard.locator("h4").innerText();
       await firstCard.getByRole("button",{name:/Omitir sugerencia/}).click();
       await omitted(1).waitFor();
-      assert.equal(await cards.count(),4);
+      assert.equal(await cards.count(),3);
       assert(!(await idList()).includes(first[0]));
       await page.evaluate(id=>{
         const [,cycle,contactId]=id.split(":");
@@ -2014,7 +2039,7 @@ async function verifyOmittedAndPaging(browser,url) {
       await dialog.getByRole("button",{name:"Cerrar",exact:true}).click();
       await omitted(1).waitFor();
       assert.deepEqual(await idList(),first);
-      await page.reload(); await cards.nth(3).waitFor(); assert.deepEqual(await idList(),first);
+      await page.reload(); await cards.nth(2).waitFor(); assert.deepEqual(await idList(),first);
       const isolated=await page.evaluate(id=>{
         const [,cycle,contactId]=id.split(":"); const owner="planning-qa-owner";
         const prefix="coffeecito.planificar.omit.v1:";
@@ -2035,7 +2060,7 @@ async function verifyOmittedAndPaging(browser,url) {
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     } finally {await ctx.close();}
   }
-  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 4→8→10→4 candidatos únicos y foco; 320/390/1440");
+  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos y foco; 320/390/1440");
 }
 async function main() {
   await bundle();
@@ -2045,8 +2070,9 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly ? "msedge" : "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly || capacityOnly ? "msedge" : "chrome", headless: true });
   try {
+    if (capacityOnly) { await verifyWeeklyCapacity(browser,url); return; }
     if (invitePagingOnly) { await verifyOmittedAndPaging(browser,url); return; }
     if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
     if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
