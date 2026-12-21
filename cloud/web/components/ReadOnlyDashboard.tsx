@@ -26,6 +26,7 @@ import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
 import type { PlanningOmissionTransport } from "./useAccountPlanningOmissions";
 import { readPlanningOmissions, writePlanningOmission } from "../lib/planningOmissionStore";
 import { supabase } from "../lib/supabaseClient";
+import { planningOmissionRuntime } from "../lib/planningOmissionRuntime";
 import { readLinkedPlanningReferrals } from "../lib/planningLinkedReferralRead";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
 import type { PlanningReferral } from "../lib/planningRecommendations";
@@ -38,20 +39,32 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 
 const noSelectedDomains = new Set<string>();
 
-// Local DEV opt-in only. Never dispatch these writes from a production build or to another project.
-const planningOmissionDevClient = process.env.NODE_ENV === "development"
-  && process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV === "1"
-  && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://wwlbxrdnrojqkhdxkzdx.supabase.co" ? supabase : null;
-const planningOmissionPersistence: PlanningOmissionTransport | undefined = planningOmissionDevClient ? {
+const omissionBuild = {
+  buildMode: process.env.NODE_ENV,
+  vercelEnvironment: process.env.NEXT_PUBLIC_VERCEL_ENV,
+  supabaseOrigin: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  devOptIn: process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV,
+  prodOptIn: process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_PROD,
+};
+const unchangedOrigin = () => () => {};
+const serverAppOrigin = () => "";
+const browserAppOrigin = () => typeof window === "undefined" ? "" : window.location.origin;
+const omissionClient = supabase;
+const omissionTransport: PlanningOmissionTransport | undefined = omissionClient ? {
   read: async scope => {
-    const rows = await readPlanningOmissions(planningOmissionDevClient, scope);
-    console.debug("[Planificar DEV] GET user_settings confirmado (cuenta y prefijo de omisiones)");
+    const rows = await readPlanningOmissions(omissionClient, scope);
+    if (planningOmissionRuntime(omissionBuild) === "dev") {
+      console.debug("[Planificar DEV] GET user_settings confirmado (cuenta y prefijo de omisiones)");
+    }
     return rows;
   },
-  write: (scope, episode, state, previous) => writePlanningOmission(planningOmissionDevClient, scope, episode, state, previous),
+  write: (scope, episode, state, previous) => writePlanningOmission(omissionClient, scope, episode, state, previous),
 } : undefined;
 
 export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "planning" | "interactions" | "referrals" } = {}) {
+  const appOrigin = useSyncExternalStore(unchangedOrigin, browserAppOrigin, serverAppOrigin);
+  const omissionMode = planningOmissionRuntime({ ...omissionBuild, appOrigin });
+  const planningOmissionPersistence = omissionMode === "local" ? undefined : omissionTransport;
   const workspace=useWorkspace();
   const dataRevision=useSyncExternalStore(subscribeNetworkingDataRevision,getNetworkingDataRevision,getServerNetworkingDataRevision);
   const [homeHH,setHomeHH]=useState<"all"|"only"|"exclude">("all");

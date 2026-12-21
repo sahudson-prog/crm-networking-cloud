@@ -53,7 +53,11 @@ async function bundle() {
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: [loader] }] },
     plugins: [
       replace(/^next\/(link|navigation)$/),
-      new webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV": JSON.stringify("0") }),
+      new webpack.DefinePlugin({
+        "process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV": JSON.stringify("0"),
+        "process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_PROD": JSON.stringify("0"),
+        "process.env.NEXT_PUBLIC_VERCEL_ENV": JSON.stringify(""),
+      }),
       replace(/^\.\/PlanningRecommendationsPanel$/),
       new webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(testRuntimeBands && process.argv.includes("--dev-backend") ? browserDevOrigin : "") }),
       ...(!testRuntimeBands ? [replace(/^\.\/PlanningPriorityCards$/)] : []),

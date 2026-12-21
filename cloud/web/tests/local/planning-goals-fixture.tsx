@@ -7,7 +7,7 @@ import { coffee, trackingFixture } from "../trackingFixtures";
 import { defaultCoffeeGoal, planningDevelopmentBands } from "../../lib/planningCoffeeGoals";
 import type { ContactRow, InteractionRow, ProductObjectiveType } from "../../lib/readModel";
 import { buildTracking, validateTrackingSnapshot, type TrackingSnapshot } from "../../lib/trackingModel";
-export { devOrigin } from "../../lib/sharedCalendarEnvironment.ts";
+export { devOrigin, prodOrigin } from "../../lib/sharedCalendarEnvironment.ts";
 export { NETWORKING_STATUSES } from "../../lib/networkingStatuses";
 export { buildHeadhunterCompanies } from "../../lib/cloudData";
 export { OBJECTIVE_TYPES, objectiveTypeLabel, saveObjectiveCoffeeGoal } from "../../lib/cycleObjectiveActions";
