@@ -1,5 +1,7 @@
 # Planificar: datos y prueba en DEV
 
+> **Registro histórico del primer corte de DEV, 19 de diciembre de 2026.** Las descripciones y datos ficticios de abajo no certifican el candidato de release actual. Para las reglas vigentes, ver [Seguimientos](../COACH_RULES.md#seguimientos-en-planificar-matriz-del-orden-vigente) y [Candidatos](PROXIMOS-CAFES-DEV.md).
+
 La vista corre dentro de la app completa. Mi semana muestra ayer, hoy y cinco días más según la fecha de Chile. A quién contactar incluye dos reglas en este corte: agradecer un café reciente confirmado con fecha y abrir el editor para incorporar un referido con canal válido. Prioridades conserva la vista aprobada. Su lectura está disponible, pero la escritura de metas no se habilitó en esta ronda.
 
 ## Datos de prueba
