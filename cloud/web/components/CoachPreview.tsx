@@ -321,7 +321,7 @@ function CoachOnboardingContent({
   title
 }: CoachOnboardingProps) {
   return (
-    <CoachFrame botSize={botSize} mode="onboarding" variant="onboarding">
+    <CoachFrame botSize={botSize} mode="onboarding" variant="onboarding" avatar="moka">
       <CoachBubble as="article" className="coach-onboarding-bubble">
         {progress || title ? <div className="coach-onboarding-heading">
           <span>{progress}</span>
@@ -359,7 +359,7 @@ function CoachFrame({
   mode: "suggestions" | "onboarding";
   variant: "dashboard" | "contact" | "onboarding";
 }) {
-  const [speechCue, setSpeechCue] = useState(0);
+  const [speechCue, setSpeechCue] = useState(mode === "onboarding" ? 1 : 0);
   const speak = () => setSpeechCue(cue => cue + 1);
   return (
     <section

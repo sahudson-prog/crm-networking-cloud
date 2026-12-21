@@ -451,17 +451,18 @@ test("Coach onboarding ocupa una sola franja superior y conserva una única masc
   assert.match(coachSource, /function CoachOnboardingContent\([\s\S]*botSize = "normal"/);
 });
 
-test("onboarding usa spacing semántico y mantiene al Coach hablando", () => {
+test("onboarding uses the shared Rocky mascot and respects reduced motion", () => {
   const css = source("../styles/components.css");
+  const mokaCss = source("../styles/coach-moka.css");
   const tokens = source("../styles/tokens.css");
   const coachSource = source("../components/CoachPreview.tsx");
 
   assert.match(tokens, /--crm-section-gap: 14px/);
   assert.match(css, /\.onboarding-objectives-page[\s\S]*gap: var\(--crm-section-gap\)/);
   assert.match(css, /\.onboarding-contacts-view,[\s\S]*gap: var\(--crm-section-gap\)/);
-  assert.match(css, /\.coach-floating-bot\.speaking \.coach-bot-mouth/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.coach-floating-bot\.speaking \.coach-bot-mouth[\s\S]*animation: none/);
-  assert.match(coachSource, /<CoachMascot size=\{botSize\} speaking=\{mode === "onboarding"\} \/>/);
+  assert.match(coachSource, /<CoachFrame botSize=\{botSize\} mode="onboarding" variant="onboarding" avatar="moka">/);
+  assert.match(coachSource, /useState\(mode === "onboarding" \? 1 : 0\)/);
+  assert.match(mokaCss, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.coach-module\.mode-onboarding \.coach-moka-full,[\s\S]*animation: coach-moka-breathe/);
   assert.match(css, /\.coach-onboarding-bubble[\s\S]*border-radius: 14px/);
   assert.match(css, /\.coach-bubble::before,[\s\S]*\.coach-bubble::after/);
   assert.match(css, /border-right: 13px solid var\(--crm-border\)/);

@@ -38,6 +38,7 @@
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .coach-module.mode-onboarding .coach-moka-full,
   .shell-coach-popover[data-state="open"] .coach-moka-full {
     transform-origin: 50% 82%;
     animation: coach-moka-breathe 12.4s ease-in-out infinite, coach-moka-blink 8.4s steps(1, end) infinite;
