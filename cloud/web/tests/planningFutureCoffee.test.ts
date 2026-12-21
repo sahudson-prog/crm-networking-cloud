@@ -59,11 +59,10 @@ test("chip counts join explicit assignments and count the same canonical event o
   input.assignments.push({ contact_id:"other", objective_id:"industry-2" }, { contact_id:"confirmed", objective_id:"company" });
   input.contacts.find(row=>row.id==="other")!.networking_focus=false;
   const result = planningFutureCoffeeFilters(input, planningFutureCoffeeEvidence(input, now));
-  assert.deepEqual(result.types.map(item=>[item.id,item.count]),[["ALL",1],["INDUSTRY",1],["COMPANY",1],["ROLE",1]]);
+  assert.deepEqual(result.types.map(item=>[item.id,item.count]),[["INDUSTRY",1],["COMPANY",1],["ROLE",1]]);
   assert.deepEqual(result.objectives.filter(item=>item.type==="INDUSTRY").map(item=>item.count),[1,1]);
   assert.equal(result.objectives.find(item=>item.id==="company-empty")?.count,0);
-  assert.equal(result.types[1].contactIds?.has("other"),true);
-  assert.equal(result.types[0].contactIds,null);
+  assert.equal(result.types[0].contactIds.has("other"),true);
   assert.equal(planningFutureCoffeeFilters(input,null).types.every(item=>item.count===null),true);
 });
 test("source-deleted meetings do not count; missing evidence is not zero", () => {

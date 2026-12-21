@@ -26,9 +26,11 @@
 .planning-future-summary progress { width: 100%; block-size: 4px; accent-color: var(--brand-coffee); }
 .planning-future-panel { container: planning-future-panel / inline-size; }
 .planning-future-toolbar { display: grid; gap: 3px 12px; align-items: center; }
-@container planning-future-panel (min-width: 560px) {
-  .planning-future-toolbar { grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr); }
-  .planning-future-types { justify-content: flex-end; }
+.planning-recommendations-scroll[data-upcoming] { scrollbar-gutter: stable; }
+.planning-future-toolbar .planning-future-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 4px; }
+.planning-future-toolbar .planning-future-types button { width: 100%; padding-inline: 3px; white-space: nowrap; }
+@container planning-future-panel (min-width: 500px) {
+  .planning-future-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .planning-future-chip-list { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-inline-size: 0; }
 .planning-future-chip-list button { position: relative; isolation: isolate; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 3px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--brand-espresso); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; overflow-wrap: anywhere; }

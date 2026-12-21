@@ -1612,12 +1612,20 @@ async function verifyFutureCoach(browser,url,width) {
         singleRow:new Set([...types.querySelectorAll("button")].map(button=>button.getBoundingClientRect().top)).size===1
       };
     });
-    assert.equal(geometry.count,4);
-    assert.equal(geometry.side,geometry.width>=560);
-    assert(geometry.fits && (geometry.side ? geometry.singleRow && geometry.ratio>0.35 && geometry.ratio<0.6 : geometry.stacked));
+    assert.equal(geometry.count,3);
+    assert.equal(geometry.side,geometry.width>=500);
+    assert(geometry.fits && (geometry.side ? geometry.singleRow && Math.abs(geometry.ratio-(geometry.width-12)/(2*geometry.width))<=0.01 : geometry.stacked));
     console.log("Barra global / chips",width,geometry.width,geometry.side?"paralelo":"apilado",geometry.ratio);
-    assert.equal(await type("Todas").getAttribute("aria-pressed"),"true");
-    assert.deepEqual(await Promise.all(["Todas","Industrias","Empresas","Cargos"].map(label=>count(type(label)))),["3","2","1","0"]);
+    assert.equal(await types.getByRole("button",{pressed:true}).count(),0);
+    assert.deepEqual(await Promise.all(["Industrias","Empresas","Cargos"].map(label=>count(type(label)))),["2","1","0"]);
+    const stableGeometry=()=>toolbar.evaluate(el=>{
+      const rail=el.closest(".planning-recommendations-scroll"), origin=rail.getBoundingClientRect();
+      return [...el.querySelectorAll(".planning-future-summary,.planning-future-types,.planning-future-types button")].map(item=>{
+        const r=item.getBoundingClientRect();
+        return [r.left-origin.left,r.top-origin.top+rail.scrollTop,r.width,r.height].map(n=>Math.round(n*10)/10);
+      });
+    });
+    const referenceGeometry=await stableGeometry();
     const invites=panel.getByRole("region",{name:"Para agendar"}).locator("li");
     await invites.nth(3).waitFor();
     const nomes=()=>invites.locator("h4").allTextContents();
@@ -1638,6 +1646,7 @@ async function verifyFutureCoach(browser,url,width) {
     await panel.screenshot({path:path.join(out,"proximos-cafes-"+width+".png")});
     await type("Empresas").press("Space");
     assert(await type("Empresas").evaluate(el=>document.activeElement===el));
+    assert.deepEqual(await stableGeometry(),referenceGeometry);
     assert.equal(await count(objective("Bodega Cobalto")),"1");
     const chipsRect=await objectives.boundingBox(), toolbarRect=await toolbar.boundingBox();
     assert(Math.abs(chipsRect.x-toolbarRect.x)<=1 && Math.abs(chipsRect.width-toolbarRect.width)<=1 && chipsRect.y>=toolbarRect.y+toolbarRect.height-1);
@@ -1647,8 +1656,10 @@ async function verifyFutureCoach(browser,url,width) {
     assert.equal(await count(second),"1");
     await objective("Bodega Cobalto").click();
     assert.equal(await objective("Bodega Cobalto").getAttribute("aria-pressed"),"true");
+    assert.deepEqual(await stableGeometry(),referenceGeometry);
     assert.match(await invites.first().locator("p").innerText(),/Bodega Cobalto/);
     await type("Industrias").click();
+    assert.deepEqual(await stableGeometry(),referenceGeometry);
     assert.equal(await objective("Todos").getAttribute("aria-pressed"),"true");
     assert.equal(await count(objective("Salud")),"1");
     assert.equal(await count(objective("Log.stica")),"2");
@@ -1662,7 +1673,10 @@ async function verifyFutureCoach(browser,url,width) {
     assert.equal(await objective("Todos").getAttribute("aria-pressed"),"true");
     await type("Cargos").click();
     assert.equal(await count(second),"0");
-    await type("Todas").click();
+    await type("Cargos").click();
+    assert(await type("Cargos").evaluate(el=>document.activeElement===el));
+    assert.equal(await types.getByRole("button",{pressed:true}).count(),0);
+    assert.deepEqual(await stableGeometry(),referenceGeometry);
     assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
     assert.equal(await objectives.count(),0);
     assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
@@ -1727,6 +1741,16 @@ async function verifyInviteExposure(browser,url) {
     await open("2026-10-30");
     const id=await named.getAttribute("data-invite-id");
     await waitForCount(id,1);
+    // Excluding the referral on the next day must not increment its count.
+    await page.clock.setFixedTime(new Date("2026-10-31T16:00:00Z"));
+    await page.goto(route);
+    await tab.click();
+    const companies=page.getByRole("group",{name:"Filtrar por tipo de prioridad"}).getByRole("button",{name:/^Empresas/});
+    await companies.click();
+    await page.getByRole("heading",{name:/Esteban Saavedra/}).waitFor();
+    assert.equal(await named.count(),0);
+    await page.waitForTimeout(1100);
+    assert.deepEqual(await read(id),["2026-10-30"]);
     for (let round=0;round<3;round++) {
       await open("2026-10-30");
       await page.waitForTimeout(1100);

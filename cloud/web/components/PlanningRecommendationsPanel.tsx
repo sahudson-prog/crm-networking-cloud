@@ -95,7 +95,7 @@ function RecommendationAge({ prefix, attention, detail }: {
 
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
-  const [futureType, setFutureType] = useState<FutureCoffeeType>("ALL");
+  const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
   const [futureObjective, setFutureObjective] = useState<string | null>(null);
   const tabId = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -184,7 +184,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const availableObjectives = useMemo(() => futureFilters?.objectives.filter(item => item.type === futureType) ?? [], [futureFilters, futureType]);
   const objectiveFilter = availableObjectives.find(item => item.id === futureObjective);
   const futureContactIds = objectiveFilter?.contactIds ?? typeFilter?.contactIds ?? null;
-  const futureObjectiveIds = useMemo(() => futureType === "ALL" ? null
+  const futureObjectiveIds = useMemo(() => futureType === null ? null
     : new Set(objectiveFilter ? [objectiveFilter.id] : availableObjectives.map(item => item.id)), [futureType, objectiveFilter, availableObjectives]);
   const inviteOptions = useMemo(() => {
     if (busy || failed || linkedBusy || !snapshot || !details || !referrals || !linkedReferrals
@@ -328,7 +328,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         commitments: <>Compromisos{countBadge(commitCount)}</>,
         upcoming: <>Próximos Cafés{countBadge(inviteOptions?.length ?? null)}</>
       }} value={tab} onChange={selectTab}/>
-    <div ref={list} className="planning-recommendations-scroll" role="region" aria-label="Lista de sugerencias"
+    <div ref={list} className="planning-recommendations-scroll" data-upcoming={tab === "upcoming" || undefined} role="region" aria-label="Lista de sugerencias"
       tabIndex={tab === "upcoming" || cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
       <div className="planning-recommendations-content">
         <div className="planning-coach-tab-panel" hidden={tab !== "commitments"} role="tabpanel"
@@ -354,11 +354,11 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
                 {futureFilters && <div className="planning-future-chip-list planning-future-types" role="group" aria-label="Filtrar por tipo de prioridad">
                   {futureFilters.types.map(item => <button key={item.id} type="button" aria-pressed={futureType === item.id}
                     onClick={() => {
-                      if (futureType !== item.id) { setFutureType(item.id); setFutureObjective(null); }
+                      setFutureType(futureType === item.id ? null : item.id); setFutureObjective(null);
                     }}>{item.label}{countBadge(item.count)}</button>)}
                 </div>}
               </div>
-              {futureType !== "ALL" && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
+              {futureType !== null && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
                 <button type="button" aria-pressed={!objectiveFilter} onClick={() => setFutureObjective(null)}>
                   Todos{countBadge(typeFilter?.count ?? null)}
                 </button>
@@ -371,7 +371,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
                   : inviteOptions.length ? <ul>{inviteOptions.map(item => row({ ...item, kind: "invite" }))}</ul>
                   : <p className="planning-recommendation-feedback">{objectiveFilter ? "No hay sugerencias para " + objectiveFilter.name + "."
-                    : futureType !== "ALL" && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
+                    : futureType !== null && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
                     : "Por ahora no hay sugerencias para agendar."}</p>}
               </section>}
             </> : null}
