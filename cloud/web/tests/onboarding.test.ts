@@ -425,7 +425,9 @@ test("UI-STRUCT-01 distribuye las cinco vistas y conserva el alias dashboard y l
   for (const label of ["Inicio", "Producir", "Planificar", "Contactos", "Objetivos"]) assert.ok(navigation.includes(label));
   assert.match(rootRoute, /<HomeView \/>/);
   assert.match(dashboardRoute, /<HomeView \/>/);
-  assert.match(source("../components/StructuralViews.tsx"), /contactId \? <ReadOnlyContacts view="contacts" \/> : <ReadOnlyDashboard view="home" \/>/);
+  const homeView = source("../components/StructuralViews.tsx").split("export function HomeView() {")[1]?.split("\n}")[0] ?? "";
+  assert.match(homeView, /const contactId = useSearchParams\(\)\.get\("contactId"\);/);
+  assert.match(homeView, /contactId \? <ReadOnlyContacts view="contacts" \/> : <IndustryReviewEntry origin="Inicio" showLauncher=\{false\}><ReadOnlyDashboard view="home" \/><\/IndustryReviewEntry>/);
 });
 
 test("el replay preserva completed, stale replay se limpia y Cuenta no ofrece navegación de producto", () => {
