@@ -23,6 +23,9 @@ import { planningWeekAnchor } from "../lib/planningWeek";
 import { planningWeekFutureCoffeeCount } from "../lib/planningFutureCoffee";
 import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
 import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
+import type { PlanningOmissionTransport } from "./useAccountPlanningOmissions";
+import { readPlanningOmissions, writePlanningOmission } from "../lib/planningOmissionStore";
+import { supabase } from "../lib/supabaseClient";
 import { readLinkedPlanningReferrals } from "../lib/planningLinkedReferralRead";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
 import type { PlanningReferral } from "../lib/planningRecommendations";
@@ -34,6 +37,15 @@ import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 
 const noSelectedDomains = new Set<string>();
+
+// Local DEV opt-in only. Never dispatch these writes from a production build or to another project.
+const planningOmissionDevClient = process.env.NODE_ENV === "development"
+  && process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV === "1"
+  && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://wwlbxrdnrojqkhdxkzdx.supabase.co" ? supabase : null;
+const planningOmissionPersistence: PlanningOmissionTransport | undefined = planningOmissionDevClient ? {
+  read: scope => readPlanningOmissions(planningOmissionDevClient, scope),
+  write: (scope, episode, state, previous) => writePlanningOmission(planningOmissionDevClient, scope, episode, state, previous),
+} : undefined;
 
 export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "planning" | "interactions" | "referrals" } = {}) {
   const workspace=useWorkspace();
@@ -219,7 +231,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     </Panel> : null}
     {view === "planning" ? <div className="planning-layout planning-layout--agenda"><PlanningCoffeeCreation contacts={details?.contacts ?? null} onSaved={refreshHome}>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
-        onlyUpcoming weeklyCapacity={weeklyCapacity} weekMonday={weekMonday} onNextWeek={() => moveWeek(1,true)} detailsOwner={detailFrame.owner}
+        omissionPersistence={planningOmissionPersistence} onlyUpcoming weeklyCapacity={weeklyCapacity} weekMonday={weekMonday} onNextWeek={() => moveWeek(1,true)} detailsOwner={detailFrame.owner}
         agenda={<PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome}
           weekPage={weekPage} setWeekPage={setWeekPage} requestedDay={requestedDay}
           setRequestedDay={setRequestedDay} moveWeek={moveWeek} weekLabel={weekLabel}/>}

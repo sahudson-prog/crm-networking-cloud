@@ -9,6 +9,7 @@ const option = key => process.argv.includes(key) ? process.argv[process.argv.ind
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
 const futureCoach = process.argv.includes("--future-coach");
+const accountOmissionsOnly = process.argv.includes("--account-omissions");
 const followupOnly = process.argv.includes("--seguimiento");
 const capacityOnly = process.argv.includes("--week-capacity");
 const invitePagingOnly = process.argv.includes("--invite-paging");
@@ -52,6 +53,8 @@ async function bundle() {
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: [loader] }] },
     plugins: [
       replace(/^next\/(link|navigation)$/),
+      new webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_PLANIFICAR_ACCOUNT_OMISSIONS_DEV": JSON.stringify("0") }),
+      replace(/^\.\/PlanningRecommendationsPanel$/),
       new webpack.DefinePlugin({ "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(testRuntimeBands && process.argv.includes("--dev-backend") ? browserDevOrigin : "") }),
       ...(!testRuntimeBands ? [replace(/^\.\/PlanningPriorityCards$/)] : []),
       replace(/^\.\/(AuthGate|SystemAccess|OnboardingProvider|CalendarEntryRead|MeetingManager|ActivitySyncButton|CoachPreview|InvitationButton|PublicLanding|IndustryReviewEntry|ReadOnlyContacts|RecentContactsCarousel|OpportunityWorkspace|ReferralActions|HomeGamification|EditorialFeed)$/),
@@ -2317,6 +2320,125 @@ async function verifyCommitmentsStack(browser,url) {
     } finally {await context.close();}
   }
 }
+
+async function verifyAccountOmissions(browser, url) {
+  const rows = new Map();
+  const calls = [];
+  let tick = 0, failRead = false, failWrite = false;
+  let holdNextRead = null;
+  const contexts = await Promise.all([1440,390].map(width=>browser.newContext({
+    viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"
+  })));
+  try {
+    const pages = await Promise.all(contexts.map(async context => {
+      // No fetch/network path: this bridge exists only in the isolated fixture.
+      await context.exposeBinding("omissionFixtureRequest", async (_source, request) => {
+        const scope = request.scope.owner + "/" + request.scope.cycle;
+        calls.push(request);
+        if (request.operation === "read") {
+          if (failRead) throw Error("mock denied");
+          const snapshot = [...(rows.get(scope)?.values() ?? [])];
+          if (holdNextRead) {
+            const hold = holdNextRead;
+            holdNextRead = null;
+            hold.started();
+            await hold.release;
+          }
+          return snapshot;
+        }
+        if (failWrite) throw Error("mock denied");
+        const records = rows.get(scope) ?? new Map();
+        const current = records.get(request.episode);
+        if ((current?.updatedAt ?? null) !== (request.previous?.updatedAt ?? null)) throw Error("mock CAS");
+        const row = { key:scope+"/"+request.episode, episode:request.episode, state:request.state,
+          updatedAt:new Date(Date.UTC(2026,9,30,16,0,tick++)).toISOString() };
+        records.set(row.episode,row);
+        rows.set(scope,records);
+        return row;
+      });
+      await context.route("**/*", route => new URL(route.request().url()).origin === url ? route.continue() : route.abort());
+      const page = await context.newPage();
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      return page;
+    }));
+    const [a,b] = pages;
+    const route=url+"/planificar?planificarSmoke&futureCoach&pagedCandidates&pairOverflow&fakeAccountOmissions";
+    const follow = (page) => page.locator(".planning-commitments-panel");
+    const candidates = (page) => page.locator(".planning-recommendations-panel");
+    const title = (panel,count) => panel.getByRole("button",{name:"Omitidos ("+count+")",exact:true});
+    const firstInvite = (page)=>candidates(page).locator("[data-invite-id]").first();
+    const firstFollow = (page)=>follow(page).getByRole("region",{name:"Hoy",exact:true}).locator(".planning-followup-row").first();
+    const writes = ()=>calls.filter(item=>item.operation==="write");
+    const omit = (card)=>card.getByRole("button",{name:/Omitir sugerencia/}).click();
+    const focus = (page)=>page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await Promise.all([a.goto(route),b.goto(route)]);
+    await Promise.all(pages.flatMap(p=>[title(candidates(p),0).waitFor(),title(follow(p),0).waitFor()]));
+    assert.equal(writes().length,0,"Load wrote a legacy decision");
+    const candidateId = await firstInvite(a).getAttribute("data-invite-id");
+    const coffeeName = await firstFollow(a).getByRole("heading").innerText();
+    await omit(firstInvite(a));
+    await title(candidates(a),1).waitFor();
+    await omit(firstFollow(a));
+    await title(follow(a),1).waitFor();
+    assert.equal(await candidates(a).getByText(/Se omiti[oó]/).count(),0);
+    assert.equal(await follow(a).getByText(/Se omiti[oó]/).count(),0);
+
+    // The second context still has the stale snapshot. It cannot override A's decision.
+    await omit(candidates(b).locator("[data-invite-id='"+candidateId+"']"));
+    await candidates(b).getByText("No pudimos guardar el cambio.",{exact:true}).waitFor();
+    await title(candidates(b),1).waitFor();
+    await title(follow(b),1).waitFor();
+    const restore = async (panel, page, dialogTitle) => {
+      await title(panel,1).click();
+      const dialog = page.getByRole("dialog",{name:dialogTitle,exact:true});
+      await dialog.getByRole("button",{name:/Restituir/}).click();
+      await title(panel,0).waitFor();
+      await page.keyboard.press("Escape");
+    };
+    await restore(candidates(b),b,"Candidatos omitidos");
+    await restore(follow(b),b,"Seguimientos omitidos");
+    const writesBeforeFocus=writes().length;
+    await focus(a);
+    await title(candidates(a),0).waitFor();
+    await title(follow(a),0).waitFor();
+    await follow(a).getByRole("heading",{name:coffeeName,exact:true}).waitFor();
+    assert.equal(writes().length,writesBeforeFocus,"Focusing wrote an omission");
+    assert([...rows.values()].flatMap(map=>[...map.values()]).every(row=>row.state==="restored"));
+
+    // Start a stale read, accept a newer write, then return the old response.
+    let started, release;
+    const readStarted = new Promise(resolve=>{started=resolve;});
+    holdNextRead = {started,release:new Promise(resolve=>{release=resolve;})};
+    await focus(a); await readStarted;
+    await omit(firstFollow(a));
+    await title(follow(a),1).waitFor();
+    release();
+    await title(follow(a),1).waitFor();
+    await a.reload();
+    await title(follow(a),1).waitFor();
+    await b.goto(route+"&fixtureOwner=separate-fictitious-owner");
+    await title(follow(b),0).waitFor();
+    await title(candidates(b),0).waitFor();
+
+    failWrite=true;
+    await omit(firstInvite(b));
+    await candidates(b).getByText("No pudimos guardar el cambio.",{exact:true}).waitFor();
+    await title(candidates(b),0).waitFor();
+    failWrite=false;
+    failRead=true;
+    await b.reload();
+    await candidates(b).getByRole("alert").filter({hasText:"No pudimos actualizar los omitidos."}).waitFor();
+    assert.equal(await title(candidates(b),0).count(),0);
+    assert.equal(await title(follow(b),0).count(),0);
+    assert(await b.getByRole("heading",{name:"Mi semana"}).isVisible());
+    failRead=false;
+    await candidates(b).getByRole("button",{name:"Reintentar",exact:true}).click();
+    await title(candidates(b),0).waitFor();
+    await title(follow(b),0).waitFor();
+    console.log("PASS omisiones de cuenta ficticia: seguimiento y candidato, dos contextos Edge, foco/reload, CAS, alcance, rollback y error sin cero");
+  } finally { await Promise.all(contexts.map(ctx=>ctx.close())); }
+}
+
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -2327,6 +2449,7 @@ async function main() {
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
   const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly || capacityOnly || followupOnly ? "msedge" : "chrome", headless: true });
   try {
+    if (accountOmissionsOnly) { await verifyAccountOmissions(browser,url); return; }
     if (followupOnly) { await verifyCommitmentsStack(browser,url); await verifyCoachUrgency(browser,url); await verifyFollowUpOmissions(browser,url); return; }
     if (capacityOnly) { await verifyWeeklyCapacity(browser,url); return; }
     if (invitePagingOnly) { await verifyOmittedAndPaging(browser,url); return; }

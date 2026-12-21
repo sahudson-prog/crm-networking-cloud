@@ -25,6 +25,7 @@ import { PlanningCoffeeAction } from "./PlanningCoffeeCreation";
 import { Icon } from "./ui/Icon";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
+import { useAccountPlanningOmissions, type PlanningOmissionTransport } from "./useAccountPlanningOmissions";
 
 type Props = {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null;
@@ -37,6 +38,8 @@ type Props = {
   weekMonday?: string | null;
   onNextWeek?: () => void;
   detailsOwner?: string | null;
+  // Omitted by the live view until account persistence is separately enabled.
+  omissionPersistence?: PlanningOmissionTransport;
 };
 type InviteCard = FutureCoffeeInvite & { kind: "invite" };
 type CoachCard = PlanningRecommendation | InviteCard;
@@ -125,7 +128,7 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, agenda, weeklyCapacity, weekMonday, detailsOwner, onNextWeek }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false, agenda, weeklyCapacity, weekMonday, detailsOwner, onNextWeek, omissionPersistence }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
   const activeTab = onlyUpcoming ? "upcoming" : tab;
   const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
@@ -137,6 +140,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     if (list.current) list.current.scrollTop = 0;
   }
   const owner = useSyncExternalStore(subscribeSharedReadOwner, getSharedReadOwner, noOwner);
+  const cycleId = snapshot?.cycle?.id ?? null;
+  const account = useAccountPlanningOmissions(omissionPersistence, detailsOwner === owner ? owner : null, cycleId);
+  const accountEnabled = Boolean(omissionPersistence);
+  const dialogScope = accountEnabled && cycleId && owner ? JSON.stringify([owner,cycleId]) : owner;
   const [omissions, setOmissions] = useState<{ owner: string; entries: Record<string, number> } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [editor, setEditor] = useState<{ card: ReferralCard } | null>(null);
@@ -156,11 +163,11 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const [followUpRestored, setFollowUpRestored] = useState("");
   const [omissionAnnouncement, setOmissionAnnouncement] = useState("");
   useEffect(() => {
-    if (followUpOmittedOwner && followUpOmittedOwner !== owner) { setFollowUpOmittedOwner(null); setFollowUpRestored(""); }
-  }, [followUpOmittedOwner, owner]);
+    if (followUpOmittedOwner && followUpOmittedOwner !== dialogScope) { setFollowUpOmittedOwner(null); setFollowUpRestored(""); }
+  }, [followUpOmittedOwner, dialogScope]);
   useEffect(() => {
-    if (omittedDialogOwner && omittedDialogOwner !== owner) { setOmittedDialogOwner(null); setRestoreFeedback(""); }
-  }, [omittedDialogOwner, owner]);
+    if (omittedDialogOwner && omittedDialogOwner !== dialogScope) { setOmittedDialogOwner(null); setRestoreFeedback(""); }
+  }, [omittedDialogOwner, dialogScope]);
   useEffect(() => {
     const refresh = () => setNow(Date.now());
     const interval = window.setInterval(refresh, 30_000);
@@ -169,13 +176,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }, []);
 
   useEffect(() => {
-    if (!owner) return;
+    if (!owner || accountEnabled) return;
     const sync = () => setOmissions({ owner, entries: readOmissions(owner) });
     const onStorage = (event: StorageEvent) => { if (event.key === omissionPrefix + owner || event.key === null) sync(); };
     sync();
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [owner]);
+  }, [owner, accountEnabled]);
   const exposureKey = owner && snapshot?.cycle ? exposurePrefix + owner + ":" + snapshot.cycle.id : null;
   const exposureDay = useMemo(() => {
     try { return localDateTimeValue(new Date(now), snapshot?.cycle?.timezone_name || "America/Santiago").slice(0, 10); }
@@ -190,10 +197,40 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [exposureKey]);
+  const restoredDays = useMemo(() => {
+    const days = new Map<string, string>();
+    for (const row of account.frame?.confirmed?.values() ?? []) {
+      if (row.state === "restored" && row.episode.startsWith("invite:")) {
+        try { days.set(row.episode, localDateTimeValue(new Date(row.updatedAt), snapshot?.cycle?.timezone_name || "America/Santiago").slice(0,10)); }
+        catch { /* Keep the browser exposure unchanged if its time zone is not valid. */ }
+      }
+    }
+    return days;
+  }, [account.frame?.confirmed, snapshot?.cycle?.timezone_name]);
+  const exposureAfterRestore = (id: string, day: string) => day > (restoredDays.get(id) ?? "");
   const suppressedByExposure = useMemo(() => exposureDay && scopedExposures
-    ? new Set(Object.entries(scopedExposures).filter(([, days]) => days.filter(day => day < exposureDay).length >= 3).map(([id]) => id))
-    : noOmissions, [exposureDay, scopedExposures]);
-  const scoped = owner && omissions?.owner === owner ? omissions : null;
+    ? new Set(Object.entries(scopedExposures).filter(([id, days]) => days.filter(day => day < exposureDay && day > (restoredDays.get(id) ?? "")).length >= 3).map(([id]) => id))
+    : noOmissions, [exposureDay, scopedExposures, restoredDays]);
+  const scoped = useMemo(() => {
+    if (!accountEnabled) return owner && omissions?.owner === owner ? omissions : null;
+    if (!owner || !account.frame?.confirmed) return null;
+    const entries: Record<string, number> = {};
+    for (const row of account.frame.confirmed.values()) {
+      if (row.state === "omitted") entries[row.episode] = Number.MAX_SAFE_INTEGER;
+    }
+    for (const [episode, state] of account.frame.pending) {
+      if (state === "omitted") entries[episode] = Number.MAX_SAFE_INTEGER;
+      else delete entries[episode];
+    }
+    return { owner, entries };
+  }, [accountEnabled, account.frame, omissions, owner]);
+  const omissionReadError = accountEnabled && account.frame?.readFailed;
+  const omissionWriteError = accountEnabled && account.frame?.writeFailed;
+  const omissionWaiting = accountEnabled && Boolean(cycleId) && !scoped;
+  const omissionError = omissionReadError || omissionWriteError ? <p className="planning-recommendation-feedback" role="alert">
+    {omissionReadError ? "No pudimos actualizar los omitidos." : "No pudimos guardar el cambio."}{" "}
+    {omissionReadError && <button type="button" onClick={account.retry}>Reintentar</button>}
+  </p> : null;
   const omitted = useMemo(() => scoped ? new Set(Object.keys(scoped.entries)) : noOmissions, [scoped]);
   const omissionHistory = useMemo(() => scoped ? inviteOmissionGroups(scoped.entries) : null, [scoped]);
   const omittedContacts = useMemo(() => {
@@ -231,8 +268,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     requestAnimationFrame(() => followUpOmittedTrigger.current?.focus());
   }
   function restoreFollowUp(id: string) {
-    if (!scoped || followUpOmittedOwner !== scoped.owner || getSharedReadOwner() !== scoped.owner
+    if (!scoped || followUpOmittedOwner !== dialogScope || getSharedReadOwner() !== scoped.owner
       || !followUpOmittedRows.some(row => row.id === id)) return;
+    if (accountEnabled) {
+      void account.decide(id, "restored");
+      requestAnimationFrame(() => followUpOmittedBody.current?.querySelector<HTMLElement>("button")?.focus());
+      return;
+    }
     const entries = { ...scoped.entries, ...readOmissions(scoped.owner) };
     if (!(id in entries) || !followUpOmission(id)) return;
     delete entries[id];
@@ -248,8 +290,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     requestAnimationFrame(() => omittedToggle.current?.focus());
   }
   function restore(contactId: string) {
-    if (!scoped || omittedDialogOwner !== scoped.owner || getSharedReadOwner() !== scoped.owner
+    if (!scoped || omittedDialogOwner !== dialogScope || getSharedReadOwner() !== scoped.owner
       || !omittedContacts.some(contact => contact.id === contactId)) return;
+    if (accountEnabled && cycleId) {
+      void account.decide("invite:" + cycleId + ":" + contactId, "restored");
+      requestAnimationFrame(() => omittedDialog.current?.querySelector<HTMLElement>("button")?.focus());
+      return;
+    }
     // Keep other kinds of dismissals intact, and never scan storage keys
     // for accounts/cycles: only use this owner and cycles proven by these IDs.
     const entries = { ...scoped.entries, ...readOmissions(scoped.owner) };
@@ -284,6 +331,11 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }
   function omit(card: CoachCard, button: HTMLButtonElement) {
     if (!scoped || getSharedReadOwner() !== scoped.owner) return;
+    if (accountEnabled) {
+      void account.decide(card.id, "omitted");
+      requestAnimationFrame(() => (card.kind === "invite" ? omittedToggle.current : followUpOmittedTrigger.current)?.focus());
+      return;
+    }
     const entries = { ...readOmissions(scoped.owner), ...scoped.entries };
     if (card.kind === "radar") {
       // Keep only the last dismissed Radar anchor per person, without reviving
@@ -312,14 +364,14 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false, followUpMode ? "follow-up" : "legacy")
     : null, [busy, failed, snapshot, details, referrals, now, followUpMode]);
   const cards = useMemo(() => {
-    if (!allCommitments || !snapshot || !details || !referrals) return null;
+    if (!allCommitments || !snapshot || !details || !referrals || omissionWaiting) return null;
     // Omitting a commitment can expose an alternative for the same person;
     // preserve that behavior, while suggestions still exclude all eligible commitments.
     if ([...omitted].some(id => !id.startsWith("invite:"))) {
       return planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted, true, followUpMode ? "follow-up" : "legacy");
     }
     return limitPlanningRecommendations(allCommitments, followUpMode);
-  }, [allCommitments, snapshot, details, referrals, now, omitted, followUpMode]);
+  }, [allCommitments, snapshot, details, referrals, now, omitted, followUpMode, omissionWaiting]);
   const committedPeople = useMemo(() => new Set(allCommitments ? [...allCommitments.today, ...allCommitments.week, ...allCommitments.pending].map(card => card.contact.id) : []),
     [allCommitments]);
   const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
@@ -410,7 +462,9 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       clear(element);
       const id = element.dataset.inviteId;
       if (!id || !eligible.has(id) || ratio < 0.6 || document.visibilityState !== "visible"
-        || (scopedExposures[id]?.length ?? 0) >= 3 || scopedExposures[id]?.includes(exposureDay)) return;
+        || !exposureAfterRestore(id, exposureDay)
+        || (scopedExposures[id]?.filter(day => exposureAfterRestore(id, day)).length ?? 0) >= 3
+        || scopedExposures[id]?.includes(exposureDay)) return;
       const activeOwner = owner;
       timers.set(element, window.setTimeout(() => {
         timers.delete(element);
@@ -419,7 +473,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         setExposures(current => {
           if (current?.key !== exposureKey) return current;
           const entries = { ...persisted, ...current.entries };
-          const days = [...new Set([...(persisted[id] ?? []), ...(current.entries[id] ?? []), exposureDay])].sort().slice(0,3);
+          const days = [...new Set([...(persisted[id] ?? []), ...(current.entries[id] ?? []), exposureDay])].filter(day => exposureAfterRestore(id, day)).sort().slice(0,3);
           if (current.entries[id]?.join() === days.join()) return current;
           entries[id] = days;
           return { key: exposureKey, entries };
@@ -443,7 +497,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       for (const element of timers.keys()) clear(element);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [activeTab, exposureKey, exposureDay, scopedExposures, displayedInvites, owner]);
+  }, [activeTab, exposureKey, exposureDay, scopedExposures, displayedInvites, owner, restoredDays]);
   useEffect(() => {
     if (!exposureKey || exposures?.key !== exposureKey) return;
     try { localStorage.setItem(exposureKey, JSON.stringify(exposures.entries)); }
@@ -535,7 +589,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         }}>{card.kind === "reconnect" ? "Registrar contacto" : "Registrar"}</Button> : card.kind === "referral" ? <Button className="planning-recommendation-primary" disabled={pending}
           onClick={event => void editReferral(card, event.currentTarget)}>Actualizar referido</Button> : null}
         {card.kind === "invite" && <PlanningCoffeeAction contact={contact} className="button secondary planning-recommendation-primary planning-candidate-cite"/>}
-        {scoped && <button className="planning-recommendation-omit" type="button" aria-label={"Omitir sugerencia para " + contact.display_name}
+        {scoped && <button className="planning-recommendation-omit" type="button" disabled={Boolean(omissionReadError) || account.frame?.pending.has(card.id)} aria-label={"Omitir sugerencia para " + contact.display_name}
           onClick={event => omit(card, event.currentTarget)}>Omitir</button>}
       </div>
     </li>;
@@ -545,7 +599,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const countBadge = (count: number | null) => count === null ? null
     : <span className="planning-coach-count">{count}</span>;
   const commitmentContent = <>
-        {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
+        {omissionError}
+        {omissionWaiting && omissionReadError ? null : failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
           : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
           : !cards.today.length && !cards.week.length && !cards.pending.length ? <p className="planning-recommendation-feedback">
             {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
@@ -560,16 +615,16 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     {agenda}
     <Panel title={onlyUpcoming ? "Candidatos para cafés" : "Recomendaciones del Coach"} className="planning-recommendations-panel"
     headerAction={onlyUpcoming ? <button ref={omittedToggle} type="button" className="planning-omitted-trigger" aria-haspopup="dialog"
-      disabled={!omissionHistory} onClick={() => { if (owner) { setRestoreFeedback(""); setOmittedDialogOwner(owner); } }}>
+      disabled={!omissionHistory} onClick={() => { if (owner) { setRestoreFeedback(""); setOmittedDialogOwner(dialogScope); } }}>
       {omissionHistory ? "Omitidos (" + omissionHistory.size + ")" : "Omitidos"}
     </button> : undefined} icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
-    {onlyUpcoming && owner && owner === omittedDialogOwner && omissionHistory && <ImportDialogFrame title="Candidatos omitidos" compact onClose={closeOmitted} closeLabel="Cerrar candidatos omitidos">
+    {onlyUpcoming && owner && dialogScope === omittedDialogOwner && omissionHistory && <ImportDialogFrame title="Candidatos omitidos" compact onClose={closeOmitted} closeLabel="Cerrar candidatos omitidos">
       <div ref={omittedDialog} className="planning-omitted-body">
-        <p className="meta">Los candidatos omitidos se guardan en este navegador.</p>
+        {accountEnabled ? omissionError : <p className="meta">Los candidatos omitidos se guardan en este navegador.</p>}
         {omissionHistory.size === 0 && <p>No tienes candidatos omitidos.</p>}
         {!!omittedContacts.length && <ul>{omittedContacts.map(contact => <li key={contact.id}>
           <span>{contact.display_name}</span>
-          <Button aria-label={"Restituir a " + contact.display_name} onClick={() => restore(contact.id)}>Restituir</Button>
+          <Button disabled={Boolean(omissionReadError)} aria-label={"Restituir a " + contact.display_name} onClick={() => restore(contact.id)}>Restituir</Button>
         </li>)}</ul>}
         {unavailableOmissions > 0 && <p className="meta">{unavailableOmissions === 1 ? "1 contacto no disponible."
           : unavailableOmissions + " contactos no disponibles."} Sus fichas no están disponibles en esta vista.</p>}
@@ -591,6 +646,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         </div>}
         <div className="planning-coach-tab-panel planning-future-panel" hidden={activeTab !== "upcoming"} role={onlyUpcoming ? undefined : "tabpanel"}
           id={onlyUpcoming ? undefined : tabId + "-upcoming-panel"} aria-labelledby={onlyUpcoming ? undefined : tabId + "-upcoming"}>
+          {omissionError}
           {capacityMessage && <div className="planning-week-capacity">
             <span role="status">{capacityMessage}</span>
             {weeklyCapacity === 0 && onNextWeek && <button type="button" className="planning-capacity-next" onClick={onNextWeek}>Ver siguiente semana</button>}
@@ -620,7 +676,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
               </div>}
               {!onlyUpcoming && future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
               {freshFuture && (weeklyCapacity === undefined || typeof weeklyCapacity === "number" && weeklyCapacity > 0) && <section className="planning-future-invites" aria-label="Para agendar">{!onlyUpcoming && <h3>Para agendar</h3>}
-                {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
+                {omissionWaiting && omissionReadError ? null : busy || linkedBusy || omissionWaiting ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
                                     : displayedInvites?.length ? <ul>
                     {displayedInvites.map(item => row({ ...item, kind: "invite" }))}</ul>
@@ -650,7 +706,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     </Panel>
     {agenda && <Panel title="Seguimientos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}
       headerAction={<button ref={followUpOmittedTrigger} type="button" className="planning-omitted-trigger" aria-haspopup="dialog"
-        disabled={!followUpOmissions} onClick={() => { if (owner) { setFollowUpRestored(""); setFollowUpOmittedOwner(owner); } }}>
+        disabled={!followUpOmissions} onClick={() => { if (owner) { setFollowUpRestored(""); setFollowUpOmittedOwner(dialogScope); } }}>
         {followUpOmissions ? "Omitidos (" + followUpOmissions.length + ")" : "Omitidos"}
       </button>}>
         <div className="planning-followup-scroll" role="region" aria-label="Lista de seguimientos" tabIndex={0}>
@@ -658,13 +714,13 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
           <span className="sr-only" role="status">{omissionAnnouncement}</span>
         </div>
-        {owner && followUpOmittedOwner === owner && followUpOmissions && <ImportDialogFrame title="Seguimientos omitidos" compact onClose={closeFollowUpOmitted} closeLabel="Cerrar seguimientos omitidos">
+        {owner && followUpOmittedOwner === dialogScope && followUpOmissions && <ImportDialogFrame title="Seguimientos omitidos" compact onClose={closeFollowUpOmitted} closeLabel="Cerrar seguimientos omitidos">
           <div ref={followUpOmittedBody} className="planning-omitted-body">
-            <p className="meta">Los seguimientos omitidos se guardan en este navegador.</p>
+            {accountEnabled ? omissionError : <p className="meta">Los seguimientos omitidos se guardan en este navegador.</p>}
             {!followUpOmissions.length && <p>No tienes seguimientos omitidos.</p>}
             {!!followUpOmittedRows.length && <ul>{followUpOmittedRows.map(row => <li key={row.id}>
               <span>{row.name}<small className="planning-omitted-context">{row.label}</small></span>
-              <Button aria-label={"Restituir seguimiento de " + row.name + ": " + row.label} onClick={() => restoreFollowUp(row.id)}>Restituir</Button>
+              <Button disabled={Boolean(omissionReadError)} aria-label={"Restituir seguimiento de " + row.name + ": " + row.label} onClick={() => restoreFollowUp(row.id)}>Restituir</Button>
             </li>)}</ul>}
             {followUpOmissions.length > followUpOmittedRows.length && <p className="meta">Seguimientos sin ficha disponible en esta vista: {followUpOmissions.length - followUpOmittedRows.length}.</p>}
             <p className="meta" role="status">{followUpRestored}</p>

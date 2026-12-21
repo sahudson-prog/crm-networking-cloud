@@ -12,9 +12,30 @@ export { NETWORKING_STATUSES } from "../../lib/networkingStatuses";
 export { buildHeadhunterCompanies } from "../../lib/cloudData";
 export { OBJECTIVE_TYPES, objectiveTypeLabel, saveObjectiveCoffeeGoal } from "../../lib/cycleObjectiveActions";
 
+import { PlanningRecommendationsPanel as Recommendations } from "../../components/PlanningRecommendationsPanel";
+import type { PlanningOmissionTransport } from "../../components/useAccountPlanningOmissions";
+import type { PlanningOmission, PlanningOmissionScope, PlanningOmissionState } from "../../lib/planningOmissionStore";
 import { PlanningPriorityCards as Cards } from "../../components/PlanningPriorityCards";
 
 const params = new URLSearchParams(location.search);
+
+type OmissionFixtureRequest =
+  | { operation: "read"; scope: PlanningOmissionScope }
+  | { operation: "write"; scope: PlanningOmissionScope; episode: string; state: PlanningOmissionState; previous: PlanningOmission | null };
+const omissionFixture = (request: OmissionFixtureRequest) => {
+  const run = (window as unknown as { omissionFixtureRequest?: (request: OmissionFixtureRequest) => Promise<unknown> }).omissionFixtureRequest;
+  if (!run) throw Error("Missing isolated omission fixture");
+  return run(request);
+};
+const omissionPersistence: PlanningOmissionTransport = {
+  read: scope => omissionFixture({ operation: "read", scope }) as Promise<PlanningOmission[]>,
+  write: (scope, episode, state, previous) =>
+    omissionFixture({ operation: "write", scope, episode, state, previous }) as Promise<PlanningOmission>,
+};
+export function PlanningRecommendationsPanel(props: ComponentProps<typeof Recommendations>) {
+  return <Recommendations {...props} omissionPersistence={params.has("fakeAccountOmissions") ? omissionPersistence : undefined}/>;
+}
+
 // Width stress case only. Exercise the long badge at three digits without changing the default bands.
 const fit120 = params.has("fit120");
 export function PlanningPriorityCards(props: ComponentProps<typeof Cards>) {
