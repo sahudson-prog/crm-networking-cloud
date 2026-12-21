@@ -1,5 +1,6 @@
 import { evidenceInstant } from "./gamificationModel.ts";
 import { localDateTimeValue } from "./networkingCycleTime.ts";
+import { shiftWeekDay } from "./planningWeek.ts";
 import { coffeeEligibility, type TrackingSnapshot } from "./trackingModel.ts";
 
 export type LinkedPlanningReferral = { id: string; linkedContactId: string; referredByContactId: string; createdAt: string };
@@ -74,4 +75,42 @@ export function planningFutureCoffeeEvidence(snapshot: TrackingSnapshot, now: nu
     confirmedByPriority.set(row.objective_id, matched);
   }
   return { noInvite, confirmedByPriority, unresolved, scheduled: [...scheduled.values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)) };
+}
+
+/** A weekly goal must not fall simply because a confirmed appointment has started. */
+export function planningWeekFutureCoffeeCount(snapshot: TrackingSnapshot, monday: string): number | null {
+  const history = snapshot.coffeeHistory;
+  const zone = snapshot.cycle?.timezone_name || "America/Santiago";
+  const now = Date.parse(snapshot.as_of);
+  const from = evidenceInstant(monday, zone), to = evidenceInstant(shiftWeekDay(monday, 7), zone);
+  if (!history || snapshot.coffeeHistoryError || ![now, from, to].every(Number.isFinite)) return null;
+  const ids = new Set<string>();
+  if (now < to) {
+    // For the open week use its start as the stable boundary, while later
+    // weeks use the existing upcoming evidence. No second, looser matcher.
+    const scheduled = planningFutureCoffeeEvidence(snapshot, Math.min(now, from - 1));
+    if (!scheduled) return null;
+    for (const event of scheduled.scheduled) if (event.at >= from && event.at < to) ids.add(event.id);
+  }
+  // Completed weeks need an explicit choice of the coffee date; today's
+  // contact status is not evidence that an arbitrary past calendar row was a coffee.
+  const active = new Set(snapshot.contacts.map(person => person.id));
+  const selected = new Set(history.participants.filter(row => row.is_coffee_date === true && active.has(row.contact_id)).map(row => row.interaction_id));
+  if (!selected.size) return ids.size;
+  const sources = new Map<string, TrackingSnapshot["sources"]>();
+  for (const source of history.sources) if (selected.has(source.interaction_id)) {
+    const list = sources.get(source.interaction_id) ?? [];
+    list.push(source);
+    sources.set(source.interaction_id, list);
+  }
+  for (const event of history.interactions) {
+    const date = event.occurred_at;
+    if (!selected.has(event.id) || !date || !/^\d{4}-\d{2}-\d{2}T/i.test(date)
+      || coffeeEligibility(event, sources.get(event.id) ?? []) !== "valid") continue;
+    const info = event.metadata?.ics_import as { allDay?: boolean; status?: string | null } | undefined;
+    if (info?.allDay || info?.status?.toUpperCase() === "TENTATIVE") continue;
+    const time = evidenceInstant(date, zone);
+    if (time < now && time >= from && time < to) ids.add(event.id);
+  }
+  return ids.size;
 }

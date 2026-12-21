@@ -54,3 +54,38 @@ export function planningWeek(snapshot: Pick<TrackingSnapshot, "as_of" | "interac
   for (const day of days) day.events.sort((a, b) => Number(b.dayOnly) - Number(a.dayOnly) || a.at - b.at || a.id.localeCompare(b.id));
   return { days, today, count: days.reduce((total, day) => total + day.events.length, 0) };
 }
+/** Shared local-time axis. A block's size is for legibility, not appointment duration. */
+export function planningWeekAgendaTimeline(days: ReturnType<typeof planningWeek>["days"], zone: string) {
+  const block = 44, step = block + 4;
+  let earliest = 8 * 60, latest = 19 * 60, untimedLanes = 0, hasTime = false;
+  const minutes = (at: number) => {
+    const [hour, minute, second] = localDateTimeValue(new Date(at), zone).slice(11).split(":").map(Number);
+    return hour * 60 + minute + (second || 0) / 60;
+  };
+  for (const day of days) {
+    untimedLanes = Math.max(untimedLanes, day.events.filter(event => event.dayOnly).length);
+    for (const event of day.events) {
+      if (event.dayOnly) continue;
+      hasTime = true;
+      const start = minutes(event.at);
+      earliest = Math.min(earliest, Math.floor(start / 60) * 60);
+      latest = Math.max(latest, Math.ceil(start / 60) * 60);
+    }
+  }
+  const untimed = untimedLanes * step;
+  const positions = (band: number) => {
+    const offsets = new Map<string, number>();
+    let extent = untimed + (hasTime ? band + block : 0);
+    for (const day of days) {
+      let nextTime = untimed, lane = 0;
+      for (const event of day.events) {
+        const start = event.dayOnly ? lane++ * step : Math.max(nextTime, untimed + band * (minutes(event.at) - earliest) / (latest - earliest));
+        if (!event.dayOnly) nextTime = start + step;
+        offsets.set(event.id, start);
+        extent = Math.max(extent, start + block);
+      }
+    }
+    return { offsets, extent };
+  };
+  return { mobile: positions(140), desktop: positions(338) };
+}

@@ -9,7 +9,7 @@ const option = key => process.argv.includes(key) ? process.argv[process.argv.ind
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
 const futureCoach = process.argv.includes("--future-coach");
-const fullPlanning = process.argv.includes("--planificar");
+const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands"].includes(arg));
 const planningBoot = process.argv.includes("--boot");
 const testRuntimeBands = process.argv.includes("--runtime-bands");
 const browserDevOrigin = "https://wwlbxrdnrojqkhdxkzdx.supabase.co";
@@ -34,9 +34,10 @@ async function bundle() {
     import { ReadOnlyDashboard } from ${mod("components/ReadOnlyDashboard")};
     import Home from ${mod("app/page")};
     import Planning from ${mod("app/planificar/page")};
+    import { PriorityCardsFixture } from ${mod("tests/local/planning-goals-fixture.tsx")};
     function App() {
       const path = usePathname();
-      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : <Planning />}</ApplicationFrame>;
+      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : path === "/priorities-fixture" ? <PriorityCardsFixture/> : <Planning />}</ApplicationFrame>;
     }
     createRoot(document.getElementById("root")).render(<App/>);
   `);
@@ -60,13 +61,13 @@ async function bundle() {
   if (stats.hasErrors() || stats.hasWarnings()) throw Error(stats.toString({ all: false, errors: true, warnings: true }));
   const sources = [...stats.compilation.modules].map(m => m.resource?.replaceAll("\\", "/")).filter(Boolean);
   for (const entry of ["/app/planificar/page.tsx", "/components/ReadOnlyDashboard.tsx", "/components/Shell.tsx",
-    "/components/ShellToolbar.tsx", "/components/InteractionEditorDialog.tsx", "/components/ReferralEditorDialog.tsx", "/components/ContactEditorDialog.tsx", "/lib/cycleObjectiveActions.ts", "/components/PlanningPriorityCards.tsx"]) {
+    "/components/ShellToolbar.tsx", "/components/InteractionEditorDialog.tsx", "/components/ReferralEditorDialog.tsx", "/components/ContactEditorDialog.tsx", "/lib/cycleObjectiveActions.ts"]) {
     assert(sources.some(s => s.endsWith(entry)), "Missing live component " + entry);
   }
   assert.deepEqual(sources.filter(s => /\/(@supabase\/|CalendarEntryRead\.|sharedCalendarClient\.|supabaseClient\.|activitySyncExecution\.|CoachPreview\.)/.test(s)), []);
 }
 
-const pages = new Set(["/", "/planificar", "/dashboard"]);
+const pages = new Set(["/", "/planificar", "/dashboard", "/priorities-fixture"]);
 const assets = new Map([
   ["/bundle.js", path.join(out, "bundle.js")],
   ["/brand/coach-moka-head.webp", path.join(web, "public/brand/coach-moka-head.webp")],
@@ -1518,7 +1519,7 @@ async function verifyRuntimeBands(browser,url) {
     const page=await context.newPage();
     try {
       await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
-      await page.goto(url+"/planificar?planificarSmoke&readonly");
+      await page.goto(url+"/priorities-fixture?planificarSmoke&readonly");
       const panel=page.locator(".planning-goals-panel");
       for (const [name,label,ink] of [["Servicios financieros","Al día","rgb(21, 128, 61)"],["Energía","Enfriando","rgb(0, 101, 128)"],["Alimentos","Frío","rgb(29, 78, 216)"]]) {
         const card=panel.getByRole("article",{name,exact:true});await card.waitFor();
@@ -1535,7 +1536,7 @@ async function verifyRuntimeBands(browser,url) {
       assert.equal(await withoutDates.locator(".planning-temperature, .planning-goal-badge").count(),0);
       assert.equal(await panel.locator(".planning-goal-number").count(),0);
       assert.deepEqual(external,[]);
-      console.log("PASS Planificar real: bandas",active?"DEV 60/120 activas":"sin entorno DEV, no se activan",width);
+      console.log("PASS Avance aislado: bandas",active?"DEV 60/120 activas":"sin entorno DEV, no se activan",width);
     } finally { await context.close(); }
   }
 }
@@ -1553,7 +1554,60 @@ async function verifyFutureCoach(browser,url,width) {
     await page.goto(route);
     const panel=page.locator(".planning-recommendations-panel");
     await panel.locator(".planning-recommendation").first().waitFor();
-    await page.locator(".planning-goal").first().waitFor();
+    const week=page.locator(".planning-week-panel");
+    await week.getByRole("region",{name:/D.as de la agenda/}).waitFor();
+    assert.equal(await page.locator(".planning-goals-panel").count(),0);
+    assert.equal(await panel.getByRole("tablist").count(),0);
+    assert.equal(await panel.getByRole("region",{name:"Hoy",exact:true}).count(),0);
+    assert.equal(await panel.getByRole("heading",{name:/^Candidatos para caf.s$/}).count(),1);
+    const layout=await page.locator(".planning-layout--agenda").evaluate(el=>{
+      const cal=el.querySelector(".planning-week-panel"), coach=el.querySelector(".planning-recommendations-panel"),
+        left=cal.getBoundingClientRect(), right=coach.getBoundingClientRect(),
+        grid=cal.querySelector(".planning-week-days").getBoundingClientRect();
+      return {left:{x:left.x,y:left.y,width:left.width,height:left.height,bottom:left.bottom},
+        right:{x:right.x,y:right.y,width:right.width,height:right.height},dayHeight:grid.height};
+    });
+    if(width>=1000){
+      assert(Math.abs(layout.left.y-layout.right.y)<=1);
+      assert(Math.abs(layout.left.height-layout.right.height)<=1);
+      assert(layout.left.x+layout.left.width<=layout.right.x && layout.right.width>=360);
+      assert(layout.dayHeight>=300);
+    } else {
+      assert(Math.abs(layout.left.x-layout.right.x)<=1 && layout.left.bottom<=layout.right.y);
+      assert(layout.left.height<400);
+    }
+    assert(await week.getByRole("button",{name:"Semana siguiente"}).isVisible());
+    assert(await week.getByRole("link",{name:/Citar caf. en Google Calendar/}).isVisible());
+    const badge=week.locator(".planning-week-projected");
+    const badgeText=()=>badge.innerText();
+    assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
+    const weekend=week.getByRole("switch",{name:"Fin de semana"});
+    await weekend.click();
+    assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
+    await weekend.click();
+    const previous=week.getByRole("button",{name:"Semana anterior"}), next=week.getByRole("button",{name:"Semana siguiente"});
+    await previous.click();
+    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
+    await next.click();
+    assert.match(await badgeText(),/^2 de 4 caf.s proyectados/);
+    assert(await badge.evaluate(el=>{
+      const a=el.getBoundingClientRect(), header=el.closest(".panel-header"), h=header.getBoundingClientRect();
+      return a.left>=h.left-1 && a.right<=h.right+1 && [...header.querySelectorAll("button,a,.planning-weekend")].every(node=>{
+        const b=node.getBoundingClientRect(); return a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
+      });
+    }));
+    const event=week.locator(".planning-week-event-trigger").first();
+    const eventStyle=await event.evaluate(el=>{
+      const time=el.querySelector(".planning-week-event-hour").getBoundingClientRect();
+      const name=el.querySelector("strong").getBoundingClientRect();
+      const style=getComputedStyle(el);
+      return {twoLines:time.bottom<=name.top,font:style.fontSize,height:el.getBoundingClientRect().height,fill:style.backgroundColor};
+    });
+    assert(eventStyle.twoLines && eventStyle.height>=44 && eventStyle.fill!=="rgba(0, 0, 0, 0)");
+    assert.equal(eventStyle.font,"11.5px");
+    assert.match(await event.getAttribute("aria-label"),/Orellana|Soto|Mardones/);
+    assert.equal(await panel.locator(".planning-recommendation-name").first().evaluate(el=>getComputedStyle(el).fontSize),"14px");
+    console.log("Planificar agenda + Próximos",width,layout);
     const surfaces=await page.evaluate(()=>{
       const computed=selector=>getComputedStyle(document.querySelector(selector));
       const values=selector=>{
@@ -1561,77 +1615,39 @@ async function verifyFutureCoach(browser,url,width) {
         return { radius:css.borderRadius, color:css.backgroundColor, image:css.backgroundImage, overlay:before.content };
       };
       return { canvas:computed("body").backgroundColor, header:computed(".shell-top-region").backgroundColor,
-        panels:[".planning-week-panel",".planning-recommendations-panel",".planning-goals-panel"].map(values),
-        card:computed(".planning-recommendation").borderRadius, innerPriority:computed(".planning-goal").borderRadius };
+        panels:[".planning-week-panel",".planning-recommendations-panel"].map(values),
+        card:computed(".planning-recommendation").borderRadius };
     });
     assert.equal(surfaces.canvas,"rgb(255, 253, 251)");
     assert.equal(surfaces.header,"rgb(250, 244, 236)");
-    assert.deepEqual(surfaces.panels,Array(3).fill({radius:"8px",color:"rgb(255, 255, 255)",image:"none",overlay:"none"}));
+    assert.deepEqual(surfaces.panels,Array(2).fill({radius:"8px",color:"rgb(255, 255, 255)",image:"none",overlay:"none"}));
     assert.equal(surfaces.card,"12px");
     console.log("Superficies Planificar: radios/bandas compartidas",width,surfaces);
-    const first=panel.getByRole("tab",{name:/Compromisos/}), second=panel.getByRole("tab",{name:/Pr.ximos Caf.s/});
-    await first.waitFor();
-    assert.equal(await first.getAttribute("aria-selected"),"true");
-    await panel.getByRole("region",{name:"Hoy",exact:true}).waitFor();
-    await first.press("ArrowRight");
-    assert.equal(await second.getAttribute("aria-selected"),"true");
-    assert(await second.evaluate(el=>document.activeElement===el&&el.scrollWidth<=el.clientWidth+1));
-    const tabStyle=el=>{
-      const track=el.parentElement, box=getComputedStyle(el), rail=getComputedStyle(track), fill=getComputedStyle(el,"::before"), edge=getComputedStyle(track,"::before");
-      return {hit:el.getBoundingClientRect().height, gap:rail.gap, radius:edge.borderRadius, background:edge.backgroundColor,
-        track:track.getBoundingClientRect().height-parseFloat(edge.top)-parseFloat(edge.bottom),
-        fill:el.getBoundingClientRect().height-parseFloat(fill.top)-parseFloat(fill.bottom), active:fill.backgroundColor,
-        padding:box.padding, color:box.color, family:box.fontFamily, size:box.fontSize, weight:box.fontWeight, border:box.borderWidth};
-    };
-    const prioritySelected=page.locator(".planning-goals").getByRole("tab",{selected:true});
-    await second.evaluate(el=>Promise.allSettled(el.getAnimations().map(animation=>animation.finished)));
-    const metrics=await second.evaluate(tabStyle);
-    assert.deepEqual(metrics,await prioritySelected.evaluate(tabStyle));
-    assert.equal(metrics.hit,44);
-    assert.equal(metrics.track,39);
-    assert.equal(metrics.fill,33);
-    await panel.getByText("3 de 5 cafés futuros",{exact:true}).waitFor();
-    assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
+    assert.equal(await panel.getByRole("progressbar").count(),0);
+    assert.equal(await panel.getByRole("group",{name:/Filtrar por/}).count(),0);
+    assert.equal(await panel.getByText(/sin una fecha futura identificable/).count(),0);
     assert.equal(await panel.getByRole("list",{name:"Citas futuras"}).count(),0);
-    const types=panel.getByRole("group",{name:"Filtrar por tipo de prioridad"});
-    const objectives=panel.getByRole("group",{name:"Filtrar por objetivo"});
-    const type = label => types.getByRole("button",{name:new RegExp("^"+label)});
-    const objective = label => objectives.getByRole("button",{name:new RegExp("^"+label)});
-    const count=locator=>locator.locator(".planning-coach-count").innerText();
-    const toolbar=panel.locator(".planning-future-toolbar");
-    const geometry=await toolbar.evaluate(el=>{
-      const box=el.getBoundingClientRect(), summary=el.querySelector(".planning-future-summary").getBoundingClientRect(),
-        types=el.querySelector(".planning-future-types"), chips=types.getBoundingClientRect();
-      return {width:box.width, ratio:summary.width/box.width, count:types.querySelectorAll("button").length,
-        side:summary.right<=chips.left+1 && Math.abs(summary.y+summary.height/2-chips.y-chips.height/2)<=1,
-        stacked:summary.bottom<=chips.top+1,
-        fits:[...types.querySelectorAll("button")].every(button=>{
-          const b=button.getBoundingClientRect();
-          return b.right<=chips.right+1 && b.left>=chips.left-1 && button.scrollWidth<=button.clientWidth+1;
-        }),
-        singleRow:new Set([...types.querySelectorAll("button")].map(button=>button.getBoundingClientRect().top)).size===1
-      };
-    });
-    assert.equal(geometry.count,3);
-    assert.equal(geometry.side,geometry.width>=500);
-    assert(geometry.fits && (geometry.side ? geometry.singleRow && Math.abs(geometry.ratio-(geometry.width-12)/(2*geometry.width))<=0.01 : geometry.stacked));
-    console.log("Barra global / chips",width,geometry.width,geometry.side?"paralelo":"apilado",geometry.ratio);
-    assert.equal(await types.getByRole("button",{pressed:true}).count(),0);
-    assert.deepEqual(await Promise.all(["Industrias","Empresas","Cargos"].map(label=>count(type(label)))),["2","1","0"]);
-    const stableGeometry=()=>toolbar.evaluate(el=>{
-      const rail=el.closest(".planning-recommendations-scroll"), origin=rail.getBoundingClientRect();
-      return [...el.querySelectorAll(".planning-future-summary,.planning-future-types,.planning-future-types button")].map(item=>{
-        const r=item.getBoundingClientRect();
-        return [r.left-origin.left,r.top-origin.top+rail.scrollTop,r.width,r.height].map(n=>Math.round(n*10)/10);
-      });
-    });
-    const referenceGeometry=await stableGeometry();
     const invites=panel.getByRole("region",{name:"Para agendar"}).locator("li");
     await invites.nth(3).waitFor();
     const nomes=()=>invites.locator("h4").allTextContents();
     assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
-    assert.equal(await second.locator(".planning-coach-count").innerText(),"4");
+    assert.equal(await invites.count(),4);
     assert.match(await invites.first().locator("p").innerText(),/^Mat.as Oyarz.n Lagos te recomend. hablar con In.s Palma Salazar.$/);
+    const candidate=invites.first().getByRole("link",{name:/In.s Palma Salazar/});
+    const referrer=invites.first().getByRole("link",{name:/Referido por Mat.as Oyarz.n Lagos: ver ficha/});
+    assert.equal(await candidate.getAttribute("href"),"/contactos?contactId=qa-invite-linked");
+    assert.equal(await referrer.getAttribute("href"),"/contactos?contactId=qa-matias");
+    assert.equal(await invites.nth(1).getByRole("link",{name:/Referido por Julia/}).getAttribute("href"),"/contactos?contactId=qa-julia");
+    assert.equal(await invites.nth(2).locator(".planning-candidate-referrer").count(),0);
+    if(width===1440) {
+      await referrer.press("Enter");
+      await page.waitForURL(url+"/contactos?contactId=qa-matias");
+      await page.goBack();
+      await candidate.click();
+      await page.waitForURL(url+"/contactos?contactId=qa-invite-linked");
+      await page.goBack();
+      await invites.nth(3).waitFor();
+    }
     assert.match(await invites.first().getByRole("link",{name:"Escribir",exact:true}).getAttribute("href"),/^mailto:qa-invite-linked%40planificar-qa.example/);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     const cardMetrics=await invites.first().evaluate(el=>{
@@ -1642,67 +1658,27 @@ async function verifyFutureCoach(browser,url,width) {
     });
     assert.equal(cardMetrics.right,width>=390);
     assert(cardMetrics.touch>=44);
-    console.log("Selector Coach igual a Avance y tarjeta compacta",width,metrics,cardMetrics);
-    await panel.screenshot({path:path.join(out,"proximos-cafes-"+width+".png")});
-    await type("Empresas").press("Space");
-    assert(await type("Empresas").evaluate(el=>document.activeElement===el));
-    assert.deepEqual(await stableGeometry(),referenceGeometry);
-    assert.equal(await count(objective("Bodega Cobalto")),"1");
-    const chipsRect=await objectives.boundingBox(), toolbarRect=await toolbar.boundingBox();
-    assert(Math.abs(chipsRect.x-toolbarRect.x)<=1 && Math.abs(chipsRect.width-toolbarRect.width)<=1 && chipsRect.y>=toolbarRect.y+toolbarRect.height-1);
-    assert.equal(await objective("Todos").getAttribute("aria-pressed"),"true");
-    assert.deepEqual(await nomes(),["Esteban Saavedra Muñoz"]);
-    assert.match(await invites.first().locator("p").innerText(),/Bodega Cobalto/);
-    assert.equal(await count(second),"1");
-    await objective("Bodega Cobalto").click();
-    assert.equal(await objective("Bodega Cobalto").getAttribute("aria-pressed"),"true");
-    assert.deepEqual(await stableGeometry(),referenceGeometry);
-    assert.match(await invites.first().locator("p").innerText(),/Bodega Cobalto/);
-    await type("Industrias").click();
-    assert.deepEqual(await stableGeometry(),referenceGeometry);
-    assert.equal(await objective("Todos").getAttribute("aria-pressed"),"true");
-    assert.equal(await count(objective("Salud")),"1");
-    assert.equal(await count(objective("Log.stica")),"2");
-    await objective("Log.stica").click();
-    await panel.getByText("No hay sugerencias para Logística.",{exact:true}).waitFor();
-    assert.equal(await count(second),"0");
-    await objective("Salud").click();
-    assert.deepEqual(await nomes(),["Esteban Saavedra Muñoz"]);
-    assert.match(await invites.first().locator("p").innerText(),/Salud/);
-    await objective("Todos").click();
-    assert.equal(await objective("Todos").getAttribute("aria-pressed"),"true");
-    await type("Cargos").click();
-    assert.equal(await count(second),"0");
-    await type("Cargos").click();
-    assert(await type("Cargos").evaluate(el=>document.activeElement===el));
-    assert.equal(await types.getByRole("button",{pressed:true}).count(),0);
-    assert.deepEqual(await stableGeometry(),referenceGeometry);
-    assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
-    assert.equal(await objectives.count(),0);
-    assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
+    console.log("Tarjeta compacta",width,cardMetrics);
+    await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"planificar-agenda-"+width+".png")});
     await invites.first().getByRole("button",{name:/Omitir sugerencia/}).click();
-    assert.equal(await second.locator(".planning-coach-count").innerText(),"3");
-    assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
+    assert.equal(await invites.count(),3);
     await page.reload();
-    await second.click();
+
     await invites.nth(2).waitFor();
     assert.equal(await invites.count(),3);
     await page.goto(route+"&linkedFailure");
-    await second.click();
+
     await panel.getByText("No pudimos confirmar a quién invitar.",{exact:true}).waitFor();
-    assert.equal(await second.locator(".planning-coach-count").count(),0);
-    assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
+    assert.equal(await invites.count(),0);
     if (width===1440) {
       await page.goto(route);
-      await second.click();
-      await panel.getByText("3 de 5 cafés futuros",{exact:true}).waitFor();
+
+      await invites.nth(2).waitFor();
       await page.evaluate(()=>{window.goalTest.bootRead.reject=true;window.goalTest.refresh();});
-      await panel.getByText("No pudimos actualizar los próximos cafés. Se muestra la última lectura.",{exact:true}).waitFor();
-      assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
-      assert.equal(await second.locator(".planning-coach-count").count(),0);
-      assert.equal(await types.locator(".planning-coach-count").count(),0);
+      await panel.getByText("No pudimos confirmar los candidatos para cafés.",{exact:true}).waitFor();
+        assert.equal(await invites.count(),0);
       await page.evaluate(()=>{window.goalTest.bootRead.reject=false;});
-      await panel.getByRole("tabpanel",{name:/Pr.ximos Caf.s/}).getByRole("button",{name:"Reintentar",exact:true}).click();
+      await panel.getByRole("button",{name:"Reintentar",exact:true}).click();
       await invites.nth(2).waitFor();
       assert.equal(await panel.getByRole("alert").count(),0);
     }
@@ -1717,15 +1693,16 @@ async function verifyInviteExposure(browser,url) {
   });
   const page=await context.newPage();
   const route=url+"/planificar?planificarSmoke&futureCoach";
-  const tab=page.getByRole("tab",{name:/Pr.ximos Caf.s/});
+  const heading=page.getByRole("heading",{name:/^Candidatos para caf.s$/});
   const named=page.locator(".planning-recommendation").filter({has:page.getByRole("heading",{name:/In.s Palma Salazar/})});
   const read=(id)=>page.evaluate(id=>JSON.parse(localStorage[Object.keys(localStorage).find(key=>key.startsWith("coffeecito.planificar.invite-exposure.v1:"))]||"{}")[id]||[],id);
   async function open(day, hidden=false) {
+    await page.setViewportSize(hidden ? {width:390,height:500} : {width:1440,height:900});
     await page.clock.setFixedTime(new Date(day+"T16:00:00Z"));
     await page.goto(route);
-    await tab.waitFor();
+    await heading.waitFor();
     if (hidden) return;
-    await tab.click();
+
     await named.waitFor();
     await named.scrollIntoViewIfNeeded();
   }
@@ -1737,20 +1714,10 @@ async function verifyInviteExposure(browser,url) {
   try {
     await open("2026-10-30", true);
     await page.waitForTimeout(1100);
-    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes("invite-exposure")).map(k=>localStorage[k])),["{}"]);
+    assert(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes("invite-exposure")).every(k=>localStorage[k]==="{}")));
     await open("2026-10-30");
     const id=await named.getAttribute("data-invite-id");
     await waitForCount(id,1);
-    // Excluding the referral on the next day must not increment its count.
-    await page.clock.setFixedTime(new Date("2026-10-31T16:00:00Z"));
-    await page.goto(route);
-    await tab.click();
-    const companies=page.getByRole("group",{name:"Filtrar por tipo de prioridad"}).getByRole("button",{name:/^Empresas/});
-    await companies.click();
-    await page.getByRole("heading",{name:/Esteban Saavedra/}).waitFor();
-    assert.equal(await named.count(),0);
-    await page.waitForTimeout(1100);
-    assert.deepEqual(await read(id),["2026-10-30"]);
     for (let round=0;round<3;round++) {
       await open("2026-10-30");
       await page.waitForTimeout(1100);
@@ -1761,13 +1728,46 @@ async function verifyInviteExposure(browser,url) {
     await open("2026-11-01");
     await waitForCount(id,3);
     assert(await named.isVisible());
-    await open("2026-11-02",true);
-    await tab.click();
+    await page.clock.setFixedTime(new Date("2026-11-02T16:00:00Z"));
+    await page.goto(route);
+
     await page.getByRole("region",{name:"Para agendar"}).getByRole("heading",{name:/Esteban Saavedra/}).waitFor();
     assert.equal(await named.count(),0);
     assert.deepEqual(await read(id),["2026-10-30","2026-10-31","2026-11-01"]);
     console.log("PASS Próximos: tres recargas un solo día; tres días reales y retiro el cuarto");
   } finally { await context.close(); }
+}
+async function verifyAgendaStartTimes(browser,url,width) {
+  const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+  await context.route("**/*",route=>{
+    const request=route.request(),t=new URL(request.url());
+    return t.origin===url&&request.method()==="GET"&&(assets.has(t.pathname)||pages.has(t.pathname))?route.continue():route.abort();
+  });
+  try {
+    const page=await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+    await page.goto(url+"/planificar?planificarSmoke&agendaTimes");
+    const calendar=page.locator(".planning-week-panel");
+    const event=label=>calendar.getByRole("button",{name:label});
+    const ten=event(/Ver cita: 10:00/), noon=event(/Ver cita: 12:00.*Bruno/),
+      other=event(/Ver cita: 12:00.*Julia/), same=event(/Ver cita: 12:00.*Fernanda/),
+      close=event(/Ver cita: 12:04.*Mat.as/), afternoon=event(/Ver cita: 16:00/);
+    await afternoon.waitFor();
+    const y=async el=>(await el.boundingBox()).y;
+    const metrics={ten:await y(ten),noon:await y(noon),other:await y(other),same:await y(same),close:await y(close),afternoon:await y(afternoon)};
+    const firstNoon=Math.min(metrics.noon,metrics.same), secondNoon=Math.max(metrics.noon,metrics.same);
+    assert(Math.abs(firstNoon-metrics.other)<=1);
+    assert(Math.abs((firstNoon-metrics.ten)*2-(metrics.afternoon-firstNoon))<=2);
+    assert(secondNoon-firstNoon>=44 && metrics.close-secondNoon>=44);
+    assert(metrics.ten<firstNoon && firstNoon<metrics.afternoon);
+    if(width<1000) assert((await calendar.boundingBox()).height<420);
+    await noon.press("Enter");
+    await page.getByRole("dialog",{name:"Detalle de la cita"}).waitFor();
+    await page.getByRole("dialog",{name:"Detalle de la cita"}).press("Escape");
+    await page.waitForFunction(label=>document.activeElement?.getAttribute("aria-label")===label, await noon.getAttribute("aria-label"));
+    console.log("PASS agenda, eje de hora común y sin solapes",width,metrics);
+    await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"agenda-horas-"+width+".png")});
+  } finally {await context.close();}
 }
 async function main() {
   await bundle();
@@ -1781,18 +1781,15 @@ async function main() {
   try {
     if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
     if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
-    if (planningBoot || fullPlanning) await verifyPlanningBoot(browser, url);
-    if (planningBoot) return;
-    if (fullPlanning) {
-      await verifyCalendarEditOrigin(browser,url);
-      await verifySharedDetailErrors(browser,url);
-      await verifyHeadhunterRadar(browser,url);
-      for(const width of [320,390,850,1440]) await verifyCalendarStripNavigation(browser,url,width);
-      await verifyCoachUrgency(browser,url);
-      for (const width of [1440,390,320]) await verifyCompactCoverage(browser,url,width);
-      await verifyTodayAlignment(browser,url);
-      for (const [width,height] of [[1440,900],[390,844],[320,844],[600,1050]]) await checkPlanningPair(browser,url,width,height);
-      for (const width of [320, 390, 450, 650, 850, 1100, 1440]) await verifyFullPlanning(browser, url, width);
+    if (planningBoot || fullPlanning) {
+      for(const width of (planningBoot ? [390] : [320,390,1100,1440])) await verifyFutureCoach(browser,url,width);
+      if (fullPlanning) {
+        await verifyCalendarEditOrigin(browser,url);
+        for(const width of [320,390,850,1440]) await verifyCalendarStripNavigation(browser,url,width);
+        await verifyTodayAlignment(browser,url);
+        for(const width of [390,1440]) await verifyAgendaStartTimes(browser,url,width);
+        await verifyInviteExposure(browser,url);
+      }
     } else { for (const width of [1600, 1280, 988, 761, 760, 759, 752, 600, 390, 375, 320]) await verify(browser, url, width); }
   } finally {
     await browser.close();

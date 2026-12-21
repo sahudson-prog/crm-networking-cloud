@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planningFutureCoffeeFilters } from "../lib/planningFutureCoffeeFilters.ts";
-import { planningFutureCoffeeEvidence } from "../lib/planningFutureCoffee.ts";
+import { planningFutureCoffeeEvidence, planningWeekFutureCoffeeCount } from "../lib/planningFutureCoffee.ts";
 import type { TrackingSnapshot } from "../lib/trackingModel.ts";
 
 const now = Date.parse("2026-12-20T02:00:00Z"); // Saturday 19 in Santiago.
@@ -64,6 +64,22 @@ test("chip counts join explicit assignments and count the same canonical event o
   assert.equal(result.objectives.find(item=>item.id==="company-empty")?.count,0);
   assert.equal(result.types[0].contactIds.has("other"),true);
   assert.equal(planningFutureCoffeeFilters(input,null).types.every(item=>item.count===null),true);
+});
+test("weekly agenda keeps an identified coffee after its hour, and requires a selected date in past weeks", () => {
+  const input = snapshot();
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-12"),0);
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-19"),1);
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-26"),0);
+  input.as_of="2027-04-20T12:59:59Z";
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-19"),1);
+  input.as_of="2027-04-20T13:01:00Z";
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-19"),1);
+  input.as_of="2027-04-27T13:01:00Z";
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-19"),0);
+  input.coffeeHistory!.participants.find(row=>row.interaction_id==="shared")!.is_coffee_date=true;
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-19"),1);
+  input.coffeeHistoryError=true;
+  assert.equal(planningWeekFutureCoffeeCount(input,"2027-04-19"),null);
 });
 test("source-deleted meetings do not count; missing evidence is not zero", () => {
   const input = snapshot();
@@ -128,6 +144,8 @@ test("ranked tiers only invite active Pendiente and Contactado, retaining eviden
   const ranked = planningFutureInvites(input)!;
   assert.deepEqual(ranked.map(card => [card.tier, card.contact.id]),
     [[1,"ref"],[2,"priority-first"],[2,"priority-second"],[3,"cool"],[4,"new"]]);
+  assert.deepEqual(ranked[0].referredBy,{ id:"recommend", name:"Nombre recommend" });
+  assert.equal(ranked[1].referredBy,undefined);
   assert.match(ranked[0].reason, /^Nombre recommend te recomendó hablar con Nombre ref\.$/);
   assert.equal(planningFutureInvites({ ...input, referrals: null }), null);
   assert.deepEqual(planningFutureInvites({ ...input, eligibleContactIds:new Set(["extra"]) })?.map(card=>card.contact.id),["extra"]);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
@@ -26,6 +27,7 @@ type Props = {
   referrals: PlanningReferral[] | null; busy: boolean; failed: boolean; onRetry: () => void;
   calendarBusy: boolean; calendarFailed: boolean;
   linkedReferrals: LinkedPlanningReferral[] | null; linkedBusy: boolean;
+  onlyUpcoming?: boolean;
 };
 type InviteCard = FutureCoffeeInvite & { kind: "invite" };
 type CoachCard = PlanningRecommendation | InviteCard;
@@ -93,8 +95,9 @@ function RecommendationAge({ prefix, attention, detail }: {
   </strong>;
 }
 
-export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry }: Props) {
+export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry, onlyUpcoming = false }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
+  const activeTab = onlyUpcoming ? "upcoming" : tab;
   const [futureType, setFutureType] = useState<FutureCoffeeType | null>(null);
   const [futureObjective, setFutureObjective] = useState<string | null>(null);
   const tabId = useId();
@@ -179,7 +182,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   // A retry cannot turn a previously known agenda into a confirmed zero.
   const retainedFuture = owner && lastFuture?.owner === owner ? lastFuture.data : null;
   const future = freshFuture ?? retainedFuture;
-  const futureFilters = useMemo(() => snapshot ? planningFutureCoffeeFilters(snapshot, freshFuture) : null, [snapshot, freshFuture]);
+  const futureFilters = useMemo(() => !onlyUpcoming && snapshot ? planningFutureCoffeeFilters(snapshot, freshFuture) : null, [onlyUpcoming, snapshot, freshFuture]);
   const typeFilter = futureFilters?.types.find(item => item.id === futureType);
   const availableObjectives = useMemo(() => futureFilters?.objectives.filter(item => item.type === futureType) ?? [], [futureFilters, futureType]);
   const objectiveFilter = availableObjectives.find(item => item.id === futureObjective);
@@ -197,7 +200,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds]);
   useEffect(() => {
     const rail = list.current;
-    if (tab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !inviteOptions?.length || !rail) return;
+    if (activeTab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !inviteOptions?.length || !rail) return;
     const eligible = new Set(inviteOptions.map(card => card.id));
     const visible = new Map<HTMLElement, number>();
     const timers = new Map<HTMLElement, number>();
@@ -239,7 +242,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       for (const element of timers.keys()) clear(element);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [tab, exposureKey, exposureDay, scopedExposures, inviteOptions, owner]);
+  }, [activeTab, exposureKey, exposureDay, scopedExposures, inviteOptions, owner]);
   useEffect(() => {
     if (!exposureKey || exposures?.key !== exposureKey) return;
     try { localStorage.setItem(exposureKey, JSON.stringify(exposures.entries)); }
@@ -295,7 +298,14 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     return <li key={card.id} className="planning-recommendation" data-invite-id={card.kind === "invite" ? card.id : undefined}>
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
-        <h4 className="planning-recommendation-name">{contact.display_name}</h4>
+        {card.kind === "invite" ? <div className="planning-candidate-heading">
+          <h4 className="planning-recommendation-name">
+            <Link href={"/contactos?contactId=" + encodeURIComponent(contact.id)}>{contact.display_name}</Link>
+          </h4>
+          {card.referredBy && <Link className="planning-candidate-referrer"
+            href={"/contactos?contactId=" + encodeURIComponent(card.referredBy.id)}
+            aria-label={"Referido por " + card.referredBy.name + ": ver ficha"}>Referido</Link>}
+        </div> : <h4 className="planning-recommendation-name">{contact.display_name}</h4>}
         {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
         <p>{copy.prefix && card.kind !== "invite" && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
       </div>
@@ -322,16 +332,16 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const commitCount = cards ? cards.today.length + cards.week.length : null;
   const countBadge = (count: number | null) => count === null ? null
     : <span className="planning-coach-count">{count}</span>;
-  return <Panel title="Recomendaciones del Coach" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
-    <ImportTabs id={tabId} className="planning-coach-tabs" label="Tipos de recomendaciones"
+  return <Panel title={onlyUpcoming ? "Candidatos para cafés" : "Recomendaciones del Coach"} className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+    {!onlyUpcoming && <ImportTabs id={tabId} className="planning-coach-tabs" label="Tipos de recomendaciones"
       items={coachTabs} labels={{
         commitments: <>Compromisos{countBadge(commitCount)}</>,
         upcoming: <>Próximos Cafés{countBadge(inviteOptions?.length ?? null)}</>
-      }} value={tab} onChange={selectTab}/>
-    <div ref={list} className="planning-recommendations-scroll" data-upcoming={tab === "upcoming" || undefined} role="region" aria-label="Lista de sugerencias"
+      }} value={activeTab} onChange={selectTab}/>}
+    <div ref={list} className="planning-recommendations-scroll" data-upcoming={activeTab === "upcoming" || undefined} role="region" aria-label="Lista de sugerencias"
       tabIndex={tab === "upcoming" || cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
       <div className="planning-recommendations-content">
-        <div className="planning-coach-tab-panel" hidden={tab !== "commitments"} role="tabpanel"
+        {!onlyUpcoming && <div className="planning-coach-tab-panel" hidden={activeTab !== "commitments"} role="tabpanel"
           id={tabId + "-commitments-panel"} aria-labelledby={tabId + "-commitments"}>
         {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
           : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
@@ -339,14 +349,14 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
             {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
           : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
             {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
-        </div>
-        <div className="planning-coach-tab-panel planning-future-panel" hidden={tab !== "upcoming"} role="tabpanel"
-          id={tabId + "-upcoming-panel"} aria-labelledby={tabId + "-upcoming"}>
+        </div>}
+        <div className="planning-coach-tab-panel planning-future-panel" hidden={activeTab !== "upcoming"} role={onlyUpcoming ? undefined : "tabpanel"}
+          id={onlyUpcoming ? undefined : tabId + "-upcoming-panel"} aria-labelledby={onlyUpcoming ? undefined : tabId + "-upcoming"}>
           {calendarFailed || (!calendarBusy && !freshFuture)
-            ? <div className="planning-recommendation-feedback" role="alert"><p>{retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
-          {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label="Próximos Cafés"/> : null}
+            ? <div className="planning-recommendation-feedback" role="alert"><p>{onlyUpcoming ? "No pudimos confirmar los candidatos para cafés." : retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
+          {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label={onlyUpcoming ? "Candidatos para cafés" : "Próximos Cafés"}/> : null}
           {future ? <>
-              <div className="planning-future-toolbar">
+              {!onlyUpcoming && <div className="planning-future-toolbar">
                 <div className="planning-future-summary">
                   <strong>{future.scheduled.length} de {futureCoffeeGoal} cafés futuros</strong>
                   <progress aria-label="Meta de cafés futuros" value={Math.min(future.scheduled.length, futureCoffeeGoal)} max={futureCoffeeGoal} />
@@ -357,16 +367,16 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
                       setFutureType(futureType === item.id ? null : item.id); setFutureObjective(null);
                     }}>{item.label}{countBadge(item.count)}</button>)}
                 </div>}
-              </div>
-              {futureType !== null && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
+              </div>}
+              {!onlyUpcoming && futureType !== null && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
                 <button type="button" aria-pressed={!objectiveFilter} onClick={() => setFutureObjective(null)}>
                   Todos{countBadge(typeFilter?.count ?? null)}
                 </button>
                 {availableObjectives.map(item => <button key={item.id} type="button" aria-pressed={objectiveFilter?.id === item.id}
                   onClick={() => setFutureObjective(item.id)}>{item.name}{countBadge(item.count)}</button>)}
               </div>}
-              {future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
-              {freshFuture && <section className="planning-future-invites" aria-label="Para agendar"><h3>Para agendar</h3>
+              {!onlyUpcoming && future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
+              {freshFuture && <section className="planning-future-invites" aria-label="Para agendar">{!onlyUpcoming && <h3>Para agendar</h3>}
                 {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
                   : inviteOptions.length ? <ul>{inviteOptions.map(item => row({ ...item, kind: "invite" }))}</ul>

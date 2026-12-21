@@ -149,7 +149,7 @@ export function nearestProjectedContacts(events:ReadonlyArray<{key:string;at:num
   return nearest;
 }
 
-export type FirstCoffeeHistory = Pick<TrackingSnapshot, "interactions" | "participants" | "sources"> & {
+export type FirstCoffeeHistory = Pick<TrackingSnapshot, "interactions" | "sources"> & {
   transitions: Array<TrackingSnapshot["transitions"][number] & {event_kind?: string; changed_fields?: string[]}>;
   coverageSince?: string;
   contactNames?: Record<string,string>;

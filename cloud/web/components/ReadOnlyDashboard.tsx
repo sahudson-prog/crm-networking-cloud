@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { subscribeGlobalActivitySync, getGlobalActivitySyncSnapshot, getGlobalActivitySyncServerSnapshot } from "../lib/activitySyncExecution";
-import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare, TrendingUp } from "lucide-react";
+import { Building2, ChartColumn, ChartSpline, Handshake, MessagesSquare } from "lucide-react";
 import { readSharedTrackingSnapshot, invalidateIndicatorReads, peekTrackingSnapshot, peekSharedView } from "../lib/indicatorReads";
 import {getNetworkingDataRevision,getServerNetworkingDataRevision,subscribeNetworkingDataRevision} from "../lib/networkingDataRevision";
 import { buildTracking, defaultTrackingFilters, type TrackingSnapshot } from "../lib/trackingModel";
@@ -15,18 +14,14 @@ import { useTrackingViewFilters } from "./useTrackingViewFilters";
 import { readDashboardDetails, type DashboardDetails } from "../lib/dashboardDetails";
 import { buildHeadhunterCompanies } from "../lib/cloudData";
 import { DEFAULT_CONTACT_FILTERS, filterContacts, type ContactFilters } from "../lib/contactFilters";
-import { buildObjectiveMetrics, type ObjectiveMetricRow } from "../lib/objectiveMetrics";
 import type { ObjectiveRow } from "../lib/readModel";
 import { ContactFilterControls } from "./ContactFilterControls";
 import { TrackingView, TrackingPyramid, TrackingBars } from "./TrackingView";
-import { ObjectiveMetricsTable } from "./ObjectiveMetricsTable";
-import { PlanningPriorityCards } from "./PlanningPriorityCards";
 import { PlanningWeekPanel } from "./PlanningWeekPanel";
 import { PlanningRecommendationsPanel } from "./PlanningRecommendationsPanel";
 import { readLinkedPlanningReferrals } from "../lib/planningLinkedReferralRead";
 import { readPlanningReferrals } from "../lib/planningReferralRead";
 import type { PlanningReferral } from "../lib/planningRecommendations";
-import { hasCoffeeGoals, planningDevelopmentBands } from "../lib/planningCoffeeGoals";
 import { HeadhunterCompanies } from "./HeadhunterCompanies";
 import { InteractionTimelineList, groupParticipantsByInteraction, groupSourcesByInteraction } from "./InteractionTimelineList";
 import { ReferralActions } from "./ReferralActions";
@@ -122,9 +117,6 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
   // A missing response is not a legacy snapshot. Keep the Planificar shell stable.
-  const planningHasGoals = view === "planning" && model?.state === "ready" && hasCoffeeGoals(model.priorities);
-  const planningLegacyReady = model?.state === "ready" && !planningHasGoals && snapshotKey === readKey
-    && !loading && !detailLoading && !error && !detailError;
   const homeChartModel=useMemo(()=>{if(view!=="home"||modeled.failed)return null;if(homeHH==="all"&&!homeGrouped)return model;try{return snapshot?buildTracking(snapshot,{...defaultTrackingFilters,headhunters:homeHH,groupHeadhunters:homeGrouped}):null;}catch{return null;}},[view,model,modeled.failed,snapshot,homeHH,homeGrouped]);
   const objectives = useMemo<ObjectiveRow[]>(() => (snapshot?.priorities ?? []).filter(p => p.objective_type !== "FUNCTION").map(p => ({
     ...p, objective_name_normalized: p.objective_name, objective_description: "", is_active: true, created_at: "", updated_at: ""
@@ -155,19 +147,6 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
   const contactMap = useMemo(() => new Map((details?.contacts ?? []).map(c => [c.id, c])), [details]);
   const participantMap = useMemo(() => groupParticipantsByInteraction(details?.participants ?? []), [details]);
   const sourceMap = useMemo(() => groupSourcesByInteraction(details?.sources ?? []), [details]);
-  const rows = useMemo<ObjectiveMetricRow[]>(() => {
-    if (model?.state !== "ready") return [];
-    const supplemental = new Map(buildObjectiveMetrics({ objectives, contacts: baseContacts,
-      interactions: cycleInteractions, participants: details?.participants ?? [] }).map(row => [row.objectiveId, row]));
-    return model.priorities.map(p => ({
-      objectiveId: p.id, objectiveName: p.objective_name, objectiveType: p.objective_type, priorityLevel: p.priority_level,
-      contactCount: p.contactCount, focusContactCount: p.contactCount, coffeeCount: p.coffeeCount,
-      lastInteractionAt: supplemental.get(p.id)?.lastInteractionAt ?? null,
-      daysSinceLastInteraction: supplemental.get(p.id)?.daysSinceLastInteraction ?? null,
-      networkingStatus: supplemental.get(p.id)?.networkingStatus ?? ""
-    }));
-  }, [model, objectives, baseContacts, cycleInteractions, details]);
-  const opportunityCounts = useMemo(() => new Map(model?.state === "ready" ? model.priorities.map(p => [p.id, p.opportunityCount]) : []), [model]);
   const referrals = useMemo(() => (details?.referrals ?? []).filter(r => contactIds.has(r.referredByContactId) || Boolean(r.linkedContactId && contactIds.has(r.linkedContactId))), [details, contactIds]);
   const detailFeedback = <div className="tracking-feedback" aria-live="polite">
     {detailError ? <span role="alert" className="danger-text">No pudimos actualizar el detalle. {details ? "Se conserva la lectura anterior." : ""} <Button onClick={() => setRevision(v => v + 1)}>Reintentar detalle</Button></span>
@@ -177,73 +156,12 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
     {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
   </>;
-  const planningLayout = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const layout = planningLayout.current;
-    const priorities = layout?.querySelector<HTMLElement>(".planning-goals-panel");
-    const coach = layout?.querySelector<HTMLElement>(".planning-recommendations-panel");
-    const scroller = coach?.querySelector<HTMLElement>(".planning-recommendations-scroll");
-    const content = scroller?.firstElementChild;
-    const coachTabs = coach?.querySelector<HTMLElement>(".planning-coach-tabs");
-    if (!layout || !priorities || !coach || !scroller || !content) return;
-    const update = () => {
-      // A skeleton/error shell is not a usable height reference.
-      if (!priorities.querySelector(".planning-goals")) {
-        priorities.style.removeProperty("--planning-top");
-        layout.style.removeProperty("--planning-pair-height");
-        return;
-      }
-      const priorityTop = priorities.getBoundingClientRect().top;
-      // When stacked, preserve the original offset budget. Using the new Coach
-      // height here would make each panel repeatedly change the other's size.
-      const stacked = priorityTop > coach.getBoundingClientRect().top + 1;
-      // The fixed selector shouldn't lower Avance's own viewport budget when
-      // Compromisos is sparse. Its dedicated allowance applies only to dense pairs.
-      const selectorSize = coachTabs ? coachTabs.getBoundingClientRect().height + parseFloat(getComputedStyle(coachTabs).marginBottom) : 0;
-      const coachResize = stacked
-        ? content.getBoundingClientRect().height - scroller.getBoundingClientRect().height - selectorSize : 0;
-      priorities.style.setProperty("--planning-top", (priorityTop + coachResize + window.scrollY) + "px");
-      layout.style.setProperty("--planning-pair-height", priorities.getBoundingClientRect().height + "px");
-    };
-    let frame = 0;
-    const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; update(); });
-    };
-    const observer = new ResizeObserver(schedule);
-    const coachHeader = coach.querySelector(".panel-header");
-    const shellHeader = layout.closest(".application-shell-v2")?.querySelector(".shell-top-region");
-    for (const element of [layout, priorities, content, coachHeader, coachTabs, shellHeader, layout.previousElementSibling]) {
-      if (element) observer.observe(element);
-    }
-    update();
-    window.addEventListener("resize", schedule);
-    return () => {
-      window.removeEventListener("resize", schedule);
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      priorities.style.removeProperty("--planning-top");
-      layout.style.removeProperty("--planning-pair-height");
-    };
-  }, [view]);
   const blockClass = view === "all" ? "" : "functional-block";
   const operationalStatus = {
     resolved: Boolean(model && details), busy: loading || detailLoading,
     error: error || modeled.failed || detailError ? "No pudimos confirmar todos los datos de este bloque." : "",
     onRetry: refreshHome
   };
-  const freshnessBands = planningDevelopmentBands(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const prioritiesPanel = view === "planning" ? <Panel status={operationalStatus}
-      headerAction={<Link className="planning-goal-manage" href="/objetivos#priorities-title">Editar prioridades</Link>}
-      title="Avance por prioridad" icon={<TrendingUp size={18} aria-hidden="true" />} className="functional-block planning-goals-panel">
-      {planningHasGoals && snapshot?.cycle ? <PlanningPriorityCards key={snapshot.cycle.id} snapshot={snapshot} model={model} bands={freshnessBands}
-        onSaved={(id, previous, goal, version) => setSnapshot(current => current && ({
-          ...current, priorities: current.priorities.map(p => p.id === id && p.coffee_goal_version === previous
-            ? { ...p, coffee_goal: goal, coffee_goal_version: version } : p)
-        }))} /> : planningLegacyReady ? <ObjectiveMetricsTable rows={rows} opportunityCounts={opportunityCounts}
-          supplementalUnavailable={!details} /> : (loading || detailLoading) ? <ViewSkeleton kind="list" label="Prioridades"/>
-          : error || modeled.failed ? null : cycleFeedback}
-    </Panel> : null;
   return <div className={`grid tracking-dashboard ${view === "all" ? "" : "structural-view"}`} aria-label={view === "all" ? "Seguimiento" : "Filtros y bloques de seguimiento"}>
     {!hideFilters && !workspace && view !== "home" ? <div className="dashboard-filter-bar">
       <ContactFilterControls filters={contactFilterValues} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen}
@@ -275,13 +193,13 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       {model?.state === "no_cycle" ? <p className="empty-value">No hay una búsqueda activa. Puedes iniciarla en Objetivos.</p> : null}
       {model?.state === "unknown_start" ? <p className="empty-value">Configura el inicio y la zona horaria en Objetivos para ver tus avances.</p> : null}
     </Panel> : null}
-    {view === "planning" ? <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome} /> : null}
-    {view === "planning" ? <div className="planning-layout" ref={planningLayout}>
+    {view === "planning" ? <div className="planning-layout planning-layout--agenda">
+      <PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome}/>
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
+        onlyUpcoming
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
         calendarBusy={loading || detailLoading || snapshotKey !== readKey}
         calendarFailed={Boolean(error || detailError || modeled.failed || snapshot?.coffeeHistoryError)} onRetry={refreshHome} />
-      {prioritiesPanel}
     </div> : null}
     {view !== "home" ? detailFeedback : null}
     {view === "all" || view === "interactions" ? <Panel status={operationalStatus} title="Últimas interacciones" icon={<MessagesSquare aria-hidden="true" />} className={blockClass} caption={hideFilters ? "Interacciones de contactos en foco" : selectedDomains.size ? "Filtradas por empresas headhunter seleccionadas" : "Interacciones según filtros actuales"}>

@@ -10,7 +10,7 @@ import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "./pla
 
 export type FutureCoffeeInvite = ReturnType<typeof planningContactChannels> & {
   id: string; contact: ContactRow; tier: 1 | 2 | 3 | 4;
-  reason: string; age: number | null; deficit: number | null;
+  reason: string; age: number | null; deficit: number | null; referredBy?: { id: string; name: string };
 };
 const limit = 5;
 const day = 86_400_000;
@@ -91,7 +91,7 @@ export function planningFutureInvites(input: {
     }).sort((a, b) => b.missing - a.missing || a.id.localeCompare(b.id))[0];
   }
   const contactNames = new Map(contacts.filter(c => c.is_active).map(c => [c.id, c.display_name.trim()]));
-  const registered = new Map<string, { referrer: string; age: number | null; id: string }>();
+  const registered = new Map<string, { referrer: string; referrerId: string; age: number | null; id: string }>();
   for (const relation of input.referrals) {
     const referrer = contactNames.get(relation.referredByContactId);
     if (!referrer || relation.linkedContactId === relation.referredByContactId) continue;
@@ -99,7 +99,7 @@ export function planningFutureInvites(input: {
     const age = Number.isFinite(at) && at <= now ? today - ordinal(at) : null;
     const current = registered.get(relation.linkedContactId);
     if (!current || (age ?? -1) > (current.age ?? -1) || (age === current.age && relation.id < current.id)) {
-      registered.set(relation.linkedContactId, { referrer, age, id: relation.id });
+      registered.set(relation.linkedContactId, { referrer, referrerId: relation.referredByContactId, age, id: relation.id });
     }
   }
   const invites: FutureCoffeeInvite[] = [];
@@ -120,23 +120,24 @@ export function planningFutureInvites(input: {
     const hasPriorities = priorities.size > 0;
     const context = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const linked = registered.get(contact.id);
+    const referredBy = linked ? { id: linked.referrerId, name: linked.referrer } : undefined;
     if (linked && current.networking_status === "Pendiente" && !anyCommunication.has(contact.id) && !priorContactState.has(contact.id)) {
-      invites.push({ id, contact, ...channels, tier: 1,
+      invites.push({ id, contact, ...channels, referredBy, tier: 1,
         reason: linked.referrer + " te recomendó hablar con " + contact.display_name.trim() + ".",
         age: linked.age, deficit: null });
     } else if (days !== null && (priority || !hasPriorities)) {
       const reason = priority
         ? "Ya hay un contacto registrado y " + priority.title + " sigue bajo su meta."
         : "Ya hay un contacto registrado. Puedes retomarla con un café.";
-      invites.push({ id, contact, ...channels, tier: 2, reason, age: days, deficit: priority?.missing ?? null });
+      invites.push({ id, contact, ...channels, referredBy, tier: 2, reason, age: days, deficit: priority?.missing ?? null });
     } else if (days !== null && days > 60 && !priority) {
-      invites.push({ id, contact, ...channels, tier: 3, reason: "Hace " + days + " días fue el último contacto registrado.",
+      invites.push({ id, contact, ...channels, referredBy, tier: 3, reason: "Hace " + days + " días fue el último contacto registrado.",
         age: days, deficit: null });
     } else if (current.networking_status === "Pendiente" && !anyCommunication.has(contact.id) && !priorContactState.has(contact.id) && (priority || context)) {
       const added = created.get(contact.id);
       const reason = priority ? "Está en " + priority.title + " y no hay un primer contacto registrado."
         : "No hay un primer contacto registrado. Puedes invitarle a conversar.";
-      invites.push({ id, contact, ...channels, tier: 4, reason,
+      invites.push({ id, contact, ...channels, referredBy, tier: 4, reason,
         age: added === undefined ? null : today - ordinal(added), deficit: priority?.missing ?? null });
     }
   }

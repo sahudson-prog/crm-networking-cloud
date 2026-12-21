@@ -4,11 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
+import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
+import { planningWeekFutureCoffeeCount } from "../lib/planningFutureCoffee";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { Button } from "./ui/Button";
-import { planningAppointmentOrigin, planningWeek, shiftWeekDay } from "../lib/planningWeek.ts";
+import { planningAppointmentOrigin, planningWeek, planningWeekAgendaTimeline, shiftWeekDay } from "../lib/planningWeek.ts";
 import type { TrackingSnapshot } from "../lib/trackingModel";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -48,7 +50,10 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
   const zone = snapshot?.cycle?.timezone_name || "America/Santiago";
   const week = useMemo(() => snapshot ? planningWeek(snapshot, zone, weekPage, showWeekend) : null,
     [snapshot, zone, weekPage, showWeekend]);
+  const timeline = useMemo(() => week ? planningWeekAgendaTimeline(week.days, zone) : null, [week, zone]);
   const firstDay = week?.days[0]?.key;
+  const projected = useMemo(() => !failed && snapshot && firstDay
+    ? planningWeekFutureCoffeeCount(snapshot, firstDay) : null, [snapshot, failed, firstDay]);
   const visible = week?.days ?? [];
   const range = firstDay ? dayRange(firstDay, visible[visible.length - 1].key) : null;
   useEffect(() => {
@@ -130,6 +135,10 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
     delete event.currentTarget.dataset.dragging;
   }
   return <Panel className="planning-week-panel" title="Mi semana" icon={<CalendarDays aria-hidden="true"/>}
+    titleAccessory={snapshot && <span className="planning-week-projected" title="Cafés identificables de lunes a domingo de la semana visible, aunque haya pasado su hora">
+        {projected !== null ? projected + " de " + weeklyProjectedCoffeeTarget + " cafés proyectados" : "Cafés proyectados: no disponible"}
+        <span className="sr-only"> en la semana visible, de lunes a domingo</span>
+      </span>}
     headerAction={<>
       {range ? <div className="planning-week-range">
         <button className="planning-week-today" type="button" onClick={jumpToToday}>Hoy</button>
@@ -169,7 +178,8 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
             event.preventDefault();
             moveStripByDay(event.key === "ArrowLeft" ? -1 : 1);
           }}>
-          <ol className="planning-week-days" style={{"--planning-day-count": visible.length} as CSSProperties}>
+          <ol className="planning-week-days" data-timeline={week.count > 0 || undefined} style={{"--planning-day-count": visible.length,
+            "--agenda-mobile-extent": (timeline?.mobile.extent ?? 0) + "px", "--agenda-desktop-extent": (timeline?.desktop.extent ?? 0) + "px"} as CSSProperties}>
             {visible.map(day => {
               const pressed = selected === day.key;
               const date = <time dateTime={day.key} aria-current={day.current ? "date" : undefined}>
@@ -190,7 +200,10 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved }: {
                     const clock = event.dayOnly ? "Sin hora" : time.format(event.at);
                     const description = clock + " · " + title + (contact && subject && subject !== title ? " · " + subject : "");
                     const content = <><span className="planning-week-event-hour">{clock}</span><strong>{title}</strong></>;
-                    return <li className="planning-week-event" key={event.id}>
+                    return <li className="planning-week-event" key={event.id} style={{
+                      "--agenda-mobile-offset": (timeline?.mobile.offsets.get(event.id) ?? 0) + "px",
+                      "--agenda-desktop-offset": (timeline?.desktop.offsets.get(event.id) ?? 0) + "px"
+                    } as CSSProperties}>
                       <Popover.Root>
                         <Popover.Trigger asChild>
                           <button type="button" className="planning-week-event-trigger" aria-label={"Ver cita: " + description}

@@ -2,10 +2,11 @@
 import { forwardRef, useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { notifyNetworkingDataChanged } from "../../lib/networkingDataRevision";
 import { Button } from "../../components/ui/Button";
+import { Panel } from "../../components/ui/Panel";
 import { coffee, trackingFixture } from "../trackingFixtures";
-import { defaultCoffeeGoal } from "../../lib/planningCoffeeGoals";
+import { defaultCoffeeGoal, planningDevelopmentBands } from "../../lib/planningCoffeeGoals";
 import type { ContactRow, ProductObjectiveType } from "../../lib/readModel";
-import { validateTrackingSnapshot, type TrackingSnapshot } from "../../lib/trackingModel";
+import { buildTracking, validateTrackingSnapshot, type TrackingSnapshot } from "../../lib/trackingModel";
 export { devOrigin } from "../../lib/sharedCalendarEnvironment.ts";
 export { NETWORKING_STATUSES } from "../../lib/networkingStatuses";
 export { buildHeadhunterCompanies } from "../../lib/cloudData";
@@ -123,6 +124,16 @@ if (planningSmoke) {
       source.participants.push({ interaction_id: id + "-touch", contact_id: id });
     }
   }
+  if (params.has("agendaTimes")) {
+    for (const [id, date, contact] of [
+      ["timeline-ten", "2026-10-27T13:00:00Z", "qa-fernanda"],
+      ["timeline-noon", "2026-10-28T15:00:00Z", "qa-bruno"],
+      ["timeline-other-noon", "2026-10-26T15:00:00Z", "qa-julia"],
+      ["timeline-near-noon", "2026-10-28T15:04:00Z", "qa-matias"],
+      ["timeline-same-noon", "2026-10-28T15:00:00Z", "qa-fernanda"],
+      ["timeline-afternoon", "2026-10-30T19:00:00Z", "qa-julia"]
+    ] as const) coffee(source,id,date,contact);
+  }
   if (params.get("appointmentOrigin") !== "conflict") source.sources = source.sources.filter(s => s.interaction_id !== "qa-date-julia");
 }
 const cycle = source.cycle!;
@@ -136,6 +147,15 @@ if (planningSmoke) {
     changed_fields: ["networking_status"], event_kind: "changed" }));
 }
 
+// The hidden priority component remains independently testable.
+export function PriorityCardsFixture() {
+  const snapshot = validateTrackingSnapshot(source);
+  const model = buildTracking(snapshot);
+  const bands = planningDevelopmentBands(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL);
+  return <Panel title="Avance por prioridad" className="functional-block planning-goals-panel">
+    {model.state === "ready" && <Cards snapshot={snapshot} model={model} bands={bands} onSaved={() => { throw Error("Read-only fixture"); }}/>}
+  </Panel>;
+}
 const contacts = source.contacts.map(c => ({...c, display_name: knownContacts.get(c.id)?.name ?? ("Contacto " + c.id),
   company: knownContacts.get(c.id)?.company ?? "", role: knownContacts.get(c.id)?.role ?? "", is_active: true,
   updated_at: source.as_of, contact_phones: c.id === "qa-fernanda" && !params.has("singleChannel") ? [{ phone: "+56900000000" }]
@@ -195,7 +215,9 @@ export const readPlanningReferrals = async () => {
 export const readLinkedPlanningReferrals = async () => {
   if (params.has("linkedFailure")) throw Error("Synthetic linked referral failure");
   return params.has("futureCoach") ? [
-    { id: "qa-linked-one", linkedContactId: "qa-invite-linked", referredByContactId: "qa-matias", createdAt: daysAgo(2) }
+    { id: "qa-linked-one", linkedContactId: "qa-invite-linked", referredByContactId: "qa-matias", createdAt: daysAgo(2) },
+    { id: "qa-linked-later", linkedContactId: "qa-invite-linked", referredByContactId: "qa-julia", createdAt: daysAgo(1) },
+    { id: "qa-linked-contacted", linkedContactId: "qa-invite-priority", referredByContactId: "qa-julia", createdAt: daysAgo(1) }
   ] : [];
 };
 export const readPlanningReferral = async (id: string) => fixtureReferrals.find(r => r.id === id) ?? null;
@@ -273,7 +295,7 @@ function push(href: string) {
 }
 export const useRouter = () => ({ push: forbidden });
 export default forwardRef<HTMLAnchorElement, ComponentProps<"a">>(function LocalLink({ href, ...props }, ref) {
-  const target = href && ["/", "/planificar"].includes(href.split("?")[0]) ? href : undefined;
+  const target = href && (["/", "/planificar"].includes(href.split("?")[0]) || /^\/contactos\?contactId=qa-[\w-]+$/.test(href)) ? href : undefined;
   return <a {...props} ref={ref} href={target} data-fixture-destination={href} aria-disabled={!target || undefined}
     onClick={event => { event.preventDefault(); if (target) push(target); }} />;
 });
