@@ -73,6 +73,15 @@ function inviteOmissionGroups(entries: Record<string, number>) {
   }
   return groups;
 }
+function followUpOmission(id: string) {
+  const thank = /^thank:([\w-]+):([\w-]+):[\w-]+$/.exec(id);
+  if (thank) return { id, kind: "thank" as const, contactId: thank[1], source: thank[2] };
+  const referral = /^referral:([\w-]+):([\w-]+)$/.exec(id);
+  if (referral) return { id, kind: "referral" as const, contactId: referral[1], source: referral[2] };
+  const radar = /^radar:([\w-]+):(-?\d+)$/.exec(id);
+  if (radar) return { id, kind: "radar" as const, contactId: radar[1], source: radar[2] };
+  return null;
+}
 function readOmissions(owner: string): Record<string, number> {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(omissionPrefix + owner) ?? "{}");
@@ -141,6 +150,14 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const omittedDialog = useRef<HTMLDivElement | null>(null);
   const [omittedDialogOwner, setOmittedDialogOwner] = useState<string | null>(null);
   const [restoreFeedback, setRestoreFeedback] = useState("");
+  const followUpOmittedTrigger = useRef<HTMLButtonElement | null>(null);
+  const followUpOmittedBody = useRef<HTMLDivElement | null>(null);
+  const [followUpOmittedOwner, setFollowUpOmittedOwner] = useState<string | null>(null);
+  const [followUpRestored, setFollowUpRestored] = useState("");
+  const [omissionAnnouncement, setOmissionAnnouncement] = useState("");
+  useEffect(() => {
+    if (followUpOmittedOwner && followUpOmittedOwner !== owner) { setFollowUpOmittedOwner(null); setFollowUpRestored(""); }
+  }, [followUpOmittedOwner, owner]);
   useEffect(() => {
     if (omittedDialogOwner && omittedDialogOwner !== owner) { setOmittedDialogOwner(null); setRestoreFeedback(""); }
   }, [omittedDialogOwner, owner]);
@@ -185,6 +202,46 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       .sort((a,b) => a.display_name.localeCompare(b.display_name, "es-CL") || a.id.localeCompare(b.id));
   }, [details, detailsOwner, omissionHistory, owner]);
   const unavailableOmissions = (omissionHistory?.size ?? 0) - omittedContacts.length;
+  const followUpOmissions = useMemo(() => scoped
+    ? Object.keys(scoped.entries).map(followUpOmission).filter(item => item !== null) : null, [scoped]);
+  const followUpOmittedRows = useMemo(() => {
+    if (!followUpOmissions || !owner || detailsOwner !== owner || !details) return [];
+    const names = new Map(details.contacts.filter(c => c.is_active && c.display_name.trim()).map(c => [c.id, c.display_name]));
+    const registeredReferrals = new Map((referrals ?? []).map(r => [r.id, r]));
+    const coffeeDates = new Map(snapshot?.coffeeHistory?.interactions.map(i => [i.id, i.occurred_at]));
+    const dateLabel = (instant: number) => {
+      if (!Number.isFinite(instant)) return "";
+      const day = new Date(instant);
+      try { return new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeZone: snapshot?.cycle?.timezone_name || "America/Santiago" }).format(day); }
+      catch { return ""; }
+    };
+    return followUpOmissions.flatMap(item => {
+      const name = names.get(item.contactId);
+      if (!name) return [];
+      const ref = item.kind === "referral" ? registeredReferrals.get(item.source) : null;
+      const label = item.kind === "referral" ? "Referido sin datos" + (ref?.referredByContactId === item.contactId ? " · " + ref.referredName : "")
+        : item.kind === "radar" ? joinCompact(["Radar", dateLabel(Number(item.source))], " · ")
+        : joinCompact(["Seguimiento del café", dateLabel(Date.parse(coffeeDates.get(item.source) ?? ""))], " · ");
+      return [{ id: item.id, name, label }];
+    }).sort((a,b) => a.name.localeCompare(b.name, "es-CL") || a.label.localeCompare(b.label, "es-CL") || a.id.localeCompare(b.id));
+  }, [details, detailsOwner, followUpOmissions, owner, referrals, snapshot]);
+  function closeFollowUpOmitted() {
+    setFollowUpOmittedOwner(null);
+    setFollowUpRestored("");
+    requestAnimationFrame(() => followUpOmittedTrigger.current?.focus());
+  }
+  function restoreFollowUp(id: string) {
+    if (!scoped || followUpOmittedOwner !== scoped.owner || getSharedReadOwner() !== scoped.owner
+      || !followUpOmittedRows.some(row => row.id === id)) return;
+    const entries = { ...scoped.entries, ...readOmissions(scoped.owner) };
+    if (!(id in entries) || !followUpOmission(id)) return;
+    delete entries[id];
+    try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
+    catch { /* The restoration remains scoped to this view. */ }
+    setOmissions({ owner: scoped.owner, entries });
+    setFollowUpRestored("Seguimiento restituido. Se mostrará si aún corresponde.");
+    requestAnimationFrame(() => followUpOmittedBody.current?.querySelector<HTMLElement>("button")?.focus());
+  }
   function closeOmitted() {
     setOmittedDialogOwner(null);
     setRestoreFeedback("");
@@ -238,11 +295,15 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
     catch { /* In-memory only if this browser blocks localStorage. */ }
     setOmissions({ owner: scoped.owner, entries });
-    (agenda && card.kind !== "invite" ? setCommitmentAnnouncement : setAnnouncement)("Se omitió esta sugerencia en este navegador.");
+    if (agenda && card.kind !== "invite") {
+      setCommitmentAnnouncement("");
+      setOmissionAnnouncement("Sugerencia omitida");
+    } else setAnnouncement("Se omitió esta sugerencia en este navegador.");
     const panel = button.closest(".planning-recommendations-panel, .planning-commitments-panel");
     requestAnimationFrame(() => {
       const next = [...(panel?.querySelectorAll<HTMLElement>(".planning-recommendation-primary:not([disabled])") ?? [])].find(el => el.getClientRects().length);
-      (next ?? panel?.querySelector<HTMLElement>(".planning-recommendation-feedback[role=status]"))?.focus();
+      (next ?? (agenda && card.kind !== "invite" ? followUpOmittedTrigger.current
+        : panel?.querySelector<HTMLElement>(".planning-recommendation-feedback[role=status]")))?.focus();
     });
   }
 
@@ -587,11 +648,29 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       detailsOnlyExpectedUpdatedAt={editor.card.referral.updatedAt}
       referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }} onSaved={onRetry}/>}
     </Panel>
-    {agenda && <Panel title="Seguimientos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+    {agenda && <Panel title="Seguimientos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}
+      headerAction={<button ref={followUpOmittedTrigger} type="button" className="planning-omitted-trigger" aria-haspopup="dialog"
+        disabled={!followUpOmissions} onClick={() => { if (owner) { setFollowUpRestored(""); setFollowUpOmittedOwner(owner); } }}>
+        {followUpOmissions ? "Omitidos (" + followUpOmissions.length + ")" : "Omitidos"}
+      </button>}>
         <div className="planning-followup-scroll" role="region" aria-label="Lista de seguimientos" tabIndex={0}>
           {commitmentContent}
           {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
+          <span className="sr-only" role="status">{omissionAnnouncement}</span>
         </div>
+        {owner && followUpOmittedOwner === owner && followUpOmissions && <ImportDialogFrame title="Seguimientos omitidos" compact onClose={closeFollowUpOmitted} closeLabel="Cerrar seguimientos omitidos">
+          <div ref={followUpOmittedBody} className="planning-omitted-body">
+            <p className="meta">Los seguimientos omitidos se guardan en este navegador.</p>
+            {!followUpOmissions.length && <p>No tienes seguimientos omitidos.</p>}
+            {!!followUpOmittedRows.length && <ul>{followUpOmittedRows.map(row => <li key={row.id}>
+              <span>{row.name}<small className="planning-omitted-context">{row.label}</small></span>
+              <Button aria-label={"Restituir seguimiento de " + row.name + ": " + row.label} onClick={() => restoreFollowUp(row.id)}>Restituir</Button>
+            </li>)}</ul>}
+            {followUpOmissions.length > followUpOmittedRows.length && <p className="meta">Seguimientos sin ficha disponible en esta vista: {followUpOmissions.length - followUpOmittedRows.length}.</p>}
+            <p className="meta" role="status">{followUpRestored}</p>
+            <div className="modal-actions"><Button onClick={closeFollowUpOmitted}>Cerrar</Button></div>
+          </div>
+        </ImportDialogFrame>}
       </Panel>}
   </>;
 }

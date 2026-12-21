@@ -163,6 +163,7 @@
 .planning-omitted-body ul { max-block-size: min(45dvh, 340px); overflow-y: auto; list-style: none; margin: 0; padding: 0; }
 .planning-omitted-body li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--crm-border); }
 .planning-omitted-body li span { overflow-wrap: anywhere; }
+.planning-omitted-context { display: block; color: var(--crm-muted); }
 .planning-omitted-body li button { flex-shrink: 0; min-block-size: 44px; }
 .planning-invite-more-actions {
   display: flex; justify-content: flex-end; gap: 6px;

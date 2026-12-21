@@ -2116,6 +2116,53 @@ async function verifyOmittedAndPaging(browser,url) {
   }
   console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos, foco y footer fuera del scroll; 320/390/1067/1440");
 }
+async function verifyFollowUpOmissions(browser,url) {
+  for (const width of [320,1067]) {
+    const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
+    try {
+      const page=await context.newPage();
+      await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+      const route=url+"/planificar?planificarSmoke&futureCoach&pairOverflow";
+      await page.goto(route);
+      const follow=page.locator(".planning-commitments-panel"), candidates=page.locator(".planning-recommendations-panel");
+      const title=count=>follow.getByRole("button",{name:`Omitidos (${count})`,exact:true});
+      const candidateOmitted=candidates.getByRole("button",{name:"Omitidos (0)",exact:true});
+      const dialog=page.getByRole("dialog",{name:"Seguimientos omitidos",exact:true});
+      await title(0).click();
+      await dialog.getByText("No tienes seguimientos omitidos.",{exact:true}).waitFor();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(()=>document.activeElement?.closest(".planning-commitments-panel")?.querySelector(".planning-omitted-trigger")===document.activeElement);
+      const coffee=follow.getByRole("region",{name:"Hoy",exact:true}).locator(".planning-followup-row").first();
+      const name=await coffee.getByRole("heading").innerText();
+      await coffee.getByRole("button",{name:/Omitir sugerencia/}).click();
+      await title(1).waitFor(); await candidateOmitted.waitFor();
+      assert.equal(await follow.getByText("Se omitió esta sugerencia en este navegador.",{exact:true}).count(),0);
+      await page.reload(); await title(1).waitFor();
+      if (width===1067) {
+        const rail=follow.getByRole("region",{name:"Lista de seguimientos"});
+        await rail.evaluate(el=>el.scrollTop=el.scrollHeight);
+        assert(await title(1).evaluate(el=>!el.closest(".planning-followup-scroll")));
+      }
+      await title(1).click();
+      await dialog.getByText("Los seguimientos omitidos se guardan en este navegador.",{exact:true}).waitFor();
+      await dialog.getByText(name,{exact:true}).waitFor();
+      await dialog.getByRole("button",{name:/Restituir seguimiento/}).click();
+      await dialog.getByText("No tienes seguimientos omitidos.",{exact:true}).waitFor();
+      await title(0).waitFor(); await candidateOmitted.waitFor();
+      await page.keyboard.press("Escape");
+      await follow.getByRole("heading",{name,exact:true}).waitFor();
+      await coffee.getByRole("button",{name:/Omitir sugerencia/}).click();
+      await title(1).waitFor();
+      await page.goto(route+"&fixtureOwner=another");
+      await title(0).click();
+      await dialog.getByText("No tienes seguimientos omitidos.",{exact:true}).waitFor();
+      assert.equal(await dialog.getByText(name,{exact:true}).count(),0);
+      await page.goto(route); await title(1).waitFor();
+    } finally { await context.close(); }
+  }
+  console.log("PASS Omitidos de Seguimientos: cuenta aislada, sin mezclar Candidatos, restituir y recargar");
+}
+
 async function verifyCommitmentsStack(browser,url) {
   for(const width of [320,390,607,910,1022,1067,1120,1440]) {
     const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
@@ -2267,7 +2314,7 @@ async function main() {
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
   const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly || capacityOnly || followupOnly ? "msedge" : "chrome", headless: true });
   try {
-    if (followupOnly) { await verifyCommitmentsStack(browser,url); await verifyCoachUrgency(browser,url); return; }
+    if (followupOnly) { await verifyCommitmentsStack(browser,url); await verifyCoachUrgency(browser,url); await verifyFollowUpOmissions(browser,url); return; }
     if (capacityOnly) { await verifyWeeklyCapacity(browser,url); return; }
     if (invitePagingOnly) { await verifyOmittedAndPaging(browser,url); return; }
     if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
@@ -2277,6 +2324,7 @@ async function main() {
       if (fullPlanning) {
         await verifyCommitmentsStack(browser,url);
         await verifyCoachUrgency(browser,url);
+        await verifyFollowUpOmissions(browser,url);
         await verifyCiteAndWrite(browser,url);
         await verifyWeeklyCapacity(browser,url);
         await verifyOmittedAndPaging(browser,url);
