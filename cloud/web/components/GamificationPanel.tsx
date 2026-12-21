@@ -66,7 +66,7 @@ function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
     <Popover.Trigger asChild><button ref={trigger} type="button" className={`gam-level-trigger level-${level.id}`} aria-label="Consultar promedio semanal de cafés"
       onClick={e=>{e.preventDefault();show();}} onPointerEnter={e=>{if(e.pointerType==="mouse")show();}} onPointerLeave={leave} onFocus={e=>{if(e.currentTarget.matches(":focus-visible"))show();}}
       onBlur={e=>{if(!content.current?.contains(e.relatedTarget))setOpen(false);}}>
-      {!level.src?<CircleHelp className="gam-level" aria-hidden="true"/>:<img className="gam-level" src={level.src} width={64} height={64} alt=""/>}
+      {!level.src?<CircleHelp className="gam-level" aria-hidden="true"/>:<img className="gam-level gam-level-artwork" src={level.src} width={80} height={80} alt=""/>}
       <span className="gam-level-label">{level.label}</span>
     </button></Popover.Trigger>
     <Popover.Portal><Popover.Content ref={content} className="gam-average-popover" side="top" align="center" sideOffset={8} collisionPadding={12} avoidCollisions

@@ -166,3 +166,10 @@ a.gam-tile:hover { border-color: var(--brand-apricot); box-shadow: var(--crm-sha
 @media (pointer:coarse) {
   .gam-coffee-menu-action,.gam-coffee-list .coffee-appointment-actions .button,.gam-coffee-list .coffee-appointment-choice { min-block-size:44px; }
 }
+
+/* Only verified streak artwork receives a larger slot. Loading and help keep their existing sizes. */
+.gam-streak:has(.gam-level-artwork) { --gam-artwork-size: 80px; grid-template-columns: var(--gam-artwork-size) minmax(0,1fr) minmax(72px,auto); }
+.gam-level-trigger:has(.gam-level-artwork) { width: var(--gam-artwork-size); }
+.gam-level-artwork { width: var(--gam-artwork-size); height: var(--gam-artwork-size); }
+@media (max-width: 1000px) { .gam-streak:has(.gam-level-artwork) { --gam-artwork-size: 76px; grid-template-columns: var(--gam-artwork-size) minmax(0,1fr) minmax(56px,auto); } }
+@media (max-width: 360px) { .gam-streak:has(.gam-level-artwork) { --gam-artwork-size: 72px; grid-template-columns: var(--gam-artwork-size) minmax(0,1fr) minmax(40px,auto); } }

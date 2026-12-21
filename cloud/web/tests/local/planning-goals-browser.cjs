@@ -40,18 +40,9 @@ async function bundle() {
     import Home from ${mod("app/page")};
     import Planning from ${mod("app/planificar/page")};
     import { PriorityCardsFixture } from ${mod("tests/local/planning-goals-fixture.tsx")};
-    import { GamificationPanel } from ${mod("components/GamificationPanel")};
-    import { buildGamification,known,unavailable } from ${mod("lib/gamificationModel")};
-    function StreakFixture() {
-      const raw = new URLSearchParams(location.search).get("streak") || "initial";
-      const now = Date.parse("2026-12-21T16:00:00Z");
-      const model = buildGamification({contacts:[],interactions:[],participants:[],sources:[],extra:{cycles:[],opportunities:[],priorities:[],assignments:[],transitions:[]},history:null},now,"America/Santiago");
-      model.temporal = {...model.temporal,initial:raw==="initial",average:raw==="initial"||raw==="unknown"?null:Number(raw),averageDays:28,streak:raw==="initial"?known(0):raw==="unknown"||raw==="NaN"?unavailable("unknown"):known(7)};
-      return <GamificationPanel model={model}/>;
-    }
     function App() {
       const path = usePathname();
-      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : path === "/priorities-fixture" ? <PriorityCardsFixture/> : path === "/streak-fixture" ? <StreakFixture/> : <Planning />}</ApplicationFrame>;
+      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : path === "/priorities-fixture" ? <PriorityCardsFixture/> : <Planning />}</ApplicationFrame>;
     }
     createRoot(document.getElementById("root")).render(<App/>);
   `);
@@ -87,12 +78,13 @@ async function bundle() {
   assert.deepEqual(sources.filter(s => /\/(@supabase\/|CalendarEntryRead\.|sharedCalendarClient\.|supabaseClient\.|activitySyncExecution\.|CoachPreview\.)/.test(s)), []);
 }
 
-const pages = new Set(["/", "/planificar", "/dashboard", "/priorities-fixture", "/streak-fixture"]);
+const pages = new Set(["/", "/planificar", "/dashboard", "/priorities-fixture"]);
 const assets = new Map([
   ["/bundle.js", path.join(out, "bundle.js")],
   ["/brand/coach-moka-head.webp", path.join(web, "public/brand/coach-moka-head.webp")],
   ["/brand/coffeecito-isotipo.svg", path.join(web, "public/brand/coffeecito-isotipo.svg")],
-  ["/app/globals.css", path.join(web, "app/globals.css")]
+  ["/app/globals.css", path.join(web, "app/globals.css")],
+  ["/swiper-fixture.css", require.resolve("swiper/css/bundle")]
 ]);
 for (const name of ["arranque","nivel-1","nivel-2","nivel-3","nuclear"]) {
   const file = "gamification/racha-"+name+".webp";
@@ -112,7 +104,8 @@ const server = http.createServer((request, response) => {
     "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " +
       "script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'"
   });
-  response.end(pages.has(name) ? pageHTML : fs.readFileSync(assets.get(name)));
+  const html = name === "/" && new URL(request.url,"http://127.0.0.1").searchParams.has("streak") ? pageHTML.replace('</title>','</title><link rel="stylesheet" href="/swiper-fixture.css">') : pageHTML;
+  response.end(pages.has(name) ? html : fs.readFileSync(assets.get(name)));
 });
 
 async function verify(browser, url, width) {
@@ -2426,25 +2419,37 @@ async function verifyStreakArtwork(browser,url) {
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<768});
     try {
       for (const [scenario,label,asset,average] of cases) {
-        await page.goto(url+"/streak-fixture?streak="+scenario);
+        await page.goto(url+"/?streak="+scenario);
         const trigger=page.getByRole("button",{name:"Consultar promedio semanal de cafés"});
         await trigger.getByText(label,{exact:true}).waitFor();
         const img=trigger.locator("img");
         if(asset) {
           assert.equal(await img.getAttribute("src"),"/gamification/racha-"+asset+".webp");
           assert.equal(await img.getAttribute("alt"),"");
-          const size=await img.evaluate(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight,el.clientWidth];});
-          assert.deepEqual(size,[160,160,width<=360?54:64]);
+          const size=await img.evaluate(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight,el.clientWidth,el.clientHeight];});
+          const cssSize=width<=360?72:width<=1000?76:80;
+          assert.deepEqual(size,[160,160,cssSize,cssSize]);
+          const fits=await img.evaluate(el=>{
+            const trigger=el.closest("button"), section=el.closest("section");
+            const art=el.getBoundingClientRect(), label=trigger.querySelector(".gam-level-label").getBoundingClientRect();
+            const box=trigger.getBoundingClientRect(), text=trigger.nextElementSibling.getBoundingClientRect(), card=section.getBoundingClientRect();
+            return art.left>=box.left && art.right<=box.right && art.bottom<=label.top && box.right<=text.left && box.top>=card.top && box.bottom<=card.bottom && document.documentElement.scrollWidth<=innerWidth;
+          });
+          assert(fits,"Artwork, label and title must fit without overlap at "+width);
         } else {
           assert.equal(await img.count(),0);
+          assert.equal(await trigger.locator("svg.gam-level").evaluate(el=>el.getBoundingClientRect().width),width<=360?54:64);
         }
         assert.equal(await page.locator(".gam-streak-value").innerText(), scenario==="initial"?"0":average===null?"—":"7");
-        if (width===390 && ["0.9","1","2","3","5"].includes(scenario)) {
-          const photo = path.join(out,"racha-"+asset+".png");
-          await page.locator(".gam-streak").screenshot({path:photo,animations:"disabled"});
-          console.log("CAPTURE",photo,average);
+        if ((width===390 && ["0.9","1","2","3","5"].includes(scenario)) || (width===1440 && scenario==="3")) {
+          for (const heading of ["Tu networking en cifras","Metas de la semana","Información y novedades","Indicadores de avance"]) {
+            await page.getByRole("heading",{name:heading,exact:true}).waitFor();
+          }
+          const file=path.join(out,"inicio-racha-"+asset+(width===390?"-mobile.png":"-desktop.png"));
+          await page.screenshot({path:file,animations:"disabled",fullPage:width===390});
+          console.log("FULL HOME",file);
         }
-        if(width<768)await trigger.tap();else await trigger.hover();
+        if(width<768)await trigger.tap();else if(scenario==="5")await trigger.press("Tab").then(()=>page.keyboard.press("Shift+Tab"));else await trigger.hover();
         const help=page.getByRole("dialog",{name:"Promedio de cafés"});
         if(average!==null)await help.getByText(average+" cafés por semana · últimos 28 días",{exact:false}).waitFor();
         else await help.getByText("No pudimos actualizar tus cafés. Reintenta la lectura.",{exact:false}).waitFor();
@@ -2452,7 +2457,7 @@ async function verifyStreakArtwork(browser,url) {
         await page.keyboard.press("Escape");
         await help.waitFor({state:"hidden"});
       }
-      console.log("PASS Racha:",width,"12 cases; WebP 160, 54/64 visual, hover/touch, Escape, average and unchanged streak.");
+      console.log("PASS Racha:",width,"12 cases; WebP 160, 72/76/80 visual, hover/touch, Escape, average and unchanged streak.");
     } finally {await page.close();}
   }
 }

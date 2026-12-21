@@ -17,7 +17,12 @@ import type { PlanningOmissionTransport } from "../../components/useAccountPlann
 import type { PlanningOmission, PlanningOmissionScope, PlanningOmissionState } from "../../lib/planningOmissionStore";
 import { PlanningPriorityCards as Cards } from "../../components/PlanningPriorityCards";
 
+import { GamificationPanel } from "../../components/GamificationPanel";
+import { EditorialFeed as FictitiousEditorial } from "../../components/EditorialFeed.tsx";
+import { buildGamification, known, unavailable, weeklyGoals } from "../../lib/gamificationModel";
+
 const params = new URLSearchParams(location.search);
+const streakFixtureEditorial = {status:"ready",slides:[{id:"streak-qa-editorial",srcdoc:'<!doctype html><html lang="es"><body style="padding:16px;font:16px system-ui"><h2>Organiza tus próximos cafés</h2><p>Noticia de muestra para revisar Inicio sin usar datos reales.</p></body></html>'}]};
 
 type OmissionFixtureRequest =
   | { operation: "read"; scope: PlanningOmissionScope }
@@ -337,8 +342,26 @@ export const useSystemAccess = () => ({ status: "ready", grantedCapabilities: []
 export const useOnboarding = () => ({ routeReady: true, loading: false, replay: noop });
 export const CalendarEntryRead = noop, MeetingManagerHost = noop;
 export const ActivitySyncButton = () => <span className="meta">DEV · Guardado simulado</span>;
-export const InvitationButton = noop, PublicLanding = noop, EditorialFeed = noop;
-export const HomeGamification = noop, useHomeRefresh = noop, ReferralActions = noop;
+export const InvitationButton = noop, PublicLanding = noop;
+export function EditorialFeed() {
+  return params.has("streak") ? <FictitiousEditorial fixture={streakFixtureEditorial}/> : null;
+}
+export const useHomeRefresh = noop, ReferralActions = noop;
+export function HomeGamification({snapshot,children}:{snapshot:TrackingSnapshot|null;children?:ReactNode}) {
+  const raw=params.get("streak");
+  if(raw===null||!snapshot)return null;
+  const now=Date.parse(snapshot.as_of);
+  const model=buildGamification({
+    contacts:snapshot.contacts,interactions:snapshot.interactions,participants:snapshot.participants,sources:snapshot.sources,
+    extra:{cycles:snapshot.cycle?[{...snapshot.cycle,objective_type:"JOB_SEARCH",status:"active"}]:[],opportunities:snapshot.opportunities,priorities:snapshot.priorities,assignments:snapshot.assignments.map((a,i)=>({...a,id:"racha-fixture-"+i})),transitions:snapshot.transitions},
+    history:null
+  },now,snapshot.cycle?.timezone_name||"America/Santiago");
+  if(model.route)model.route=model.route.map(m=>({...m,done:true}));
+  model.goals=weeklyGoals(known(1),known(2),4,12);
+  model.temporal={...model.temporal,initial:raw==="initial",average:raw==="initial"||raw==="unknown"?null:Number(raw),averageDays:28,
+    streak:raw==="initial"?known(0):raw==="unknown"||raw==="NaN"?unavailable("unknown"):known(7)};
+  return <GamificationPanel model={model}>{children}</GamificationPanel>;
+}
 export const ReadOnlyContacts = noop, OpportunityWorkspace = noop, RecentContactsCarousel = noop;
 export const CoachModule = noop, CoachFace = noop, groupCoachTodos = () => [];
 export function IndustryReviewEntry({ children }: { children: ReactNode | ((launcher: ReactNode) => ReactNode) }) {
