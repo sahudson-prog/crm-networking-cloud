@@ -69,13 +69,13 @@ function rankCoffeesForPlanificar(snapshot: TrackingSnapshot, candidates: Ranked
       const candidate = group.queue[group.cursor++];
       const priority = overdue[group.index];
       ordered.push(asCard(candidate,2,candidate.lastContactAt !== null
-        ? "Ya hay un contacto registrado y " + priority.title + " sigue bajo su meta."
-        : "Está en " + priority.title + " y no hay un primer contacto registrado.",candidate.days,priority.deficit));
+        ? "Contacto previo · " + priority.title
+        : "Primer contacto · " + priority.title,candidate.days,priority.deficit));
     }
     rotating = rotating.filter(group=>group.cursor < group.queue.length);
   }
   if (!defined.length) for (const candidate of regular.filter(c=>c.neverContacted).sort(byOldestFicha)) {
-    ordered.push(asCard(candidate,4,"No hay un primer contacto registrado. Puedes invitarle a conversar."));
+    ordered.push(asCard(candidate,4,"Primer contacto"));
   }
   const coldest = regular.filter(c=>c.lastContactAt !== null && (c.days ?? 0)>90)
     .sort((a,b) => unknownLast(a.lastContactAt,b.lastContactAt) || a.id.localeCompare(b.id))[0];
@@ -91,7 +91,7 @@ function rankCoffeesForPlanificar(snapshot: TrackingSnapshot, candidates: Ranked
     tentative.splice(displaced,1);
   }
   const shown = new Set([coldest.id,...tentative.map(c=>c.id)]);
-  const cold = asCard(coldest,3,"Hace " + coldest.days + " días fue el último contacto registrado.",coldest.days);
+  const cold = asCard(coldest,3,"Último contacto registrado hace " + coldest.days + " días",coldest.days);
   return [...referrals,cold,...tentative,...ordered.filter(c=>!shown.has(c.id))];
 }
 
@@ -217,7 +217,7 @@ export function planningFutureInvites(input: {
         age: linked.age, deficit: null });
     } else if (days !== null && (priority || !hasPriorities)) {
       const reason = priority
-        ? "Ya hay un contacto registrado y " + priority.title + " sigue bajo su meta."
+        ? "Contacto previo · " + priority.title
         : "Ya hay un contacto registrado. Puedes retomarla con un café.";
       invites.push({ id, contact, ...channels, referredBy, tier: 2, reason, age: days, deficit: priority?.missing ?? null });
     } else if (days !== null && days > 60 && !priority) {

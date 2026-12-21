@@ -535,10 +535,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
                   : <p className="planning-recommendation-feedback">{objectiveFilter ? "No hay sugerencias para " + objectiveFilter.name + "."
                     : futureType !== null && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
                     : "Por ahora no hay sugerencias para agendar."}</p>}
-                {onlyUpcoming && (hasNext || currentPage) && <div className="planning-invite-more-actions">
-                  {currentPage && <button type="button" className="planning-invite-next" onClick={collapseInvitePages}>Ver menos</button>}
-                  {hasNext && <button type="button" className="planning-invite-next" onClick={appendInvitePage}>Ver más</button>}
-                </div>}
                 {onlyUpcoming && <span className="sr-only" role="status">{appendAnnouncement}</span>}
               </section>}
             </> : null}
@@ -546,6 +542,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         {announcement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{announcement}</p>}
       </div>
     </div>
+      {onlyUpcoming && !!displayedInvites?.length && (hasNext || currentPage) && <div className="planning-invite-more-actions">
+        {currentPage && <button type="button" className="planning-invite-next" onClick={collapseInvitePages}>Ver menos</button>}
+        {hasNext && <button type="button" className="planning-invite-next" onClick={appendInvitePage}>Ver más</button>}
+      </div>}
     {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"} open
       onClose={() => { setThanks(null); returnFocus(); }} onSaved={onRetry}/>}
     {editor && <ReferralEditorDialog open contacts={[]} referral={editor.card.referral}

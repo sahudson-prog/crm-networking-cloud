@@ -1662,6 +1662,9 @@ async function verifyFutureCoach(browser,url,width) {
     const nomes=()=>invites.locator("h4").allTextContents();
     assert.deepEqual(await nomes(),["Inés Palma Salazar","Rebeca Loyola Silva","Esteban Saavedra Muñoz","Marcelo Concha Reyes"]);
     assert.equal(await invites.count(),4);
+    assert.equal(await invites.nth(1).locator("p").innerText(),"Último contacto registrado hace 91 días");
+    assert.equal(await invites.nth(2).locator("p").innerText(),"Contacto previo · Salud");
+    assert.equal(await invites.nth(3).locator("p").innerText(),"Primer contacto · Operaciones de terreno");
     assert.match(await invites.first().locator("p").innerText(),/^Te lo recomend. Mat.as Oyarz.n Lagos$/);
     const candidate=invites.first().getByRole("heading",{name:/^In.s Palma Salazar$/}).getByRole("link");
     const referrer=invites.first().getByRole("link",{name:/Referido por Mat.as Oyarz.n Lagos: ver ficha/});
@@ -1701,7 +1704,7 @@ async function verifyFutureCoach(browser,url,width) {
       return {card:el.getBoundingClientRect().height,listWidth:el.closest("ul").clientWidth,right:action.x>=name.right,touch:button.height,
         fits:action.right<=el.getBoundingClientRect().right+1};
     });
-    assert.equal(cardMetrics.right,cardMetrics.listWidth>=380);
+    assert.equal(cardMetrics.right,cardMetrics.listWidth>=(width>=1000?330:380));
     assert(cardMetrics.touch>=44&&cardMetrics.fits);
     console.log("Tarjeta compacta",width,cardMetrics);
     await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"planificar-agenda-"+width+".png")});
@@ -1945,7 +1948,7 @@ async function verifyWeeklyCapacity(browser,url) {
   console.log("PASS capacidad semanal 0/1/2/3/4/5, cambio de semana, semana pasada y error; 390/1440");
 }
 async function verifyOmittedAndPaging(browser,url) {
-  for(const width of [320,390,1440]) {
+  for(const width of [320,390,1067,1440]) {
     const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:width===320?"reduce":"no-preference",
       timezoneId:"America/Santiago",serviceWorkers:"block"});
     try {
@@ -1962,6 +1965,16 @@ async function verifyOmittedAndPaging(browser,url) {
       await page.goto(route);
       await cards.nth(2).waitFor();
       const first=await idList();
+      const footer=panel.locator(".planning-invite-more-actions");
+      const measure=()=>footer.evaluate(el=>{
+        const panel=el.closest(".planning-recommendations-panel"), rail=panel.querySelector(".planning-recommendations-scroll");
+        const a=el.getBoundingClientRect(), b=rail.getBoundingClientRect(),p=panel.getBoundingClientRect();
+        return {outside:!rail.contains(el), footerTop:a.top,footerBottom:a.bottom,scrollerBottom:b.bottom,panelBottom:p.bottom,
+          actualScroll:rail.scrollHeight-rail.clientHeight,scrollTop:rail.scrollTop};
+      });
+      const initial=await measure();
+      assert(initial.outside && initial.footerTop>=initial.scrollerBottom-1 && initial.footerBottom<=initial.panelBottom+1);
+      assert.equal(initial.scrollTop,0);
       await omitted(0).click(); await dialog.getByText("No tienes candidatos omitidos.").waitFor();
       await page.keyboard.press("Escape"); await dialog.waitFor({state:"hidden"});
       assert.equal(await start.count(),0);
@@ -1973,6 +1986,11 @@ async function verifyOmittedAndPaging(browser,url) {
       },index);
       await next.click(); await cards.nth(5).waitFor(); await focused(3); await visible(3);
       const second=await idList();
+      const expanded=await measure();
+      if(width>=1000) {
+        assert(expanded.actualScroll>10);
+        assert(Math.abs(expanded.footerTop-initial.footerTop)<=1,"footer does not scroll with cards");
+      }
       assert.equal(second.length,6); assert.deepEqual(second.slice(0,3),first);
       await start.waitFor();
       await next.click(); await cards.nth(8).waitFor(); await focused(6); await visible(6);
@@ -2057,10 +2075,11 @@ async function verifyOmittedAndPaging(browser,url) {
       await omitted(1).click();
       await dialog.getByText("1 contacto no disponible.",{exact:false}).waitFor();
       assert.equal(await cards.count(),0);
+      assert.equal(await footer.count(),0,"no empty footer outside card list");
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     } finally {await ctx.close();}
   }
-  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos y foco; 320/390/1440");
+  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos, foco y footer fuera del scroll; 320/390/1067/1440");
 }
 async function main() {
   await bundle();
