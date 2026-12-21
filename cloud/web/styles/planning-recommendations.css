@@ -25,10 +25,14 @@
 .planning-coach-count { flex-shrink: 0; min-width: 18px; padding: 0 3px; border-radius: 9px; background: color-mix(in srgb, var(--brand-coffee) 12%, var(--crm-surface)); color: var(--brand-coffee); text-align: center; font-variant-numeric: tabular-nums; }
 .planning-future-summary { display: grid; gap: 5px; font-size: 13px; }
 .planning-future-summary progress { width: 100%; block-size: 4px; accent-color: var(--brand-coffee); }
-.planning-future-list { display: grid; padding: 0; margin: 7px 0 0; list-style: none; font-size: 13px; }
-.planning-future-list li { display: grid; grid-template-columns: minmax(79px, max-content) minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 7px 1px; border-block-end: 1px solid var(--crm-border); overflow-wrap: anywhere; }
-.planning-future-list time { color: var(--crm-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.planning-future-list time span { margin-inline-start: 3px; }
+.planning-future-filters { display: grid; margin-block-start: 3px; }
+.planning-future-chip-list { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-inline-size: 0; }
+.planning-future-chip-list button { position: relative; isolation: isolate; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 3px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--brand-espresso); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; overflow-wrap: anywhere; }
+.planning-future-chip-list button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border-radius: 8px; border: 1px solid var(--crm-border); background: var(--crm-surface); pointer-events: none; }
+.planning-future-chip-list button:is([aria-pressed="true"], :hover)::before { background: var(--brand-cream); }
+.planning-future-chip-list button[aria-pressed="true"] { color: var(--brand-coffee); font-weight: 700; }
+.planning-future-objectives { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; }
+.planning-future-objectives button { flex: 0 0 auto; }
 .planning-future-invites { margin-block-start: 9px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title { display: flex; align-items: center; gap: 8px; }
 :is(.planning-week-panel, .planning-recommendations-panel) .panel-title svg { width: 18px; height: 18px; flex: 0 0 18px; }

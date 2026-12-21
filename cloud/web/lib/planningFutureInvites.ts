@@ -19,7 +19,7 @@ const day = 86_400_000;
 export function planningFutureInvites(input: {
   snapshot: TrackingSnapshot; now: number; contacts: readonly ContactRow[];
   interactions: readonly import("./readModel.ts").InteractionRow[];
-  referrals: readonly LinkedPlanningReferral[] | null; commitments: ReadonlySet<string>; omitted: ReadonlySet<string>; shownThreeDays: ReadonlySet<string>;
+  referrals: readonly LinkedPlanningReferral[] | null; eligibleContactIds?: ReadonlySet<string> | null; eligibleObjectiveIds?: ReadonlySet<string> | null; commitments: ReadonlySet<string>; omitted: ReadonlySet<string>; shownThreeDays: ReadonlySet<string>;
 }): FutureCoffeeInvite[] | null {
   const { snapshot, contacts, now, commitments, omitted, shownThreeDays } = input;
   const future = planningFutureCoffeeEvidence(snapshot, now);
@@ -83,6 +83,7 @@ export function planningFutureInvites(input: {
   }
   function contextualPriority(contactId: string) {
     return [...(assigned.get(contactId) ?? [])].flatMap(id => {
+      if (input.eligibleObjectiveIds && !input.eligibleObjectiveIds.has(id)) return [];
       const row = priorities.get(id)!;
       if (!isCoffeeGoal(row.coffee_goal)) return [];
       const missing = row.coffee_goal - (progressed.get(id)?.size ?? 0);
@@ -103,6 +104,7 @@ export function planningFutureInvites(input: {
   }
   const invites: FutureCoffeeInvite[] = [];
   for (const contact of contacts) {
+    if (input.eligibleContactIds && !input.eligibleContactIds.has(contact.id)) continue;
     const current = tracked.get(contact.id);
     if (!contact.is_active || !current || !contact.display_name.trim()
       || contact.is_headhunter || current.is_headhunter || current.networking_status !== contact.networking_status

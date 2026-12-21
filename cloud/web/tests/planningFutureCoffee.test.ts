@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { planningFutureCoffeeFilters } from "../lib/planningFutureCoffeeFilters.ts";
 import { planningFutureCoffeeEvidence } from "../lib/planningFutureCoffee.ts";
 import type { TrackingSnapshot } from "../lib/trackingModel.ts";
 
@@ -49,6 +50,21 @@ test("counts distinct people per priority across complete future evidence", () =
   assert.deepEqual(result.scheduled.map(item=>item.id),["shared"]);
   assert.deepEqual([...result.scheduled[0].contactIds].sort(),["confirmed","other"]);
   assert.deepEqual([...result.noInvite].sort(), ["ambiguous", "confirmed", "other", "tentative", "uncertain", "unconfirmed", "without-date"]);
+});
+test("chip counts join explicit assignments and count the same canonical event once per scope", () => {
+  const input = snapshot();
+  input.priorities.push({id:"industry-2", objective_name:"Fábricas", objective_type:"INDUSTRY", priority_level:"HIGH"},
+    {id:"company", objective_name:"Bodega de prueba", objective_type:"COMPANY", priority_level:"HIGH"},
+    {id:"company-empty", objective_name:"Sin citas", objective_type:"COMPANY", priority_level:"HIGH"});
+  input.assignments.push({ contact_id:"other", objective_id:"industry-2" }, { contact_id:"confirmed", objective_id:"company" });
+  input.contacts.find(row=>row.id==="other")!.networking_focus=false;
+  const result = planningFutureCoffeeFilters(input, planningFutureCoffeeEvidence(input, now));
+  assert.deepEqual(result.types.map(item=>[item.id,item.count]),[["ALL",1],["INDUSTRY",1],["COMPANY",1],["ROLE",1]]);
+  assert.deepEqual(result.objectives.filter(item=>item.type==="INDUSTRY").map(item=>item.count),[1,1]);
+  assert.equal(result.objectives.find(item=>item.id==="company-empty")?.count,0);
+  assert.equal(result.types[1].contactIds?.has("other"),true);
+  assert.equal(result.types[0].contactIds,null);
+  assert.equal(planningFutureCoffeeFilters(input,null).types.every(item=>item.count===null),true);
 });
 test("source-deleted meetings do not count; missing evidence is not zero", () => {
   const input = snapshot();
@@ -115,6 +131,12 @@ test("ranked tiers only invite active Pendiente and Contactado, retaining eviden
     [[1,"ref"],[2,"priority-first"],[2,"priority-second"],[3,"cool"],[4,"new"]]);
   assert.match(ranked[0].reason, /^Nombre recommend te recomendó hablar con Nombre ref\.$/);
   assert.equal(planningFutureInvites({ ...input, referrals: null }), null);
+  assert.deepEqual(planningFutureInvites({ ...input, eligibleContactIds:new Set(["extra"]) })?.map(card=>card.contact.id),["extra"]);
+  s.assignments.push({ contact_id:"priority-first", objective_id:"role" });
+  const scoped = planningFutureInvites({ ...input, eligibleContactIds:new Set(["priority-first"]), eligibleObjectiveIds:new Set(["role"]) })!;
+  assert.equal(scoped[0].deficit,2);
+  assert.match(scoped[0].reason,/Operaciones/);
+  assert.doesNotMatch(scoped[0].reason,/Comercio/);
   s.priorities = [];
   const noPriorities = planningFutureInvites(input)!;
   assert.deepEqual(noPriorities.slice(0,3).map(card => [card.tier, card.contact.id]), [[1,"ref"],[2,"priority-second"],[2,"cool"]]);

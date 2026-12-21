@@ -5,6 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
 import { hasReferralChannel, planningContactChannels, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { planningFutureCoffeeFilters, type FutureCoffeeType } from "../lib/planningFutureCoffeeFilters";
 import { planningFutureInvites, type FutureCoffeeInvite } from "../lib/planningFutureInvites";
 import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "../lib/planningFutureCoffee";
 import { readAllActiveContacts } from "../lib/cloudData";
@@ -94,6 +95,8 @@ function RecommendationAge({ prefix, attention, detail }: {
 
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry }: Props) {
   const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
+  const [futureType, setFutureType] = useState<FutureCoffeeType>("ALL");
+  const [futureObjective, setFutureObjective] = useState<string | null>(null);
   const tabId = useId();
   const list = useRef<HTMLDivElement>(null);
   function selectTab(item: (typeof coachTabs)[number]) {
@@ -167,14 +170,31 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
 
   const cards = !busy && !failed && snapshot && details && referrals
     ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted) : null;
+  const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
+    ? planningFutureCoffeeEvidence(snapshot, now) : null, [calendarBusy, calendarFailed, snapshot, now]);
+  const [lastFuture, setLastFuture] = useState<{ owner: string; data: NonNullable<typeof freshFuture> } | null>(null);
+  useEffect(() => {
+    if (owner && freshFuture) setLastFuture({ owner, data: freshFuture });
+  }, [owner, freshFuture]);
+  // A retry cannot turn a previously known agenda into a confirmed zero.
+  const retainedFuture = owner && lastFuture?.owner === owner ? lastFuture.data : null;
+  const future = freshFuture ?? retainedFuture;
+  const futureFilters = useMemo(() => snapshot ? planningFutureCoffeeFilters(snapshot, freshFuture) : null, [snapshot, freshFuture]);
+  const typeFilter = futureFilters?.types.find(item => item.id === futureType);
+  const availableObjectives = useMemo(() => futureFilters?.objectives.filter(item => item.type === futureType) ?? [], [futureFilters, futureType]);
+  const objectiveFilter = availableObjectives.find(item => item.id === futureObjective);
+  const futureContactIds = objectiveFilter?.contactIds ?? typeFilter?.contactIds ?? null;
+  const futureObjectiveIds = useMemo(() => futureType === "ALL" ? null
+    : new Set(objectiveFilter ? [objectiveFilter.id] : availableObjectives.map(item => item.id)), [futureType, objectiveFilter, availableObjectives]);
   const inviteOptions = useMemo(() => {
     if (busy || failed || linkedBusy || !snapshot || !details || !referrals || !linkedReferrals
       || (owner && (!scoped || exposureKey && !scopedExposures))) return null;
     const { today, week } = planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false);
     const commitments = new Set([...today, ...week].map(card => card.contact.id));
     return planningFutureInvites({ snapshot, contacts: details.contacts, interactions: details.interactions, now,
-      referrals: linkedReferrals, commitments, omitted, shownThreeDays: suppressedByExposure });
-  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure]);
+      referrals: linkedReferrals, eligibleContactIds: futureContactIds, eligibleObjectiveIds: futureObjectiveIds,
+      commitments, omitted, shownThreeDays: suppressedByExposure });
+  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds]);
   useEffect(() => {
     const rail = list.current;
     if (tab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !inviteOptions?.length || !rail) return;
@@ -225,23 +245,6 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     try { localStorage.setItem(exposureKey, JSON.stringify(exposures.entries)); }
     catch { /* The frame stays scoped in memory if storage is blocked. */ }
   }, [exposureKey, exposures]);
-  const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
-    ? planningFutureCoffeeEvidence(snapshot, now) : null, [calendarBusy, calendarFailed, snapshot, now]);
-  const [lastFuture, setLastFuture] = useState<{ owner: string; data: NonNullable<typeof freshFuture> } | null>(null);
-  useEffect(() => {
-    if (owner && freshFuture) setLastFuture({ owner, data: freshFuture });
-  }, [owner, freshFuture]);
-  // A retry cannot turn a previously known agenda into a confirmed zero.
-  const retainedFuture = owner && lastFuture?.owner === owner ? lastFuture.data : null;
-  const future = freshFuture ?? retainedFuture;
-  const formats = useMemo(() => {
-    const zone = snapshot?.cycle?.timezone_name || "America/Santiago";
-    return {
-      date: new Intl.DateTimeFormat("es-CL", { timeZone: zone, day: "numeric", month: "short" }),
-      hour: new Intl.DateTimeFormat("es-CL", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    };
-  }, [snapshot?.cycle?.timezone_name]);
-  const names = useMemo(() => new Map(details?.contacts.map(contact => [contact.id, contact.display_name.trim()]) ?? []), [details]);
   function returnFocus() {
     const button = opener.current;
     opener.current = null;
@@ -347,19 +350,29 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
                 <strong>{future.scheduled.length} de {futureCoffeeGoal} cafés futuros</strong>
                 <progress aria-label="Meta de cafés futuros" value={Math.min(future.scheduled.length, futureCoffeeGoal)} max={futureCoffeeGoal} />
               </div>
-              {future.scheduled.length > 0 ? <ol className="planning-future-list" aria-label="Citas futuras">
-                {future.scheduled.map(event => {
-                  const date = new Date(event.at);
-                  const title = [...event.contactIds].map(id => names.get(id)).filter(Boolean).join(", ") || "Sin contacto vinculado";
-                  return <li key={event.id}><time dateTime={date.toISOString()}>{formats.date.format(date)} <span>{formats.hour.format(date)}</span></time><span>{title}</span></li>;
-                })}
-              </ol> : <p className="planning-recommendation-feedback">No hay cafés futuros con fecha confirmada.</p>}
+              {futureFilters && <div className="planning-future-filters">
+                <div className="planning-future-chip-list" role="group" aria-label="Filtrar por tipo de prioridad">
+                  {futureFilters.types.map(item => <button key={item.id} type="button" aria-pressed={futureType === item.id}
+                    onClick={() => {
+                      if (futureType !== item.id) { setFutureType(item.id); setFutureObjective(null); }
+                    }}>{item.label}{countBadge(item.count)}</button>)}
+                </div>
+                {futureType !== "ALL" && availableObjectives.length > 0 && <div className="planning-future-chip-list planning-future-objectives" role="group" aria-label="Filtrar por objetivo">
+                  <button type="button" aria-pressed={!objectiveFilter} onClick={() => setFutureObjective(null)}>
+                    Todos{countBadge(typeFilter?.count ?? null)}
+                  </button>
+                  {availableObjectives.map(item => <button key={item.id} type="button" aria-pressed={objectiveFilter?.id === item.id}
+                    onClick={() => setFutureObjective(item.id)}>{item.name}{countBadge(item.count)}</button>)}
+                </div>}
+              </div>}
               {future.unresolved > 0 && <p className="planning-recommendation-feedback">Hay contactos en Agendado sin una fecha futura identificable.</p>}
               {freshFuture && <section className="planning-future-invites" aria-label="Para agendar"><h3>Para agendar</h3>
                 {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
                   : inviteOptions.length ? <ul>{inviteOptions.map(item => row({ ...item, kind: "invite" }))}</ul>
-                  : <p className="planning-recommendation-feedback">Por ahora no hay sugerencias para agendar.</p>}
+                  : <p className="planning-recommendation-feedback">{objectiveFilter ? "No hay sugerencias para " + objectiveFilter.name + "."
+                    : futureType !== "ALL" && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
+                    : "Por ahora no hay sugerencias para agendar."}</p>}
               </section>}
             </> : null}
         </div>
