@@ -1803,7 +1803,12 @@ async function verifyCiteAndWrite(browser,url) {
       await channels.waitFor();
       assert.match(await channels.getByRole("link",{name:"Correo"}).getAttribute("href"),/^mailto:/);
       assert.match(await channels.getByRole("link",{name:"WhatsApp"}).getAttribute("href"),/^https:\/\/wa\.me\//);
-      assert.equal(await channels.locator("svg").count(),2);
+      assert.deepEqual(await channels.locator("svg").evaluateAll(icons=>icons.map(icon=>{
+        const box=icon.getBoundingClientRect(),style=getComputedStyle(icon);
+        return [box.width,box.height,style.color,style.stroke];
+      }).map(([w,h,color,stroke],i)=>[w,h, i===1 ? color : "correo",i===1 ? stroke : "correo"])),[
+        [18,18,"correo","correo"],[18,18,"rgb(37, 211, 102)","none"]
+      ]);
       assert.equal((await write.boundingBox()).height,before);
       const box=await channels.boundingBox();
       assert(box.x>=0&&box.width+box.x<=width);
@@ -1814,6 +1819,17 @@ async function verifyCiteAndWrite(browser,url) {
       await write.click();
       await title.getByRole("heading",{name:"Mi semana"}).click();
       await channels.waitFor({state:"hidden"});
+      const header=title.getByRole("button",{name:/^Citar caf./});
+      await header.click();
+      await menu.getByRole("button",{name:"Registrar",exact:true}).click();
+      const picker=page.getByRole("dialog",{name:"Citar café",exact:true});
+      await picker.getByRole("textbox",{name:"Buscar contacto para la cita"}).fill("Inés");
+      await picker.getByRole("button",{name:/In.s Palma Salazar/}).click();
+      const register=page.getByRole("dialog",{name:"Registrar cita",exact:true});
+      assert.match(await register.getByLabel(/T.tulo/).inputValue(),/In.s Palma Salazar/);
+      assert.equal(await register.getByLabel("Fecha",{exact:true}).inputValue(),await header.getAttribute("data-planning-date"));
+      assert.equal(await register.getByLabel("Hora",{exact:true}).inputValue(),"");
+      await register.getByRole("button",{name:"Cancelar",exact:true}).click();
       for (const [feed,text] of [["googleShared","Elige tu calendario compartido"],["icalShared","Crea la cita en tu calendario compartido"],["sourceFailure","No pudimos verificar tu calendario"]]) {
         await page.goto(route+"&"+feed);
         for (const [scope,pattern] of [[panel,/Citar caf. con In.s Palma Salazar/],[title,/^Citar caf./]]) {

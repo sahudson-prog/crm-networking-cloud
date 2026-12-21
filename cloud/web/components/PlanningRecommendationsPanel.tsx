@@ -314,8 +314,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           <Popover.Portal>
             <Popover.Content className="planning-write-menu" align="end" sideOffset={5} collisionPadding={12}
               aria-label={"Cómo escribir a " + contact.display_name}>
-              <a href={email}><Icon name="mail" />Correo</a>
-              <a target="_blank" rel="noreferrer" href={whatsapp}><Icon name="whatsapp" />WhatsApp</a>
+              <a href={email}><Icon name="mail" className="mail" />Correo</a>
+              <a target="_blank" rel="noreferrer" href={whatsapp}><Icon name="whatsapp" className="whatsapp" />WhatsApp</a>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root> : email ? <a className="button secondary planning-recommendation-primary" href={email}>Escribir</a>

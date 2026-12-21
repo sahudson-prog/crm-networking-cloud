@@ -115,7 +115,12 @@
 .planning-write-menu { z-index: 1300; display: grid; gap: 2px; min-inline-size: 142px; max-inline-size: calc(100vw - 24px); padding: 5px; border: 1px solid var(--crm-border); border-radius: 8px; background: var(--crm-surface); box-shadow: var(--crm-shadow-panel); }
 .planning-write-menu a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 9px; border-radius: 6px; color: var(--brand-espresso); font-size: 13px; text-decoration: none; }
 .planning-write-menu p { margin: 5px 9px; max-inline-size: 205px; font-size: 12px; }
-.planning-write-menu a svg { width: 17px; height: 17px; color: var(--brand-coffee); }
+.planning-write-menu a svg { width: 18px; height: 18px; flex: 0 0 18px; color: var(--brand-coffee); }
+.planning-write-menu svg.icon.mail { color: var(--crm-text); }
+.planning-write-menu svg.icon.whatsapp { color: #25d366; fill: currentColor; stroke: none; }
+.planning-write-menu svg.icon:is(.mail, .whatsapp) path { transform-box: view-box; transform-origin: center; }
+.planning-write-menu svg.icon.mail path { transform: scale(1.22); }
+.planning-write-menu svg.icon.whatsapp path { transform: scale(.83); }
 .planning-write-menu a:hover, .planning-write-menu a:focus-visible { background: var(--brand-cream); }
 .planning-write-menu a:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
 /* Only the two-panel Planificar layout: keep the three actions on one line and reclaim card gaps. */
