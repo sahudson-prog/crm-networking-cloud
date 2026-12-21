@@ -270,37 +270,52 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       commitments, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming });
   }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming]);
   const pageKey = onlyUpcoming ? JSON.stringify([owner, snapshot?.cycle?.id, weekMonday, weeklyCapacity]) : null;
-  const [paging, setPaging] = useState<{ key: string; index: number; shown: ReadonlySet<string> } | null>(null);
-  const transition = useRef<Animation | null>(null);
+  const [paging, setPaging] = useState<{ key: string; limit: number; added: readonly string[] } | null>(null);
   const currentPage = pageKey && paging?.key === pageKey ? paging : null;
-  const leftToShow = useMemo(() => currentPage && inviteOptions
-    ? inviteOptions.filter(card => !currentPage.shown.has(card.id)) : inviteOptions, [currentPage, inviteOptions]);
   const displayedInvites = useMemo(() => weeklyCapacity === undefined ? inviteOptions
-    : typeof weeklyCapacity === "number" && weeklyCapacity > 0 && leftToShow
-      ? leftToShow.slice(0, weeklyCapacity) : null, [weeklyCapacity, inviteOptions, leftToShow]);
-  const hasNext = Boolean(displayedInvites?.length && leftToShow && leftToShow.length > displayedInvites.length);
+    : typeof weeklyCapacity === "number" && weeklyCapacity > 0 && inviteOptions
+      ? inviteOptions.slice(0, currentPage?.limit ?? weeklyCapacity) : null, [weeklyCapacity, inviteOptions, currentPage?.limit]);
+  const hasNext = Boolean(displayedInvites?.length && inviteOptions && inviteOptions.length > displayedInvites.length);
+  const appendTarget = useRef<{ key: string; id: string; collapse?: boolean } | null>(null);
+  const [appendAnnouncement, setAppendAnnouncement] = useState("");
   useEffect(() => {
     setPaging(current => current?.key === pageKey ? current : null);
-    return () => { transition.current?.cancel(); transition.current = null; };
+    setAppendAnnouncement("");
+    if (appendTarget.current?.key !== pageKey) appendTarget.current = null;
   }, [pageKey]);
-  function changeInvitePage(reset: boolean) {
-    if (!pageKey || transition.current || (!reset && !hasNext)) return;
-    const next = reset ? null : {
-      key: pageKey, index: (currentPage?.index ?? 0) + 1,
-      shown: new Set([...(currentPage?.shown ?? []), ...(displayedInvites ?? []).map(card => card.id)])
-    };
-    const apply = () => {
-      setPaging(next);
-      if (list.current) list.current.scrollTop = 0;
-    };
-    const group = list.current?.querySelector<HTMLElement>(".planning-future-invites > ul");
-    if (!group?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
-    const animation = group.animate([{ opacity: 1, transform: "translateY(0)" },
-      { opacity: 0, transform: "translateY(-7px)" }], { duration: 105, easing: "ease-in", fill: "both" });
-    transition.current = animation;
-    void animation.finished.then(() => {
-      if (transition.current === animation) { transition.current = null; apply(); }
-    }, () => {});
+  useEffect(() => {
+    const target = appendTarget.current;
+    const rail = list.current;
+    if (!target || target.key !== pageKey || !rail
+      || (target.collapse ? currentPage !== null : !currentPage?.added.includes(target.id))) return;
+    const frame = requestAnimationFrame(() => {
+      const card = Array.from(rail.querySelectorAll<HTMLElement>("[data-invite-id]")).find(el => el.dataset.inviteId === target.id);
+      if (!card || appendTarget.current !== target) return;
+      appendTarget.current = null;
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+      card.focus({ preventScroll: true });
+      if (/(auto|scroll)/.test(getComputedStyle(rail).overflowY)) {
+        if (target.collapse) rail.scrollTo({ top: 0, behavior });
+        else rail.scrollBy({ top: card.getBoundingClientRect().top - rail.getBoundingClientRect().top - 3, behavior });
+      } else {
+        card.scrollIntoView({ behavior, block: "start" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pageKey, currentPage, displayedInvites]);
+  function appendInvitePage() {
+    if (!pageKey || !hasNext || !displayedInvites || !inviteOptions || typeof weeklyCapacity !== "number" || appendTarget.current) return;
+    const added = inviteOptions.slice(displayedInvites.length, displayedInvites.length + weeklyCapacity).map(card => card.id);
+    if (!added.length) return;
+    appendTarget.current = { key: pageKey, id: added[0] };
+    setPaging({ key: pageKey, limit: displayedInvites.length + added.length, added });
+    setAppendAnnouncement(added.length === 1 ? "Se agregó un candidato." : "Se agregaron " + added.length + " candidatos.");
+  }
+  function collapseInvitePages() {
+    if (!pageKey || !currentPage || !displayedInvites?.length) return;
+    appendTarget.current = { key: pageKey, id: displayedInvites[0].id, collapse: true };
+    setPaging(null);
+    setAppendAnnouncement("Se muestran los candidatos del cupo inicial.");
   }
   const capacityMessage = weeklyCapacity === "past" ? "Esta semana ya terminó."
     : weeklyCapacity === null ? "Aún no podemos confirmar cuántos cafés faltan esta semana."
@@ -402,7 +417,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const email = channels.email ? "mailto:" + encodeURIComponent(channels.email)
       + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message) : null;
     const whatsapp = channels.whatsapp ? "https://wa.me/" + channels.whatsapp + "?text=" + encodeURIComponent(message) : null;
-    return <li key={card.id} className="planning-recommendation" data-invite-id={card.kind === "invite" ? card.id : undefined}>
+    return <li key={card.id} className="planning-recommendation" data-invite-id={card.kind === "invite" ? card.id : undefined}
+      tabIndex={card.kind === "invite" ? -1 : undefined} data-new-invite={card.kind === "invite" && currentPage?.added.includes(card.id) || undefined}>
       <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
       <div className="planning-recommendation-body">
         {card.kind === "invite" ? <div className="planning-candidate-heading">
@@ -509,13 +525,16 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
               {freshFuture && (weeklyCapacity === undefined || typeof weeklyCapacity === "number" && weeklyCapacity > 0) && <section className="planning-future-invites" aria-label="Para agendar">{!onlyUpcoming && <h3>Para agendar</h3>}
                 {busy || linkedBusy ? <ViewSkeleton kind="list" label="Sugerencias para agendar"/>
                   : !inviteOptions ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos confirmar a quién invitar.</p><Button onClick={onRetry}>Reintentar</Button></div>
-                                    : displayedInvites?.length ? <ul key={currentPage?.index ?? 0} data-page-turn={Boolean(currentPage) || undefined}>
+                                    : displayedInvites?.length ? <ul>
                     {displayedInvites.map(item => row({ ...item, kind: "invite" }))}</ul>
                   : <p className="planning-recommendation-feedback">{objectiveFilter ? "No hay sugerencias para " + objectiveFilter.name + "."
                     : futureType !== null && typeFilter ? "No hay sugerencias para " + typeFilter.label + "."
                     : "Por ahora no hay sugerencias para agendar."}</p>}
-                {onlyUpcoming && (hasNext || currentPage) && <button type="button" className="planning-invite-next"
-                  onClick={() => changeInvitePage(!hasNext)}>{hasNext ? "Ver más" : "Volver al inicio"}</button>}
+                {onlyUpcoming && (hasNext || currentPage) && <div className="planning-invite-more-actions">
+                  {currentPage && <button type="button" className="planning-invite-next" onClick={collapseInvitePages}>Ver menos</button>}
+                  {hasNext && <button type="button" className="planning-invite-next" onClick={appendInvitePage}>Ver más</button>}
+                </div>}
+                {onlyUpcoming && <span className="sr-only" role="status">{appendAnnouncement}</span>}
               </section>}
             </> : null}
         </div>

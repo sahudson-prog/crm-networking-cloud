@@ -9,7 +9,8 @@ const option = key => process.argv.includes(key) ? process.argv[process.argv.ind
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
 const futureCoach = process.argv.includes("--future-coach");
-const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands"].includes(arg));
+const invitePagingOnly = process.argv.includes("--invite-paging");
+const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands","--invite-paging"].includes(arg));
 const planningBoot = process.argv.includes("--boot");
 const testRuntimeBands = process.argv.includes("--runtime-bands");
 const browserDevOrigin = "https://wwlbxrdnrojqkhdxkzdx.supabase.co";
@@ -1921,7 +1922,7 @@ async function verifyWeeklyCapacity(browser,url) {
   console.log("PASS capacidad semanal 0/1/3/4/5, cambio de semana, semana pasada y error; 390/1440");
 }
 async function verifyOmittedAndPaging(browser,url) {
-  for(const width of [320,1440]) {
+  for(const width of [320,390,1440]) {
     const ctx=await browser.newContext({viewport:{width,height:900},reducedMotion:width===320?"reduce":"no-preference",
       timezoneId:"America/Santiago",serviceWorkers:"block"});
     try {
@@ -1933,29 +1934,56 @@ async function verifyOmittedAndPaging(browser,url) {
       const omitted=(n)=>panel.getByRole("button",{name:"Omitidos ("+n+")",exact:true});
       const dialog=page.getByRole("dialog",{name:"Candidatos omitidos"});
       const next=panel.getByRole("button",{name:"Ver más",exact:true});
-      const start=panel.getByRole("button",{name:"Volver al inicio",exact:true});
+      const start=panel.getByRole("button",{name:"Ver menos",exact:true});
       await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
       await page.goto(route);
       await cards.nth(3).waitFor();
       const first=await idList();
       await omitted(0).click(); await dialog.getByText("No tienes candidatos omitidos.").waitFor();
       await page.keyboard.press("Escape"); await dialog.waitFor({state:"hidden"});
-      await next.click();
-      await page.waitForFunction(id=>document.querySelector("[data-invite-id]")?.dataset.inviteId!==id,first[0]);
+      assert.equal(await start.count(),0);
+      const focused=(index)=>page.waitForFunction(i=>document.activeElement===document.querySelectorAll("[data-invite-id]")[i],index);
+      const visible=(index)=>page.waitForFunction(i=>{
+        const el=document.querySelectorAll("[data-invite-id]")[i],b=el?.getBoundingClientRect();
+        const rail=el?.closest(".planning-recommendations-scroll"), scroll=rail?.getBoundingClientRect();
+        return b && b.top<innerHeight-25 && b.bottom>100 && scroll && b.top<scroll.bottom;
+      },index);
+      await next.click(); await cards.nth(7).waitFor(); await focused(4); await visible(4);
       const second=await idList();
-      assert.equal(second.length,4);
-      assert(!second.some(id=>first.includes(id)));
-      await next.click(); await start.waitFor();
+      assert.equal(second.length,8); assert.deepEqual(second.slice(0,4),first);
+      await start.waitFor();
+      await next.click(); await cards.nth(9).waitFor(); await focused(8); await visible(8);
       const third=await idList();
-      assert.equal(third.length,2);
-      assert.equal(new Set([...first,...second,...third]).size,10);
-      await start.click(); await cards.nth(3).waitFor(); assert.deepEqual(await idList(),first);
-      await next.click();
-      await page.waitForFunction(id=>document.querySelector("[data-invite-id]")?.dataset.inviteId!==id,first[0]);
+      assert.equal(third.length,10); assert.deepEqual(third.slice(0,8),second);
+      assert.equal(new Set(third).size,10);
+      assert.equal(await next.count(),0);
+      await start.click();
+      await cards.nth(4).waitFor({state:"hidden"}); await focused(0); await visible(0);
+      assert.deepEqual(await idList(),first);
+      assert.equal(await start.count(),0);
+      assert.equal(await omitted(0).count(),1,"collapse is not dismissal");
+      await next.click(); await cards.nth(7).waitFor(); await focused(4);
+      assert.deepEqual(await idList(),second,"the same candidates can be expanded again");
       await page.getByRole("button",{name:"Semana siguiente"}).click();
       await cards.nth(2).waitFor();
       assert.deepEqual(await idList(),first.slice(0,3),"new week resets page and uses its smaller capacity");
       await page.getByRole("button",{name:"Hoy",exact:true}).click(); await cards.nth(3).waitFor();
+      if(width===1440) {
+        await page.goto(route.replace("weeklyCount=0","weeklyCount=1"));
+        await cards.nth(2).waitFor();
+        const badge=page.locator(".planning-week-projected");
+        assert.match(await badge.innerText(),/^1 de 4/);
+        await next.click(); await cards.nth(5).waitFor(); await focused(3);
+        await page.getByRole("button",{name:"Semana siguiente"}).click();
+        assert.match(await badge.innerText(),/^1 de 4/);
+        await cards.nth(3).waitFor({state:"hidden"});
+        assert.equal(await cards.count(),3,"switch resets even with equal capacity");
+        await next.click(); await cards.nth(5).waitFor(); await focused(3);
+        await page.getByRole("button",{name:"Hoy",exact:true}).click();
+        await cards.nth(3).waitFor({state:"hidden"});
+        assert.equal(await cards.count(),3,"Hoy also resets equal capacity");
+        await page.goto(route); await cards.nth(3).waitFor();
+      }
       const firstCard=cards.first();
       const contact=await firstCard.locator("h4").innerText();
       await firstCard.getByRole("button",{name:/Omitir sugerencia/}).click();
@@ -2007,7 +2035,7 @@ async function verifyOmittedAndPaging(browser,url) {
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     } finally {await ctx.close();}
   }
-  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3 páginas únicas; 320/1440");
+  console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 4→8→10→4 candidatos únicos y foco; 320/390/1440");
 }
 async function main() {
   await bundle();
@@ -2017,8 +2045,9 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach ? "msedge" : "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly ? "msedge" : "chrome", headless: true });
   try {
+    if (invitePagingOnly) { await verifyOmittedAndPaging(browser,url); return; }
     if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
     if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
     if (planningBoot || fullPlanning) {
