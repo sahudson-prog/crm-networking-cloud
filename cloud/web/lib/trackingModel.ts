@@ -27,7 +27,11 @@ export type TrackingSnapshot = {
   interactions: TrackingInteraction[];
   participants: Array<{ interaction_id: string; contact_id: string }>;
   sources: Array<{ interaction_id: string; provider: string; source_service: string; sync_status: string; is_active: boolean }>;
-  priorities: Array<{ id: string; objective_name: string; objective_type: ObjectiveType; priority_level: ObjectivePriority }>;
+  priorities: Array<{
+    id: string; objective_name: string; objective_type: ObjectiveType; priority_level: ObjectivePriority;
+    // Absent on the previous snapshot contract. Null and zero are actual unconfigured goals.
+    coffee_goal?: number | null; coffee_goal_version?: string; coffee_goal_editable?: boolean;
+  }>;
   assignments: Array<{ contact_id: string; objective_id: string }>;
   opportunities: TrackingOpportunity[];
   companies: HeadhunterCompanyMasterRow[];
@@ -84,13 +88,15 @@ export function networkingContactIds(contacts: ReadonlyArray<{id:string;networki
   };
 }
 
+export function excludedFromTracking(i: TrackingInteraction, sources: TrackingSnapshot["sources"]) {
+  return Boolean(i.is_deleted) || isInteractionDismissed({ metadata: {
+    deleted: Boolean(i.metadata?.deleted), dismissed: Boolean(i.metadata?.dismissed)
+  } }) || sources.some(s => s.sync_status === "deleted_at_source");
+}
+
 /** Only lifecycle persisted by existing writers is interpreted, never inferred attendance. */
 export function coffeeEligibility(i: TrackingInteraction, sources: TrackingSnapshot["sources"]): "valid" | "excluded" {
-  if (i.is_deleted || isInteractionDismissed({ metadata: {
-    deleted: Boolean(i.metadata?.deleted), dismissed: Boolean(i.metadata?.dismissed)
-  } })) return "excluded";
-  if (sources.some(s => s.sync_status === "deleted_at_source")) return "excluded";
-  if (i.interaction_type !== "calendar") return "excluded";
+  if (i.interaction_type !== "calendar" || excludedFromTracking(i, sources)) return "excluded";
   const ics = i.metadata?.ics_import;
   if (ics?.status?.toUpperCase() === "CANCELLED" || ics?.method?.toUpperCase() === "CANCEL") return "excluded";
   // Local Calendar records need no external status or provenance confirmation.
@@ -99,7 +105,7 @@ export function coffeeEligibility(i: TrackingInteraction, sources: TrackingSnaps
 
 function instant(value: string | null | undefined) { return value ? Date.parse(value) : NaN; }
 // PostgreSQL timestamps carry microseconds. Date alone would round both sides of a boundary down.
-function instantMicros(value: string | null | undefined): bigint | null {
+export function instantMicros(value: string | null | undefined): bigint | null {
   const ms = instant(value);
   if (!Number.isFinite(ms)) return null;
   const fraction = /\.(\d+)(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.exec(value!)?.[1] ?? "";
@@ -143,7 +149,7 @@ export function nearestProjectedContacts(events:ReadonlyArray<{key:string;at:num
   return nearest;
 }
 
-export type FirstCoffeeHistory = Pick<TrackingSnapshot, "interactions" | "participants" | "sources"> & {
+export type FirstCoffeeHistory = Pick<TrackingSnapshot, "interactions" | "sources"> & {
   transitions: Array<TrackingSnapshot["transitions"][number] & {event_kind?: string; changed_fields?: string[]}>;
   coverageSince?: string;
   contactNames?: Record<string,string>;
@@ -251,8 +257,17 @@ export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilte
     }
     return result;
   };
-  const groupEligible = (priority?: string) => new Set([...eligible]
-    .filter(id => !priority || assigned.get(id)?.has(priority)).map(id => groupKey.get(id)!));
+  // Keep the exact members behind the count, including priority-scoped HH grouping.
+  const groupEligible = (priority?: string) => {
+    const groups = new Map<string, string[]>();
+    for (const id of eligible) {
+      if (priority && !assigned.get(id)?.has(priority)) continue;
+      const key = groupKey.get(id)!;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(id);
+    }
+    return groups;
+  };
   const accredited = new Map([...attribution.dates].filter(([id])=>eligible.has(id)));
   const futureEvents = futureCalendar.map(({ contactId, at }) => ({ key: groupKey.get(contactId)!, at }));
   const futureFirst = new Map<string, number>();
@@ -269,10 +284,13 @@ export function buildTracking(snapshot: TrackingSnapshot, filters: TrackingFilte
     state: "ready" as const, start, startMicros, now, zone, counts, blue, green, futureEvents,
     unattributedCoffeeCount: counts[1] - blue.size,
     ratios: counts.slice(1).map((count, i) => counts[i] ? 100 * count / counts[i] : null),
-    priorities: priorities.filter(p => !selected.size || selected.has(p.id)).map(p => ({
-      ...p, contactCount: group(contacted, p.id).size, coffeeCount: groupEligible(p.id).size,
-      opportunityCount: opportunities.filter(o => o.situation === "active" && o.objective_ids.includes(p.id)).length
-    }))
+    priorities: priorities.filter(p => !selected.size || selected.has(p.id)).map(p => {
+      const coffeeGroups = groupEligible(p.id);
+      return {
+        ...p, contactCount: group(contacted, p.id).size, coffeeCount: coffeeGroups.size, coffeeGroups,
+        opportunityCount: opportunities.filter(o => o.situation === "active" && o.objective_ids.includes(p.id)).length
+      };
+    })
   };
 }
 

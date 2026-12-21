@@ -24,6 +24,7 @@ const {renderToStaticMarkup} = require('react-dom/server');
 const {AppRouterContext} = require('next/dist/shared/lib/app-router-context.shared-runtime');
 const {ContactTable} = require('../../components/ContactTable.tsx');
 const {CoachModule} = require('../../components/CoachPreview.tsx');
+const {CoachMokaAvatar} = require('../../components/CoachMokaAvatar.tsx');
 const {GamificationPanel} = require('../../components/GamificationPanel.tsx');
 const {buildGamification} = require('../../lib/gamificationModel.ts');
 const {trackingFixture, coffee} = require('../trackingFixtures.ts');
@@ -63,10 +64,35 @@ stylesheet.walkAtRules(rule=>{if(['import','media','container'].includes(rule.na
 const css=stylesheet.toString();
 const composition=fs.readFileSync(path.join(__dirname,'landing-compositions.css'),'utf8');
 const escapeXml=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function swapLandingCoachAvatar(markup) {
+  const cell=renderToStaticMarkup(h(CoachMokaAvatar,{speakingStill:true})).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ');
+  // Both the archived SVG and freshly rendered HTML keep this rail boundary.
+  const start=markup.indexOf('<div class="coach-bot"');
+  const end=markup.indexOf('<div class="toolbar coach-actions"',start);
+  if(start<0||end<0||!/<div class="coach-floating-bot[^>]*>\s*$/.test(markup.slice(0,start)))throw Error('Approved Coach avatar boundary not found');
+  return markup.slice(0,start)+'<div class="coach-bot" data-coach-avatar="moka">'+cell+'</div></div>'+markup.slice(end);
+}
+function coachStillStyle() {
+  const sprite=fs.readFileSync(path.join(root,'public/brand/coach-moka-idle.webp')).toString('base64');
+  return `\n/* landing-coach-avatar:start */
+.product-coach .coach-bot[data-coach-avatar="moka"] { animation: none; }
+.product-coach .coach-moka-full { position: absolute; top: 50%; left: 50%; width: 100px; aspect-ratio: 150 / 152; transform: translate(-50%, -50%); background: url("data:image/webp;base64,${sprite}") no-repeat 0 0 / 600% 100%; }
+.product-coach .coach-moka-speech[data-still] { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* landing-coach-avatar:end */`;
+}
 fs.mkdirSync(output,{recursive:true});
 for(const [id,component] of Object.entries(slides)){
   if(only && only!==id)continue;
-  const markup=renderToStaticMarkup(h(AppRouterContext.Provider,{value:{push(){},replace(){},refresh(){},prefetch(){},back(){},forward(){}}},component));
+  // For an avatar-only update, preserve the exact approved slide, not a fresh layout render.
+  if(id==='coach') {
+    const approved=fs.readFileSync(path.join(root,'public/landing/coach.svg'),'utf8');
+    const oldStyle=/\n\/\* landing-coach-avatar:start \*\/[\s\S]*?\/\* landing-coach-avatar:end \*\//;
+    const style=coachStillStyle();
+    const asset=oldStyle.test(approved)?approved.replace(oldStyle,()=>style):approved.replace('</style>',()=>style+'</style>');
+    fs.writeFileSync(path.join(output,'coach.svg'),swapLandingCoachAvatar(asset));
+  }
+  let markup=renderToStaticMarkup(h(AppRouterContext.Provider,{value:{push(){},replace(){},refresh(){},prefetch(){},back(){},forward(){}}},component));
+  if(id==='coach') markup=swapLandingCoachAvatar(markup);
   const dom=parseDocument(markup,{xmlMode:true});
   const namespaceSvg=node=>{
     if(node.name==='svg')node.attribs.xmlns='http://www.w3.org/2000/svg';
@@ -75,9 +101,10 @@ for(const [id,component] of Object.entries(slides)){
   };
   namespaceSvg(dom);
   const stage=`<div class="product-stage"><div class="product-${id}">${serialize(dom,{xmlMode:true})}</div></div>`;
-  fs.writeFileSync(path.join(output,`${id}.html`),`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'"><title>${id} - fixture sintético</title><style>${css}\n${composition}</style></head><body>${stage}</body></html>`);
+  fs.writeFileSync(path.join(output,`${id}.html`),`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'"><title>${id} - fixture sintético</title><style>${css}\n${composition}${id==='coach'?coachStillStyle():''}</style></head><body>${stage}</body></html>`);
   // foreignObject preserves the actual DOM and CSS, without scripts, effects or
   // a raster background. SVG-as-image is inert; transparency is native.
-  fs.writeFileSync(path.join(output,`${id}.svg`),`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="700" viewBox="0 0 1280 700"><foreignObject width="1280" height="700"><div xmlns="http://www.w3.org/1999/xhtml"><style>${escapeXml(css+'\n'+composition)}</style>${stage}</div></foreignObject></svg>`);
+  if(id==='coach')continue;
+  fs.writeFileSync(path.join(output,`${id}.svg`),`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="700" viewBox="0 0 1280 700"><foreignObject width="1280" height="700"><div xmlns="http://www.w3.org/1999/xhtml"><style>${escapeXml(css+'\n'+composition+(id==='coach'?coachStillStyle():''))}</style>${stage}</div></foreignObject></svg>`);
 }
 console.log('PASS: transparent real-component SVG/HTML compositions; synthetic data only.');

@@ -14,7 +14,12 @@ import { Button } from "./ui/Button";
 type InteractionEditorDialogProps = {
   contact: Pick<ContactRow, "id" | "display_name"> & Partial<Pick<ContactRow, "company" | "role">>;
   lastInteractionAt?: string | null;
-  interaction?: InteractionRow | null; coffeePreset?: boolean;
+  interaction?: InteractionRow | null; coffeePreset?: boolean; coffeeDay?: string | null;
+  thanksType?: "email" | "message";
+  reconnectType?: "email" | "message";
+  reconnectAfter?: number;
+  thankYou?: { episodeId: string; coffeeAt: string };
+  focusOnOpen?: boolean;
   open: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -39,7 +44,9 @@ const INTERACTION_ICONS: Record<InteractionRow["interaction_type"], IconName> = 
 };
 const INTERACTION_ORDER = ["message", "call", "manual", "email", "calendar"] as const;
 
-export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, open, onClose, onSaved }: InteractionEditorDialogProps) {
+export function InteractionEditorDialog({ contact, lastInteractionAt, interaction, coffeePreset=false, coffeeDay, thanksType, reconnectType, reconnectAfter, thankYou, focusOnOpen = false, open, onClose, onSaved }: InteractionEditorDialogProps) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open && focusOnOpen) closeButton.current?.focus(); }, [open, focusOnOpen]);
   const [interactionType, setInteractionType] = useState<InteractionRow["interaction_type"]>("message");
   const [direction, setDirection] = useState<NonNullable<InteractionRow["direction"]>>("unknown");
   const [occurredAt, setOccurredAt] = useState("");
@@ -74,18 +81,18 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
 
   useEffect(() => {
     if (!open) { setNowFor(null); return; }
-    setInteractionType(interaction?.interaction_type || (coffeePreset?"calendar":"message"));
-    setDirection((interaction?.direction as NonNullable<InteractionRow["direction"]>) || "unknown");
+    setInteractionType(interaction?.interaction_type || (coffeePreset ? "calendar" : thanksType ?? reconnectType ?? "message"));
+    setDirection((interaction?.direction as NonNullable<InteractionRow["direction"]>) || (thanksType || reconnectType ? "outbound" : "unknown"));
     const localTimestamp = formatDateTimeLocal(interaction?.occurred_at) || formatDateTimeLocal(new Date().toISOString());
-    setOccurredAt(localTimestamp);
-    setNowFor(interaction ? null : modeKey);
-    setSubject(interaction?.subject || (coffeePreset?"Café con "+contact.display_name:""));
+    setOccurredAt(coffeeDay !== undefined && !interaction ? (coffeeDay ?? "") + "T" : localTimestamp);
+    setNowFor(interaction || coffeeDay !== undefined ? null : modeKey);
+    setSubject(interaction?.subject || (coffeePreset ? "Café con " + contact.display_name : thanksType ? "Agradecimiento por el café" : reconnectType ? "Retomar la conversación" : ""));
     setNotes(interaction?.user_notes_raw || "");
     setPreventReimport(Boolean(interaction?.metadata?.prevent_reimport));
     setConfirmingDelete(false);
     setDeleting(false);
     setMessage("");
-  }, [interaction, open, coffeePreset, contact.display_name, modeKey]);
+  }, [interaction, open, coffeePreset, coffeeDay, thanksType, reconnectType, contact.display_name, modeKey]);
 
   useEffect(() => {
     if (!open || !useNow) return;
@@ -95,14 +102,15 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
     return () => window.clearInterval(timer);
   }, [open, interaction, useNow]);
 
-  const title = interaction ? "Editar interacción" : "Registrar interacción";
+  const title = interaction ? "Editar interacción" : coffeeDay !== undefined ? "Registrar cita" : "Registrar interacción";
   const contactRole = cleanContactRole(contact.role), contactCompany = cleanContactCompany(contact.company);
   const contactContext = joinCompact([
     contact.display_name,
     contactRole && contactCompany ? contactRole + " en " + contactCompany : contactRole || contactCompany,
     relativeInteraction(lastInteractionAt)
   ], "");
-  const canSave = Boolean(occurredAt) && !saving && !deleting;
+  const [coffeeDate = "", coffeeTime = ""] = occurredAt.split("T");
+  const canSave = Boolean(occurredAt) && (coffeeDay === undefined || Boolean(coffeeDate && coffeeTime)) && !saving && !deleting;
 
   if (!open) return null;
 
@@ -111,16 +119,23 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
     setSaving(true);
     setMessage("");
     try {
+      const now = new Date();
+      const when = useNow ? now.toISOString()
+        : interaction?.occurred_at && occurredAt === formatDateTimeLocal(interaction.occurred_at) ? interaction.occurred_at : occurredAt;
+      if (reconnectAfter !== undefined && (direction !== "outbound" || !["email", "message", "call"].includes(interactionType)
+        || !(Date.parse(when) > reconnectAfter && Date.parse(when) <= now.getTime()))) {
+        throw new Error("Registra un correo, mensaje o llamada saliente que ya ocurrió para retomar el contacto.");
+      }
       await saveInteractionFromEditor({
         interactionId: interaction?.id,
         contactId: contact.id,
         interactionType,
         direction,
-        occurredAt: useNow ? new Date().toISOString()
-          : interaction?.occurred_at && occurredAt === formatDateTimeLocal(interaction.occurred_at) ? interaction.occurred_at : occurredAt,
+        occurredAt: when,
         subject,
         userNotesRaw: notes,
-        source: interaction ? "contact_profile_edit" : "contact_profile_create"
+        source: thankYou ? "coach_register_thank_you" : interaction ? "contact_profile_edit" : "contact_profile_create",
+        ...(thankYou && { thankYou })
       });
       onSaved?.();
       onClose();
@@ -172,10 +187,12 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
             <h2 id="interaction-editor-title">{title}</h2>
             <p>{contactContext}</p>
           </div>
-          <Button icon="close" square aria-label="Cerrar editor de interaccion" onClick={onClose} />
+          <Button ref={closeButton} icon="close" square aria-label="Cerrar editor de interaccion" onClick={onClose} />
         </header>
 
         <div className="interaction-editor-body">
+          {coffeeDay !== undefined && <p className="meta">La cita se registra solo en Coffeecito. No se enviará una invitación.</p>}
+          {thanksType && <p className="meta">Guarda el agradecimiento para recordar cuándo retomaste la conversación y evitar que el Coach vuelva a sugerirlo.</p>}
           <div className="interaction-create-choice-row">
             <div role="group" aria-labelledby="interaction-type-label">
               <span id="interaction-type-label" className="interaction-field-label">Tipo</span>
@@ -198,7 +215,12 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
               </div>
             </div>
           </div>
-          <div>
+          {coffeeDay !== undefined && !interaction ? <div className="interaction-create-when">
+            <label className="field"><span>Fecha</span><input type="date" value={coffeeDate} disabled={saving}
+              onChange={event => setOccurredAt(event.target.value + "T" + coffeeTime)}/></label>
+            <label className="field"><span>Hora</span><input type="time" value={coffeeTime} disabled={saving}
+              onChange={event => setOccurredAt(coffeeDate + "T" + event.target.value)}/></label>
+          </div> : <div>
             <span id="interaction-when-label" className="interaction-field-label">Cuándo</span>
             <div className="interaction-create-when">
               <InteractionWhenPicker value={occurredAt} disabled={saving || !occurredAt}
@@ -212,7 +234,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
                 setNowFor(modeKey);
               }}>Ahora</Button>
             </div>
-          </div>
+          </div>}
           <label className="field">
             <span>Título</span>
             <input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Café con Alex en Falabella" />
@@ -268,7 +290,7 @@ export function InteractionEditorDialog({ contact, lastInteractionAt, interactio
             <div className="interaction-save-actions">
               <Button disabled={saving || deleting} onClick={onClose}>Cancelar</Button>
               <Button disabled={!canSave} onClick={save} tone="primary">
-                {saving ? "Guardando..." : interaction ? "Guardar cambios" : "Registrar interacción"}
+                {saving ? "Guardando..." : interaction ? "Guardar cambios" : thankYou ? "Registrar agradecimiento" : reconnectType ? "Registrar contacto" : "Registrar interacción"}
               </Button>
             </div>
           )}

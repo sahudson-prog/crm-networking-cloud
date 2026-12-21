@@ -135,10 +135,11 @@ function civilCoffeeWeeks(history: CoffeeHistory | null, now: number, zone: stri
   const level = !total ? "empty" : average === null || average < 2 ? "fire" : average < 3 ? "rocket" : "radiation";
   return { streak: known(streak), current: known(count(current)), average, weeks, level, initial: !total, issues };
 }
+export const weeklyProjectedCoffeeTarget = 4;
 export type Goal = { id: "realized" | "projected" | "prioritized"; title: string; metric: Metric; target: number; text: string; completed: boolean; progress: number };
 export function weeklyGoals(realized: Metric, projected: Metric, numerator: number | null, denominator: number | null): Goal[] {
   const goal = (id: Goal["id"], title: string, metric: Metric, target: number, text: string): Goal => ({ id, title, metric, target, text, completed: metric.value !== null && metric.value >= target, progress: metric.value === null ? 0 : Math.min(100, 100 * metric.value / target) });
-  const goals = [goal("realized", "Cafés concretados", realized, 2, `Llevas ${realized.value} de 2`), goal("projected", "Cafés proyectados", projected, 4, `${projected.value} de 4`)];
+  const goals = [goal("realized", "Cafés concretados", realized, 2, `Llevas ${realized.value} de 2`), goal("projected", "Cafés proyectados", projected, weeklyProjectedCoffeeTarget, `${projected.value} de ${weeklyProjectedCoffeeTarget}`)];
   if (goals.every(g => g.completed)) {
     const metric = numerator === null || denominator === null ? unavailable("Prioridades no disponibles") : denominator === 0 ? unavailable("Sin contactos para evaluar") : known(numerator === denominator ? 100 : Math.min(99, Math.floor(100 * numerator / denominator)));
     goals.push(goal("prioritized", "Prioridad cargada", metric, 100, metric.value === null ? metric.reason ?? "No disponible" : `${numerator} de ${denominator} (${metric.value}%)`));

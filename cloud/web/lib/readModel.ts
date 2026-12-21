@@ -77,6 +77,8 @@ export type ContactReferralRow = {
 
 export type InteractionRow = {
   id: string;
+  provider?: string | null;
+  is_deleted?: boolean;
   interaction_type: "email" | "calendar" | "call" | "message" | "manual";
   direction: "inbound" | "outbound" | "internal" | "unknown" | null;
   occurred_at: string | null;

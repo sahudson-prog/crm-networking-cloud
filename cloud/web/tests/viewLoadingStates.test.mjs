@@ -16,7 +16,7 @@ function load(file,deps,expose=[]){
   const module={exports:{}};
   const code=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8')+(expose.length?'\nexport { '+expose.join(',')+' };':''),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-  vm.runInNewContext(code,{module,exports:module.exports,console,crypto,Intl,Date,setTimeout,clearTimeout,require(name){
+  vm.runInNewContext(code,{module,exports:module.exports,console,crypto,Intl,Date,setTimeout,clearTimeout,process:{env:{NODE_ENV:"test"}},require(name){
     if(name==='react/jsx-runtime')return jsx;
     if(name in deps)return deps[name];
     throw Error('Unexpected dependency: '+name);
@@ -85,41 +85,55 @@ function dashboardFixture(){
   const h=hooks();let revision=0,primary=deferred(),detail=deferred(),primaryCalls=0,detailCalls=0;
   const deps={...common(h,()=>revision),
     'lucide-react':{Binoculars:Icon,Building2:Icon,ChartColumn:Icon,ChartSpline:Icon,Handshake:Icon,MessagesSquare:Icon},
-    '../lib/indicatorReads':{peekTrackingSnapshot:()=>null,peekSharedView:()=>null,invalidateIndicatorReads(){},readSharedTrackingSnapshot:()=>{primaryCalls++;return primary.promise;}},
+    '../lib/indicatorReads':{peekTrackingSnapshot:()=>null,peekSharedView:()=>null,getSharedReadOwner:()=>"fixture-owner",invalidateIndicatorReads(){},readSharedTrackingSnapshot:()=>{primaryCalls++;return primary.promise;}},
     '../lib/dashboardDetails':{readDashboardDetails:()=>{detailCalls++;return detail.promise;}},
     '../lib/trackingModel':{defaultTrackingFilters:{priorityIds:[],headhunters:'all'},buildTracking:s=>({state:'ready',priorities:s.priorities})},
     '../lib/networkingScope':{selectNetworkingContacts:c=>c},'./WorkspaceState':{useWorkspace:()=>({})},
     './EditorialFeed':{EditorialFeed:()=>null},'./HomeGamification':{HomeGamification:()=>null,useHomeRefresh(){}},
     './useTrackingViewFilters':{useTrackingViewFilters:()=>({filters:{priorityIds:[],headhunters:'all'},quickQuery:'',selectedDomains:new Set(),setFilters(){},setQuickQuery(){},setSelectedDomains(){}})},
     '../lib/cloudData':{buildHeadhunterCompanies:c=>c},'../lib/contactFilters':{DEFAULT_CONTACT_FILTERS:{},filterContacts:c=>c},
-    '../lib/objectiveMetrics':{buildObjectiveMetrics:()=>[]},'./ContactFilterControls':{ContactFilterControls:()=>null},
+    './ContactFilterControls':{ContactFilterControls:()=>null},
     './TrackingView':{TrackingView:()=>null,TrackingPyramid:()=>null,TrackingBars:()=>null},
-    './ObjectiveMetricsTable':{ObjectiveMetricsTable:({rows})=>React.createElement('p',null,'primary-'+rows.map(r=>r.contactCount).join(','))},
+    './PlanningCoffeeCreation':{PlanningCoffeeCreation:({children})=>children},
+    './PlanningWeekPanel':{PlanningWeekPanel:({snapshot})=>snapshot&&React.createElement('p',null,'primary-'+snapshot.priorities[0].contactCount)},
+    './PlanningRecommendationsPanel':{PlanningRecommendationsPanel:({agenda,details,busy,failed,weeklyCapacity})=>
+      React.createElement(React.Fragment,null,agenda,
+        details&&React.createElement('p',null,'detail-'+details.contacts.map(c=>c.id).join(',')),
+        React.createElement('p',null,'capacity-'+(weeklyCapacity===null?'unknown':weeklyCapacity)),
+        React.createElement('p',null,'recommendations-'+(failed?'failed':busy?'pending':'ready')))},
+    '../lib/planningWeek':{planningWeekAnchor:()=>({monday:"2026-10-26"})},
+    '../lib/planningFutureCoffee':{planningWeekFutureCoffeeCount:s=>s.priorities[0].contactCount},
+    '../lib/gamificationModel':{weeklyProjectedCoffeeTarget:4},
+    '../lib/planningOmissionStore':{readPlanningOmissions(){throw Error('No persistence in this fixture');},writePlanningOmission(){throw Error('No persistence in this fixture');}},
+    '../lib/planningOmissionRuntime':{planningOmissionRuntime:()=>"off"},
+    '../lib/supabaseClient':{supabase:null},
+    '../lib/planningLinkedReferralRead':{readLinkedPlanningReferrals:async()=>[]},
+    '../lib/planningReferralRead':{readPlanningReferrals:async()=>[]},
     './HeadhunterCompanies':{HeadhunterCompanies:({rows})=>React.createElement('p',null,'detail-'+rows.map(r=>r.id).join(','))},
     './InteractionTimelineList':{InteractionTimelineList:()=>null,groupParticipantsByInteraction:()=>new Map(),groupSourcesByInteraction:()=>new Map()},
     './ReferralActions':{ReferralActions:()=>null}
   };
   const Component=load('components/ReadOnlyDashboard.tsx',deps).ReadOnlyDashboard;
   return {render:()=>h.render(Component,{view:'planning'}),h,
-    snapshot:n=>({cycle:{id:'cycle'},priorities:[{id:'priority',contactCount:n,coffeeCount:0}]}),
+    snapshot:n=>({as_of:"2026-10-30T16:00:00Z",cycle:{id:'cycle',started_at:"2026-10-01T00:00:00Z"},priorities:[{id:'priority',contactCount:n,coffeeCount:0}]}),
     details:n=>({contacts:[{id:String(n)}],interactions:[],participants:[],sources:[],referrals:[]}),
     get primary(){return primary;},get detail(){return detail;},calls:()=>[primaryCalls,detailCalls],
     refresh(){revision++;primary=deferred();detail=deferred();}};
 }
 test('Planning: parallel reads, early primary, coherent refresh, late generations ignored',async()=>{
-  const f=dashboardFixture();assert.match(html(f.render()),/view-skeleton/);assert.deepEqual(f.calls(),[1,1]);
-  f.primary.resolve(f.snapshot(1));await tick();let screen=html(f.render());assert.match(screen,/primary-1/);assert.match(screen,/view-skeleton/);
-  f.detail.resolve(f.details(1));await tick();screen=html(f.render());assert.match(screen,/detail-1/);
-  f.refresh();f.render();f.primary.resolve(f.snapshot(2));await tick();screen=html(f.render());assert.match(screen,/primary-1/);assert.match(screen,/detail-1/);assert.doesNotMatch(screen,/view-skeleton/);
-  const oldDetail=f.detail;f.refresh();f.render();oldDetail.resolve(f.details(2));await tick();assert.doesNotMatch(html(f.render()),/detail-2/);
-  f.primary.resolve(f.snapshot(3));f.detail.resolve(f.details(3));await tick();screen=html(f.render());assert.match(screen,/primary-3/);assert.match(screen,/detail-3/);
+  const f=dashboardFixture();let screen=html(f.render());assert.match(screen,/recommendations-pending/);assert.match(screen,/capacity-unknown/);assert.deepEqual(f.calls(),[1,1]);
+  f.primary.resolve(f.snapshot(1));await tick();screen=html(f.render());assert.match(screen,/primary-1/);assert.match(screen,/recommendations-pending/);assert.match(screen,/capacity-unknown/);
+  f.detail.resolve(f.details(1));await tick();f.render();await tick();screen=html(f.render());assert.match(screen,/detail-1/);assert.match(screen,/recommendations-ready/);assert.match(screen,/capacity-3/);
+  f.refresh();f.render();f.primary.resolve(f.snapshot(2));await tick();screen=html(f.render());assert.match(screen,/primary-1/);assert.match(screen,/detail-1/);assert.match(screen,/capacity-unknown/);
+  const oldDetail=f.detail;f.refresh();f.render();oldDetail.resolve(f.details(2));await tick();assert.doesNotMatch(html(f.render()),/detail-2|primary-2/);
+  f.primary.resolve(f.snapshot(3));f.detail.resolve(f.details(3));await tick();f.render();await tick();screen=html(f.render());assert.match(screen,/primary-3/);assert.match(screen,/detail-3/);assert.match(screen,/capacity-1/);
 });
 test('Planning: secondary failure retains primary and retry does not reset content',async()=>{
   const f=dashboardFixture();f.render();f.primary.resolve(f.snapshot(1));f.detail.reject(Error('secondary'));await tick();
-  let tree=f.render();assert.match(html(tree),/primary-1/);assert.match(html(tree),/Reintentar detalle/);assert.doesNotMatch(html(tree),/Sin indicadores|view-skeleton/);
+  let tree=f.render();assert.match(html(tree),/primary-1/);assert.match(html(tree),/Reintentar detalle/);assert.match(html(tree),/recommendations-failed/);assert.match(html(tree),/capacity-unknown/);assert.doesNotMatch(html(tree),/Sin indicadores/);
   f.refresh();f.render();f.primary.resolve(f.snapshot(2));f.detail.resolve(f.details(2));await tick();assert.match(html(f.render()),/detail-2/);
   f.refresh();f.render();f.primary.reject(Error('primary'));f.detail.resolve(f.details(3));await tick();tree=f.render();
-  assert.match(html(tree),/primary-2/);assert.match(html(tree),/detail-2/);assert.match(html(tree),/Reintentar/);assert.doesNotMatch(html(tree),/detail-3/);
+  assert.match(html(tree),/primary-2/);assert.match(html(tree),/detail-2/);assert.match(html(tree),/Reintentar/);assert.match(html(tree),/capacity-unknown/);assert.doesNotMatch(html(tree),/detail-3/);
 });
 
 test('Opportunity gate: cached board remains mounted on verification error, retry recovers',async()=>{

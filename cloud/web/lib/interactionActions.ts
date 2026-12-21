@@ -17,6 +17,7 @@ export type InteractionEditorInput = {
   subject: string;
   userNotesRaw: string;
   source?: string;
+  thankYou?: { episodeId: string; coffeeAt: string };
 };
 
 export async function saveInteractionFromEditor(input: InteractionEditorInput) {
@@ -37,6 +38,15 @@ export async function saveInteractionFromEditor(input: InteractionEditorInput) {
 
   const isCreate = !normalized.interactionId;
   const now = new Date().toISOString();
+  const marker = normalized.thankYou;
+  if (marker && (!isCreate || !marker.episodeId.startsWith("thank:" + normalized.contactId + ":")
+    || !/^thank:[^:]+:[^:]+:[^:]+$/.test(marker.episodeId)
+    || !Number.isFinite(Date.parse(marker.coffeeAt)) || normalized.direction !== "outbound"
+    || !["email", "message", "call"].includes(normalized.interactionType)
+    || Date.parse(normalized.occurredAt) <= Date.parse(marker.coffeeAt)
+    || Date.parse(normalized.occurredAt) > Date.parse(now))) {
+    throw new Error("Registra un correo, mensaje o llamada saliente que ya ocurrió después del café.");
+  }
   const actionName = isCreate ? "interaction.create_manual" : "interaction.update_user_notes";
   const before = isCreate ? null : await readInteractionSnapshot(userId, normalized.interactionId);
 
@@ -69,7 +79,7 @@ export async function saveInteractionFromEditor(input: InteractionEditorInput) {
       subject: normalized.subject,
       user_notes_raw: normalized.userNotesRaw,
       provider: isCreate ? "app" : before?.provider ?? undefined,
-      metadata: isCreate ? { source: "manual" } : undefined
+      metadata: isCreate ? { source: "manual", ...(marker && { coach_thank_you_episode: marker.episodeId }) } : undefined
     };
 
     if (isCreate) {
@@ -245,7 +255,8 @@ function normalizeInteractionInput(input: InteractionEditorInput): InteractionEd
     occurredAt: normalizeDateTime(input.occurredAt),
     subject: input.subject.trim(),
     userNotesRaw: input.userNotesRaw.trim(),
-    source: input.source
+    source: input.source,
+    ...(input.thankYou && { thankYou: input.thankYou })
   };
 }
 

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "./ui/Button";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 
-export function ImportDialogFrame({ title, children, onClose, busy = false, compact = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; compact?: boolean }) {
+export function ImportDialogFrame({ title, children, onClose, busy = false, compact = false, closeLabel = "Cerrar importación" }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; compact?: boolean; closeLabel?: string }) {
   useBodyScrollLock(true);
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -76,7 +76,7 @@ export function ImportDialogFrame({ title, children, onClose, busy = false, comp
   }}>
     <header className="modal-head">
       <h2 id={`${id}-title`}>{title}</h2>
-      <Button disabled={busy} aria-label="Cerrar importación" icon="close" square onClick={dismiss} />
+      <Button disabled={busy} aria-label={closeLabel} icon="close" square onClick={dismiss} />
     </header>
     {children}
   </dialog>, document.body);

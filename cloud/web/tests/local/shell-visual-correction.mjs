@@ -2,6 +2,33 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+export async function inspectCoachMoka(page, width) {
+ const coach=await page.evaluate(()=>{
+  const button=document.querySelector('.shell-coach-trigger');
+  const wrapper=button.querySelector('.shell-coach-face');
+  const avatar=wrapper.querySelector('.coach-moka-art');
+  const avatarBox=avatar.getBoundingClientRect(), trigger=button.getBoundingClientRect();
+  const badge=button.querySelector('.shell-coach-count'), badgeBox=badge?.getBoundingClientRect();
+  return {
+   triggerWidth:trigger.width, wrapperWidth:wrapper.offsetWidth, wrapperHeight:wrapper.offsetHeight,
+   avatarWidth:avatarBox.width, avatarHeight:avatarBox.height, badge:badgeBox?.toJSON(),
+   visualInside:avatarBox.left>=trigger.left-1&&avatarBox.right<=trigger.right+1&&avatarBox.top>=trigger.top-1&&avatarBox.bottom<=trigger.bottom+1,
+   miniAnimations:avatar.getAnimations({subtree:true}).length,
+   legacyParts:wrapper.querySelectorAll('.coach-bot-antenna,.coach-bot-head').length
+  };
+ });
+ assert.equal(coach.triggerWidth,width>760?36:44);
+ assert.deepEqual([coach.wrapperWidth,coach.wrapperHeight],[24,20]);
+ assert.equal(coach.avatarWidth,38);
+ assert.ok(coach.avatarHeight>25 && coach.avatarHeight<27);
+ if(coach.badge)assert.deepEqual([coach.badge.width,coach.badge.height],[22,20]);
+ assert.equal(coach.visualInside,true,JSON.stringify(coach));
+ assert.equal(coach.legacyParts,0);
+ assert.equal(coach.miniAnimations,0);
+ return coach;
+}
+
+
 export async function runShellVisualCorrection({page,context,dir}) {
  const evidence=[];
  await page.evaluate(()=>{
@@ -46,15 +73,8 @@ export async function runShellVisualCorrection({page,context,dir}) {
   assert.equal(metrics.navBeforeMain,width>760);if(width<=760)assert.equal(metrics.navBackground,'rgb(255, 255, 255)');
   assert.ok(Math.abs(metrics.cells[0]-42)<1);assert.equal(metrics.checkbox,'16px');for(const [i,fraction] of [.36,.12,.28,.24].entries())assert.ok(Math.abs(metrics.cells[i+1]-(metrics.total-42)*fraction)<1,JSON.stringify(metrics));assert.equal(metrics.lastFits,true);assert.ok(metrics.labelHeight<25);assert.equal(metrics.nameTruncated,true);assert.ok(metrics.fullName.length>100);
   const wrap=table.locator('..');assert.ok(await wrap.evaluate(e=>{e.scrollLeft=e.scrollWidth;const ok=e.scrollWidth<=e.clientWidth||e.scrollLeft>0;e.scrollLeft=0;return ok;}));
-  const coach=await page.evaluate(()=>{
-   const btn=document.querySelector('.shell-coach-trigger'),face=btn.querySelector('.coach-bot-head'),ant=btn.querySelector('.coach-bot-antenna'),bubble=btn.querySelector('.shell-coach-count'),r=ant.getBoundingClientRect(),p=getComputedStyle(ant,'::after'),f=face.getBoundingClientRect(),b=bubble.getBoundingClientRect(),trigger=btn.getBoundingClientRect();
-   // Existing antenna has a 10px tip plus a 4px halo, scaled with the face.
-   const tip={left:r.x+r.width/2-9*.375,right:r.x+r.width/2+9*.375,top:r.y+(parseFloat(p.top)-4)*.375,bottom:r.y+(parseFloat(p.top)+14)*.375};
-   const intersections=[tip,...[...face.querySelectorAll('.coach-bot-eye,.coach-bot-mouth')].map(e=>e.getBoundingClientRect())].some(a=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
-   return {tip,bubble:b.toJSON(),features:[...face.querySelectorAll(".coach-bot-eye,.coach-bot-mouth")].map(e=>e.getBoundingClientRect().toJSON()),button:trigger.width,faceWidth:f.width,faceHeight:f.height,antennaTop:tip.top,buttonTop:trigger.top,bubbleIntersects:intersections,overflow:getComputedStyle(btn.querySelector('.shell-coach-face')).overflow,mouthAnimation:getComputedStyle(face.querySelector('.coach-bot-mouth')).animationName};
-  });
+  const coach=await inspectCoachMoka(page,width);
   await page.locator('.shell-header-v2').screenshot({path:path.join(dir,`coach-geometry-${width}.png`)});
-  assert.equal(coach.button,width>760?36:44);assert.equal(coach.faceWidth,24);assert.equal(coach.faceHeight,19.5);assert.ok(coach.antennaTop>=coach.buttonTop);assert.equal(coach.overflow,'visible');assert.equal(coach.bubbleIntersects,false,JSON.stringify(coach));assert.equal(coach.mouthAnimation,'coachTalk');
   // Put the reflection at the midpoint of its traversal for the evidence.
   await filter.evaluate(e=>e.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=1000;}));
   await page.screenshot({path:path.join(dir,`final-visual-${width}.png`),fullPage:true});
@@ -67,10 +87,10 @@ export async function runShellVisualCorrection({page,context,dir}) {
  await page.setViewportSize({width:1440,height:900});
  const longRow=table.locator('tbody tr').filter({has:page.locator('.companies-name-value[title^="Empresa"]')});assert.equal(await longRow.locator('td').nth(2).innerText(),'2');assert.match(await longRow.locator('td').nth(3).innerText(),/Agendado/);assert.equal(await longRow.locator('td').nth(4).innerText(),'1d');
  await longRow.getByRole('checkbox').check();await table.getByRole('button',{name:'Contactos',exact:true}).click();await table.getByRole('button',{name:'Contactos',exact:true}).click();assert.equal(await longRow.getByRole('checkbox').isChecked(),true);
- await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await filter.evaluate(e=>getComputedStyle(e).animationName),'none');assert.equal(await filter.evaluate(e=>getComputedStyle(e,'::after').animationName),'none');assert.equal(await filter.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(139, 92, 190, 0.1)');assert.notEqual(await filter.evaluate(e=>getComputedStyle(e).boxShadow),'none');assert.equal(await page.locator('.shell-coach-face .coach-bot-mouth').evaluate(e=>getComputedStyle(e).animationName),'none');
+ await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await filter.evaluate(e=>getComputedStyle(e).animationName),'none');assert.equal(await filter.evaluate(e=>getComputedStyle(e,'::after').animationName),'none');assert.equal(await filter.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(139, 92, 190, 0.1)');assert.notEqual(await filter.evaluate(e=>getComputedStyle(e).boxShadow),'none');assert.equal(await page.locator('.shell-coach-face .coach-moka-art').evaluate(e=>getComputedStyle(e).animationName),'none');
  await page.screenshot({path:path.join(dir,'final-reduced-motion.png')});await page.emulateMedia({reducedMotion:'no-preference'});
- await page.evaluate(()=>{window.savedTodos=window.todos;window.todos=[];window.workspace.refresh();});await page.getByRole('button',{name:'Coach: 0 sugerencias pendientes'}).waitFor();assert.equal(await page.locator('.shell-coach-count').count(),0);assert.equal(await page.locator('.shell-coach-face .coach-bot-mouth').evaluate(e=>getComputedStyle(e).height),'2px');assert.equal(await page.locator('.shell-coach-face .coach-bot-mouth').evaluate(e=>getComputedStyle(e).animationName),'none');await page.locator('.shell-header-v2').screenshot({path:path.join(dir,'final-coach-zero.png')});
- await page.evaluate(()=>{window.todos=window.savedTodos;window.workspace.refresh();});await page.getByRole('button',{name:'Coach: 2 sugerencias pendientes'}).waitFor();await page.locator('.shell-header-v2').screenshot({path:path.join(dir,'final-coach-pending.png')});
+ await page.evaluate(()=>{window.savedTodos=window.todos;window.todos=[];window.workspace.refresh();});await page.getByRole('button',{name:'Coach: 0 grupos pendientes'}).waitFor();assert.equal(await page.locator('.shell-coach-count').count(),0);assert.equal(await page.locator('.shell-coach-face .coach-moka-art').count(),1);assert.equal(await page.locator('.shell-coach-face .coach-moka-art').evaluate(e=>getComputedStyle(e).animationName),'none');await page.locator('.shell-header-v2').screenshot({path:path.join(dir,'final-coach-zero.png')});
+ await page.evaluate(()=>{window.todos=window.savedTodos;window.workspace.refresh();});await page.getByRole('button',{name:'Coach: 1 grupos pendientes'}).waitFor();await page.locator('.shell-header-v2').screenshot({path:path.join(dir,'final-coach-pending.png')});
  await filter.click();await page.getByRole('button',{name:'Restablecer filtros'}).click();await page.getByRole('button',{name:'Cerrar filtros'}).click();assert.equal(await filter.getAttribute('data-filters-active'),null);assert.equal((await appearance()).animation,'none');assert.equal((await appearance()).after,'none');await page.screenshot({path:path.join(dir,'final-inactive.png')});
  // Focused navigation/Sync preservation; the Sync adapter has no provider transport.
  await page.getByRole('link',{name:'Planificar',exact:true}).click();assert.equal(await filter.getAttribute('data-filters-active'),null);await page.getByRole('button',{name:'Cuenta',exact:true}).click();await page.getByRole('menuitem',{name:'Configuración',exact:true}).click();await page.getByRole('button',{name:'Sincronización',exact:true}).click();await page.getByRole('dialog',{name:'Estado de sincronización'}).waitFor();

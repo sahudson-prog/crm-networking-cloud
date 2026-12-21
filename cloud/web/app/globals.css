@@ -2,7 +2,11 @@
 @import "../styles/components.css";
 @import "../styles/invitations.css";
 @import "../styles/tracking.css";
+@import "../styles/planning-goals.css";
+@import "../styles/planning-week.css";
+@import "../styles/planning-recommendations.css";
 @import "../styles/shell.css";
+@import "../styles/coach-moka.css";
 @import "../styles/onboarding.css";
 @import "../styles/landing.css";
 @import "../styles/gamification.css";

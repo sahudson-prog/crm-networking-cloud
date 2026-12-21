@@ -1,0 +1,285 @@
+.planning-goals-panel {
+  --goal-border: color-mix(in srgb, var(--brand-espresso) 12%, var(--crm-surface));
+  --goal-muted: color-mix(in srgb, var(--crm-muted) 82%, var(--crm-text));
+  position: relative;
+  border-color: var(--goal-border);
+  background: var(--crm-surface);
+}
+.planning-goals-panel > .panel-header { align-items: center; margin-block-end: 4px; }
+.panel.planning-goals-panel {
+  --planning-bottom: 16px;
+  max-height: max(var(--planning-minimum, 320px), calc(100dvh - var(--planning-top, 0px) - var(--planning-bottom)));
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.planning-goals {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  padding-inline: 3px;
+  gap: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+/* Paint a 39px track without shortening the 44px keyboard and touch targets. */
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs::before,
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2.5px 0;
+  background: var(--crm-surface);
+  border-radius: var(--crm-radius);
+  pointer-events: none;
+}
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: var(--brand-espresso);
+  border: 0;
+  border-radius: var(--crm-radius-sm);
+  padding: 0 3px;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  min-width: 44px;
+  min-height: 44px;
+  transform: none;
+}
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button[aria-selected="true"] {
+  color: var(--brand-coffee);
+  font-weight: 700;
+}
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button[aria-selected="true"]::before {
+  inset-block: 5.5px;
+  background: var(--brand-cream);
+  border-radius: var(--crm-radius-sm);
+}
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button:focus-visible {
+  outline: 2px solid var(--brand-coffee);
+  outline-offset: -2px;
+}
+.planning-goal-grid:focus-visible {
+  outline: 2px solid var(--brand-coffee);
+  outline-offset: 2px;
+}
+.planning-goals > .meta {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--goal-border);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.planning-goal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-auto-rows: max-content;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  gap: 8px;
+  /* Only cap the list. Individual rows grow naturally for wrapped names and edits. */
+  max-height: calc(4 * 132px + 3 * 8px);
+}
+.planning-goal-grid > * { grid-column: 1 / -1; }
+.planning-goal {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-content: start;
+  min-width: 0;
+  padding: 2px 20px 1px;
+  border: 1px solid var(--goal-border);
+  border-radius: var(--crm-radius);
+  background: color-mix(in srgb, var(--brand-cream) 62%, var(--crm-surface));
+  font-variant-numeric: tabular-nums;
+}
+.planning-goal > * { grid-column: 1 / -1; }
+.planning-goal header, .planning-freshness, .planning-goal-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.planning-goal-value {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 44px;
+}
+.planning-goal-value > .progress-stack { min-width: 0; }
+@supports not (grid-template-columns: subgrid) {
+  .planning-goal { grid-template-columns: minmax(0, 1fr); }
+  .planning-goal-value { grid-template-columns: minmax(0, 1fr) 8rem; gap: 8px; }
+}
+.planning-goal header {
+  gap: 10px;
+  /* Reuse the visual space surrounding the progress rail, retaining row heights. */
+  margin-block: 4px -4px;
+}
+.planning-goal h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--crm-text);
+  overflow-wrap: anywhere;
+}
+.planning-goal-badge {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 1px 10px;
+}
+.planning-goal-edit { font-size: 12px; min-height: 44px; }
+.planning-count {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 44px;
+  text-align: end;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.planning-count-units, .planning-count .meta { font-size: 12px; }
+.planning-count .meta { color: var(--goal-muted); }
+.planning-goal-number {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  text-align: end;
+  font: inherit;
+  white-space: nowrap;
+  color: var(--brand-coffee);
+  cursor: pointer;
+}
+.planning-goal-number strong { text-decoration: underline dotted; text-underline-offset: 4px; }
+.planning-goal-number:hover:not(:disabled) { color: var(--brand-espresso); }
+.planning-goal-number:disabled { cursor: default; }
+.planning-goal-number:disabled strong { text-decoration: none; }
+.planning-goal-edit {
+  width: min(100%, 300px);
+  justify-self: end;
+}
+.planning-goal-edit input {
+  min-width: 0;
+  height: 44px;
+  font-size: 16px;
+}
+.planning-goal-edit input[aria-invalid="true"] { border-color: var(--crm-danger); }
+.planning-goal-edit .button.square { width: 44px; height: 44px; }
+.planning-goal-edit .danger-text { flex-basis: 100%; }
+.planning-goal .progress-stack.compact .progress-track {
+  height: 10px;
+  border: 0;
+  background: var(--goal-border);
+}
+.planning-goal .progress-stack.tone-primary .progress-fill { background: var(--brand-terracotta); }
+.planning-freshness {
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--goal-muted);
+  min-height: 20px;
+}
+.planning-goal:not(:has(.planning-goal-edit)) > .planning-freshness { margin-block: -4px 4px; }
+.planning-temperature {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.planning-temperature .planning-goal-badge { background: var(--temperature-surface); }
+.planning-median { flex: 1 1 12em; line-height: 1.4; text-wrap: pretty; }
+.planning-median strong { white-space: nowrap; color: var(--crm-text); }
+.planning-temperature[data-temperature="Al día"] { color: var(--crm-positive); --temperature-surface: var(--crm-status-agendado-soft); }
+.planning-temperature[data-temperature="Enfriando"] { color: #006580; --temperature-surface: #d7f1f8; }
+.planning-temperature[data-temperature="Frío"] { color: var(--crm-status-agradecimiento); --temperature-surface: var(--crm-status-agradecimiento-soft); }
+@media (min-width: 761px) {
+  .panel.planning-goals-panel {
+    padding: 16px;
+    gap: 12px;
+  }
+  .planning-goal-grid {
+    overscroll-behavior-y: contain;
+  }
+  .planning-goal { padding-inline: 14px; }
+  .planning-goal .progress-stack.compact .progress-track { height: 4px; }
+}
+@media (max-width: 760px) {
+  .planning-layout { --planning-two-goals: 450px; --planning-coach-selector-space: 50px; --planning-two-recommendations: calc(450px + var(--planning-coach-selector-space)); }
+  .planning-layout > .planning-goals-panel:has(.planning-goal + .planning-goal) {
+    --planning-minimum: var(--planning-two-goals);
+  }
+  .planning-layout:has(.planning-coach-tab-panel:not([hidden]) > section + section, .planning-coach-tab-panel:not([hidden]) .planning-recommendation + .planning-recommendation)
+    > .planning-goals-panel:has(.planning-goal + .planning-goal) {
+    --planning-minimum: var(--planning-two-recommendations);
+    min-block-size: var(--planning-minimum);
+  }
+  .panel.planning-goals-panel { padding-block: 10px; gap: 10px; }
+  .planning-goals { gap: 8px; }
+  .planning-goal-grid { max-height: calc(3 * 148px + 2 * 8px); }
+}
+@media (max-width: 360px) {
+  .planning-layout { --planning-two-goals: 470px; --planning-two-recommendations: calc(550px + var(--planning-coach-selector-space)); }
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .panel.planning-goals-panel { --planning-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .planning-goal { padding-inline: 12px; }
+  .planning-goal-grid { max-height: calc(3 * 140px + 2 * 8px); }
+  .planning-temperature .planning-goal-badge { padding-inline: 7px; }
+}
+@media (max-width: 420px) {
+  .panel.planning-goals-panel { padding-inline: 6px; }
+  .planning-goal { padding-inline: 8px; }
+  .planning-goals-panel > .panel-header { gap: 6px; }
+  .planning-goals-panel > .panel-header > div:first-child { flex: 1 0 max-content; }
+  .planning-goals-panel .button.industry-review-panel-button { max-inline-size: 46%; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .panel.planning-goals-panel { padding-block: 6px; gap: 6px; }
+  .planning-goals { gap: 6px; }
+}
+
+
+.planning-goal-toolbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.planning-goals .planning-goal-toolbar .vcard-help-tabs { flex: 1 1 auto; min-width: 0; }
+.planning-goal-manage {
+  flex: none;
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--brand-coffee);
+  white-space: nowrap;
+}
+.planning-goal-manage {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.planning-goal-manage:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
+@media (max-width: 380px) {
+  :is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button { font-size: 11px; }
+}
+@media (max-width: 760px) {
+  .panel.planning-goals-panel > .panel-header > div:first-child { flex: 1 1 auto; min-width: 0; }
+}
