@@ -97,15 +97,18 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     return () => { generation.current++; };
   }, [revision, dataRevision, calendarSyncedAt, view]);
   const [planningReferrals, setPlanningReferrals] = useState<{ key: string; items: PlanningReferral[] | null; failed: boolean } | null>(null);
+  const planningCycleStart = snapshot?.cycle?.started_at ?? null;
+  const hasPlanningSnapshot = snapshot !== null;
+  const referralReadKey = readKey + ":" + (planningCycleStart ?? "");
   useEffect(() => {
-    if (view !== "planning") return;
+    if (view !== "planning" || !hasPlanningSnapshot) return;
     let active = true;
-    readPlanningReferrals().then(
-      items => { if (active) setPlanningReferrals({ key: readKey, items, failed: false }); },
-      () => { if (active) setPlanningReferrals({ key: readKey, items: null, failed: true }); }
+    readPlanningReferrals(planningCycleStart).then(
+      items => { if (active) setPlanningReferrals({ key: referralReadKey, items, failed: false }); },
+      () => { if (active) setPlanningReferrals({ key: referralReadKey, items: null, failed: true }); }
     );
     return () => { active = false; };
-  }, [view, readKey]);
+  }, [view, referralReadKey, planningCycleStart, hasPlanningSnapshot]);
   const [linkedReferrals, setLinkedReferrals] = useState<{ key: string; items: Awaited<ReturnType<typeof readLinkedPlanningReferrals>> | null } | null>(null);
   useEffect(() => {
     if (view !== "planning") return;
@@ -117,7 +120,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     return () => { active = false; };
   }, [view, readKey]);
   const linkedRead = linkedReferrals?.key === readKey ? linkedReferrals : null;
-  const referralRead = planningReferrals?.key === readKey ? planningReferrals : null;
+  const referralRead = planningReferrals?.key === referralReadKey ? planningReferrals : null;
   const modeled = useMemo(() => {try{return {value:snapshot?buildTracking(snapshot,filters):null,failed:false};}catch{return {value:null,failed:true};}}, [snapshot, filters]);
   const model=modeled.value;
   // A missing response is not a legacy snapshot. Keep the Planificar shell stable.

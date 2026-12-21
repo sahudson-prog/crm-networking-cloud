@@ -305,33 +305,54 @@ test("Radar accepts a selected confirmed coffee, stays below concrete steps and 
   assert(!cards().week.some(card=>card.contact.id===hh.id));
 });
 
-test("Seguimiento R04 stays critical past 49h and 8 days, and only exact valid records close it",()=>{
+test("Seguimientos R04 becomes a neutral reconnect after 48h and retains older pending work",()=>{
   const contacts=[contact("one")];
   const {snapshot}=fixture(contacts);
   const episodeAt=Date.parse(yesterday), hour=3_600_000;
   const oldClock=episodeAt+8*24*hour;
   const run=(at:number, list:InteractionRow[]=[], linked=true, omitted=new Set<string>())=>evaluateRecommendations(snapshot,contacts,[],list,at,
     linked?list.map(i=>({interaction_id:i.id,contact_id:"one"})):[],omitted,true,"follow-up");
-  const [card]=run(oldClock).today;
-  for(const at of [episodeAt+49*hour,oldClock,episodeAt+90*24*hour]){
-    assert.equal(run(at).today[0].id,card.id);
-    assert.equal(run(at).today[0].urgency.attention,"critical");
-    assert.equal(planningUrgencyDetail(run(at).today[0],at),"Ya es urgente: conviene agradecer hoy.");
+  const [card]=run(episodeAt+48*hour).today;
+  assert.equal(card.urgency.attention,"critical");
+  for(const age of [48*hour+1,49*hour,6*24*hour,7*24*hour,8*24*hour,30*24*hour]){
+    const result=run(episodeAt+age);
+    assert.equal(result.today.length,0);
+    const [retoma]=age>7*24*hour?result.pending:result.week;
+    assert.equal(retoma.kind,"reconnect");
+    assert.equal(retoma.id,card.id);
+    assert.equal(retoma.urgency.attention,"neutral");
+    assert.equal(planningUrgencyDetail(retoma,episodeAt+age),null);
   }
   const recorded:InteractionRow={id:"thanks",provider:"app",interaction_type:"email",direction:"outbound",
-    occurred_at:new Date(oldClock-1000).toISOString(),subject:"Editable",metadata:{coach_thank_you_episode:card.id}};
-  assert.equal(run(oldClock,[recorded]).today.length,0);
-  assert.equal(run(oldClock,[recorded,recorded]).today.length,0);
-  assert.equal(run(oldClock,[recorded],false).today.length,1);
+    occurred_at:new Date(episodeAt+hour).toISOString(),subject:"Editable",metadata:{coach_thank_you_episode:card.id}};
+  assert.equal(run(oldClock,[recorded]).pending.length,0);
+  assert.equal(run(oldClock,[recorded,recorded]).pending.length,0);
+  assert.equal(run(oldClock,[recorded],false).pending.length,1);
+  const renewed={...recorded,occurred_at:new Date(oldClock-1000).toISOString(),metadata:{}};
+  assert.equal(run(oldClock,[renewed]).pending.length,0);
+  assert.equal(run(oldClock,[{...renewed,direction:"unknown"}]).pending.length,1);
+  assert.equal(run(oldClock,[{...renewed,occurred_at:new Date(oldClock+1000).toISOString()}]).pending.length,1);
   for(const other of [{...recorded,metadata:{},subject:"Agradecimiento por el café"}, {...recorded,provider:"icalendar"},
     {...recorded,direction:"internal"}, {...recorded,direction:"unknown"}, {...recorded,is_deleted:true},
     {...recorded,metadata:{...recorded.metadata,dismissed:true}}, {...recorded,occurred_at:yesterday},
     {...recorded,metadata:{coach_thank_you_episode:card.id+":other"}}] as InteractionRow[]){
-    assert.equal(run(oldClock,[other]).today.length,1);
+    assert.equal(run(oldClock,[other]).pending.length,1);
   }
-  assert.equal(run(oldClock,[],true,new Set([card.id])).today.length,0);
+  assert.equal(run(oldClock,[],true,new Set([card.id])).pending.length,0);
   snapshot.cycle!.started_at=new Date(episodeAt+1).toISOString();
-  assert.equal(run(oldClock).today.length,0);
+  assert.equal(run(oldClock).pending.length,0);
+});
+
+test("Seguimientos keeps older referrals and weekly overflow reachable",()=>{
+  const contacts=Array.from({length:6},(_,i)=>contact("r"+i,"Agradecimiento enviado"));
+  const {snapshot}=fixture(contacts);
+  const day=86_400_000;
+  const referrals=contacts.map((c,i)=>referral("child"+i,c.id,{createdAt:new Date(now-(i===5?15:14)*day).toISOString()}));
+  const run=(refs:PlanningReferral[],omit=new Set<string>())=>evaluateRecommendations(snapshot,contacts,refs,[],now,[],omit,true,"follow-up");
+  assert.equal(run(referrals).week.length,4);
+  assert.deepEqual(run(referrals).pending.map(card=>card.contact.id),["r5","r4"]);
+  assert.deepEqual(run(referrals,new Set(["referral:r5:child5"])).pending.map(card=>card.contact.id),["r4"]);
+  assert.deepEqual(run(referrals.map((r,i)=>i===5?{...r,referredEmail:"valid@example.com"}:r)).pending.map(card=>card.contact.id),["r4"]);
 });
 
 test("Seguimiento keeps time groups first, then orders by type and oldest source",()=>{
@@ -349,11 +370,11 @@ test("Seguimiento keeps time groups first, then orders by type and oldest source
   const radar={id:"radar-proof",interaction_type:"email",occurred_at:ago(40*24),direction:"outbound",subject:null} as const;
   const results=evaluateRecommendations(snapshot,contacts,referrals,[radar],now,[{interaction_id:radar.id,contact_id:"radar"}],new Set(),true,"follow-up");
   assert.deepEqual(results.today.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
-    ["thank","gracias-semana","critical"],["thank","gracias-critica","critical"],["thank","gracias-joven","neutral"]
+    ["thank","gracias-critica","critical"],["thank","gracias-joven","neutral"]
   ]);
   assert.deepEqual(results.week.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
     ["referral","ref-antiguo","neutral"],["referral","ref-joven","neutral"],
-    ["radar","radar","neutral"]
+    ["radar","radar","neutral"],["reconnect","gracias-semana","neutral"]
   ]);
   const [older,newer]=results.week;
   assert.deepEqual([{...older,at:NaN},newer].sort(compareFollowUpRecommendations).map(x=>x.contact.id),["ref-joven","ref-antiguo"]);
@@ -371,15 +392,15 @@ test("Seguimiento: same-contact Hoy beats Semana; within Semana the oldest refer
   assert.equal(recent.week.length,0);
   coffeeHistory.interactions[0].occurred_at="2026-12-16T16:00:00Z";
   const newView=run([newer,tie,old]);
-  assert.equal(newView.today[0].kind,"thank");
-  assert.equal(newView.week.length,0);
+  assert.equal(newView.today.length,0);
+  assert.deepEqual(newView.week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-a"]);
   const done = { id:"registered-thanks", provider:"app", interaction_type:"email", direction:"outbound",
     occurred_at:new Date(now-1000).toISOString(), subject:"Editable",
-    metadata:{coach_thank_you_episode:newView.today[0].id} } as const;
+    metadata:{coach_thank_you_episode:recent.today[0].id} } as const;
   const resolve=(refs:PlanningReferral[])=>evaluateRecommendations(snapshot,contacts,refs,[done],now,
     [{interaction_id:done.id,contact_id:"ambos"}],new Set(),true,"follow-up");
   assert.deepEqual(resolve([newer,tie,old]).week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-a"]);
   assert.deepEqual(resolve([{...old,referredEmail:"ok@example.com"},tie,newer]).week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-b"]);
-  assert.equal(run([]).today[0].kind,"thank");
+  assert.equal(run([]).week[0].kind,"reconnect");
   assert.deepEqual(run([old,newer],"legacy").week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-c"]);
 });

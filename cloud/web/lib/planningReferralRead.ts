@@ -18,13 +18,16 @@ function mapReferral(row: Row): PlanningReferral {
   };
 }
 
-export async function readPlanningReferrals() {
-  return readSharedView("planning-recent-referrals", async () => {
+export async function readPlanningReferrals(cycleStartedAt: string | null) {
+  if (!cycleStartedAt) return [];
+  const cycleStart = Date.parse(cycleStartedAt);
+  if (!Number.isFinite(cycleStart)) throw new Error("planning_cycle_date_invalid");
+  const since = new Date(cycleStart).toISOString();
+  return readSharedView("planning-referrals-since:" + since, async () => {
     if (!supabase) throw new Error("planning_not_configured");
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw new Error("planning_access_denied");
     const owner = data.user.id;
-    const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
     const rows = await readCompletePages<Row>(async (from, to) => await supabase!
       .from("referrals").select(columns, { count: "exact" }).eq("user_id", owner).eq("status", "active")
       .is("linked_contact_id", null).gte("created_at", since).order("id").range(from, to).returns<Row[]>());

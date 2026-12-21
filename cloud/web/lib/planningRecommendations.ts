@@ -15,8 +15,10 @@ const referralFollowupWindow = 14 * day;
 const radarWaitingPeriod = 35 * day;
 const planLimits = { today: 3, week: 4 } as const;
 
-export function limitPlanningRecommendations<T>(cards: { today: T[]; week: T[] }) {
-  return { today: cards.today.slice(0, planLimits.today), week: cards.week.slice(0, planLimits.week) };
+export function limitPlanningRecommendations<T extends { kind: string }>(cards: { today: T[]; week: T[]; pending?: T[] }) {
+  const overflow = cards.week.slice(planLimits.week).filter(card => card.kind === "reconnect" || card.kind === "referral");
+  return { today: cards.today.slice(0, planLimits.today), week: cards.week.slice(0, planLimits.week),
+    pending: [...(cards.pending ?? []), ...overflow] };
 }
 
 export type PlanningReferral = ContactReferralRow & { createdAt: string; updatedAt?: string };
@@ -28,10 +30,11 @@ type Importance = {
 type Attention = "neutral" | "approaching" | "critical";
 type Urgency =
   | { level: "today"; reason: "fresh_coffee"; attention: Attention }
-  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel" | "headhunter_radar"; attention: "neutral" };
+  | { level: "week"; reason: "coffee_followup" | "referral_missing_channel" | "headhunter_radar" | "coffee_reconnect"; attention: "neutral" };
 
 export type PlanningRecommendation = { urgency: Urgency; importance: Importance } & (
-  | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; persistent?: boolean; email?: string; whatsapp?: string }
+  | { kind: "thank"; id: string; contact: ContactRow; when: string; at: number; email?: string; whatsapp?: string }
+  | { kind: "reconnect"; id: string; contact: ContactRow; at: number; after: number; email?: string; whatsapp?: string }
   | { kind: "referral"; id: string; contact: ContactRow; referral: PlanningReferral; at: number; count: number }
   | { kind: "radar"; id: string; contact: ContactRow; at: number; email?: string; whatsapp?: string }
 );
@@ -41,13 +44,14 @@ function recommendationUrgency(kind: PlanningRecommendation["kind"], at: number,
   if (!Number.isFinite(age) || age < 0) return null;
   if (kind === "radar") return age >= radarWaitingPeriod ? { level: "week", reason: "headhunter_radar", attention: "neutral" } : null;
   if (kind === "referral") {
-    return age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel", attention: "neutral" } : null;
+    return persistent || age <= referralFollowupWindow ? { level: "week", reason: "referral_missing_channel", attention: "neutral" } : null;
   }
-  if (persistent || age <= freshCoffeeWindow) {
+  if (kind === "reconnect") return { level: "week", reason: "coffee_reconnect", attention: "neutral" };
+  if (age <= freshCoffeeWindow) {
     const attention = age >= criticalCoffeeWindow ? "critical" : age >= approachingCoffeeWindow ? "approaching" : "neutral";
     return { level: "today", reason: "fresh_coffee", attention };
   }
-  return age <= thankFollowupWindow ? { level: "week", reason: "coffee_followup", attention: "neutral" } : null;
+  return !persistent && age <= thankFollowupWindow ? { level: "week", reason: "coffee_followup", attention: "neutral" } : null;
 }
 
 function recommendationImportance(opportunityStage: number, inPriority: boolean): Importance {
@@ -55,7 +59,7 @@ function recommendationImportance(opportunityStage: number, inPriority: boolean)
     opportunityStage, inPriority };
 }
 
-const followUpOrder: Record<PlanningRecommendation["kind"], number> = { referral: 0, thank: 1, radar: 2 };
+const followUpOrder: Record<PlanningRecommendation["kind"], number> = { referral: 0, thank: 1, radar: 2, reconnect: 3 };
 export function compareFollowUpRecommendations(a: PlanningRecommendation, b: PlanningRecommendation) {
   const aAt = Number.isFinite(a.at) ? a.at : Infinity;
   const bAt = Number.isFinite(b.at) ? b.at : Infinity;
@@ -89,7 +93,7 @@ export function planningElapsedLabel(at: number, now: number, zone = planningDef
 export function planningUrgencyDetail(card: PlanningRecommendation, now: number): string | null {
   if (card.kind !== "thank" || card.urgency.level !== "today") return null;
   const age = now - card.at;
-  if (!Number.isFinite(age) || age < 0 || (!card.persistent && age > freshCoffeeWindow)) return null;
+  if (!Number.isFinite(age) || age < 0 || age > freshCoffeeWindow) return null;
   if (age >= criticalCoffeeWindow) return "Ya es urgente: conviene agradecer hoy.";
   const remaining = criticalCoffeeWindow - age;
   const minutes = Math.ceil(remaining / 60_000);
@@ -102,6 +106,9 @@ export function planningRecommendationCopy(card: PlanningRecommendation, now: nu
   if (card.kind === "radar") {
     const days = Math.floor((now - card.at) / day);
     return { prefix: null, detail: "Hace " + days + " días fue tu último contacto registrado. Si tienes una novedad profesional, cuéntasela para seguir en su radar." };
+  }
+  if (card.kind === "reconnect") {
+    return { prefix: null, detail: "Cuéntale qué te sirvió de lo que conversaron en el café." };
   }
   if (card.kind === "referral") {
     const referrer = card.contact.display_name.trim().split(/\s+/)[0];
@@ -140,10 +147,10 @@ function datedInteraction(value: string | null | undefined) {
 export function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number,
   participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[], omitted: ReadonlySet<string> = new Set(), limitResults = true, ordering: "legacy" | "follow-up" = "legacy") {
-  const today: PlanningRecommendation[] = [], week: PlanningRecommendation[] = [];
+  const today: PlanningRecommendation[] = [], week: PlanningRecommendation[] = [], pending: PlanningRecommendation[] = [];
   const start = instant(snapshot.cycle?.started_at);
   const evidence = snapshot.coffeeHistory;
-  if (!Number.isFinite(start) || start > now) return { today, week };
+  if (!Number.isFinite(start) || start > now) return { today, week, pending };
   const currentScope = new Map(snapshot.contacts.map(c => [c.id, c]));
   const opportunities = new Map<string, number>();
   for (const opportunity of snapshot.opportunities) {
@@ -211,7 +218,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
   for (const referral of referrals) {
     const at = instant(referral.createdAt);
     if (referral.status !== "active" || referral.linkedContactId || !referral.referredName.trim() || referral.referredName.trim() === "Referido sin nombre" || hasReferralChannel(referral)
-      || at < start || !recommendationUrgency("referral", at, now)) continue;
+      || at < start || !recommendationUrgency("referral", at, now, persistent)) continue;
     const list = referralsByContact.get(referral.referredByContactId) ?? [];
     list.push(referral);
     referralsByContact.set(referral.referredByContactId, list);
@@ -222,7 +229,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     if (!contact.is_active || !contact.networking_focus || !tracked?.networking_focus || status !== tracked.networking_status
       || !contact.display_name.trim() || (status !== "Cita concretada" && status !== "Agradecimiento enviado")) continue;
     const opportunity = opportunities.get(id) ?? 0;
-    let thank: Extract<PlanningRecommendation, { kind: "thank" }> | undefined;
+    let coffeeFollowUp: Extract<PlanningRecommendation, { kind: "thank" | "reconnect" }> | undefined;
     if (contact.is_headhunter && opportunity < 3) continue;
     const importance = recommendationImportance(opportunity, priorityContacts.has(id));
     if (status === "Cita concretada") {
@@ -236,7 +243,8 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       const end = !temporal?.end?.ambiguity && typeof recordedEnd === "string" ? instant(recordedEnd) : NaN;
       const { email, whatsapp } = planningContactChannels(contact);
       const episodeId = "thank:" + id + ":" + appointmentId + ":" + transition?.id;
-      const urgency = recommendationUrgency("thank", at, now, persistent);
+      const reconnect = persistent && now - at > freshCoffeeWindow;
+      const urgency = recommendationUrgency(reconnect ? "reconnect" : "thank", at, now, persistent);
       if (urgency && meeting?.occurred_at && coffeeEligibility(meeting, sourcesByInteraction.get(meeting.id) ?? []) === "valid"
         && !temporal?.allDay && /^\d{4}-\d{2}-\d{2}T/i.test(meeting.occurred_at)
         && at >= start && at < now
@@ -244,10 +252,13 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
         && transition?.next_status === status && marked >= at && marked <= now
         && (persistent ? recordedThanks.get(episodeId) ?? -Infinity : latestMessages.get(id) ?? -Infinity) <= at
         && (email || whatsapp)) {
-        thank = { kind: "thank", id: episodeId, contact, urgency, importance, at, when: meeting.occurred_at, persistent, email, whatsapp };
-        if (omitted.has(thank.id)) thank = undefined;
-        if (thank && urgency.level === "today") {
-          today.push(thank);
+        if (!omitted.has(episodeId) && (!reconnect || (latestRadarProof.get(id) ?? -Infinity) <= at + freshCoffeeWindow)) {
+          coffeeFollowUp = reconnect
+            ? { kind: "reconnect", id: episodeId, contact, urgency, importance, at, after: at + freshCoffeeWindow, email, whatsapp }
+            : { kind: "thank", id: episodeId, contact, urgency, importance, at, when: meeting.occurred_at, email, whatsapp };
+        }
+        if (coffeeFollowUp && urgency.level === "today") {
+          today.push(coffeeFollowUp);
           continue;
         }
       }
@@ -255,23 +266,25 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     const children = (referralsByContact.get(id) ?? []).filter(referral => !omitted.has("referral:" + id + ":" + referral.id))
       .sort((a, b) => (ordering === "follow-up" ? instant(a.createdAt) - instant(b.createdAt)
         : instant(b.createdAt) - instant(a.createdAt)) || a.id.localeCompare(b.id));
-    const first = children[0];
-    if (first) {
+    const recent = children.find(item => now - instant(item.createdAt) <= referralFollowupWindow);
+    const first = recent ?? children[0];
+    const visibleCoffee = coffeeFollowUp && (coffeeFollowUp.kind !== "reconnect" || now - coffeeFollowUp.at <= thankFollowupWindow);
+    if (first && (recent || !visibleCoffee)) {
       const at = instant(first.createdAt);
-      const urgency = recommendationUrgency("referral", at, now);
+      const urgency = recommendationUrgency("referral", at, now, persistent);
       if (urgency) {
         // Current confirmed-coffee status qualifies; no direct link to a specific coffee is inferred.
-        week.push({ kind: "referral", id: "referral:" + id + ":" + first.id, contact, urgency, importance,
+        (recent ? week : pending).push({ kind: "referral", id: "referral:" + id + ":" + first.id, contact, urgency, importance,
           at, referral: first, count: children.length });
         continue;
       }
     }
-    if (thank) (thank.urgency.level === "today" ? today : week).push(thank);
+    if (coffeeFollowUp) (visibleCoffee ? week : pending).push(coffeeFollowUp);
   }
   // The active cycle above is selected by the tracking RPC. Radar is the only
   // family that permits an explicit headhunter without an active opportunity.
   if (!snapshot.coffeeHistoryError) {
-    const alreadyRecommended = new Set([...today, ...week].map(card => card.contact.id));
+    const alreadyRecommended = new Set([...today, ...week, ...pending].map(card => card.contact.id));
     for (const contact of contacts) {
       const { id, networking_status: status } = contact, tracked = currentScope.get(id);
       if (!contact.is_headhunter || !tracked?.is_headhunter || !contact.is_active || !contact.networking_focus || !tracked.networking_focus
@@ -300,6 +313,6 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
     }
   }
   const compare = ordering === "follow-up" ? compareFollowUpRecommendations : compareWithinSection;
-  const ranked = { today: today.sort(compare), week: week.sort(compare) };
+  const ranked = { today: today.sort(compare), week: week.sort(compare), pending: pending.sort(compare) };
   return limitResults ? limitPlanningRecommendations(ranked) : ranked;
 }

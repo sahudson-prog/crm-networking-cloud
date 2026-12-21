@@ -187,6 +187,9 @@
 .planning-commitments-panel { min-inline-size: 0; }
 .planning-commitments-panel .planning-recommendation { min-inline-size: 0; }
 .planning-commitments-panel ul { gap: 0; }
+.planning-followup-pending { margin-block-start: 6px; }
+.planning-followup-pending summary { padding: 8px 0; color: var(--brand-coffee); font-size: 13px; font-weight: 650; cursor: pointer; }
+.planning-followup-pending summary:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-commitments-panel .planning-followup-row {
   grid-template-columns: minmax(0, 1fr);
   gap: 0 8px; align-items: center; padding: 4px 0;

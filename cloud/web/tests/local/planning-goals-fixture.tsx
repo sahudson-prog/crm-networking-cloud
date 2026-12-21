@@ -26,7 +26,7 @@ const agendaToday = params.get("agendaToday");
 if (agendaToday && ["2026-10-26", "2026-10-27", "2026-11-01"].includes(agendaToday)) source.as_of = agendaToday + "T16:00:00Z";
 else if (params.has("todayWeekend")) source.as_of = "2026-10-31T16:00:00Z";
 const now = Date.parse(source.as_of);
-const coffeeAge = params.get("coffeeTone") === "critical" ? 40 : params.get("coffeeTone") === "neutral" ? 12 : params.get("coffeeTone") === "week" ? 60 : 24;
+const coffeeAge = params.get("coffeeTone") === "critical" ? 40 : params.get("coffeeTone") === "neutral" ? 12 : params.get("coffeeTone") === "week" ? 60 : params.get("coffeeTone") === "old" ? 8 * 24 : 24;
 source.contacts = [];
 source.assignments = [];
 source.transitions = [];
@@ -104,7 +104,7 @@ const fixtureReferrals = [
 ].map(r => ({ id: r.id, referredByContactId: "referrerId" in r ? r.referrerId : "qa-matias", referredName: r.name, referredCompany: "",
   referredRole: "", referredEmail: r.id === "qa-isidora" || params.has("referralMatch") ? r.email : "", referredPhone: "", notes: "", status: "active", linkedContactId: null,
   linkedContactActive: false, linkedContactName: "", linkedContactStatus: "", referrerName: "Matías Oyarzún Lagos",
-  referrerStatus: "Agradecimiento enviado", linkedContactCompany: "", linkedContactRole: "", createdAt: daysAgo(2), updatedAt: daysAgo(2) }));
+  referrerStatus: "Agradecimiento enviado", linkedContactCompany: "", linkedContactRole: "", createdAt: daysAgo(params.has("oldReferral") ? 15 : 2), updatedAt: daysAgo(2) }));
 if (planningSmoke) {
   for (const row of cohort) {
     const domain = "planificar-qa.example";
@@ -226,7 +226,7 @@ export const readAllInteractions = async () => {
   const origin = params.get("appointmentOrigin");
   const items = source.interactions.map(item => item.id === "qa-date-julia" ? { ...item,
     provider: origin === "shared" ? "shared_calendar" : origin === "unknown" ? null : "app" } : item.id.startsWith("qa-invite-") ? { ...item, direction: "outbound" } : item);
-  if (syntheticThanks.length) items.push(...syntheticThanks.map(value=>value.row));
+  if (syntheticThanks.length) return [...items,...syntheticThanks.map(value=>value.row)];
   if (params.has("headhunterRadar")) return [...items, radarCommunication];
   return params.has("newerOutbound") ? [...items, { id: "later-mail",interaction_type:"email",occurred_at:new Date(now-3600000).toISOString(),metadata:{},direction:"outbound",subject:null }] : items;
 };

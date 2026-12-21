@@ -12,6 +12,7 @@ import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "../li
 import { readAllActiveContacts } from "../lib/cloudData";
 import { getSharedReadOwner, subscribeSharedReadOwner } from "../lib/indicatorReads";
 import { readPlanningReferral } from "../lib/planningReferralRead";
+import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
 import { localDateTimeValue } from "../lib/networkingCycleTime";
 import type { TrackingSnapshot } from "../lib/trackingModel";
 import { CoachMokaAvatar } from "./CoachMokaAvatar";
@@ -40,7 +41,7 @@ type Props = {
 type InviteCard = FutureCoffeeInvite & { kind: "invite" };
 type CoachCard = PlanningRecommendation | InviteCard;
 type ReferralCard = Extract<PlanningRecommendation, { kind: "referral" }>;
-type ThankCard = Extract<PlanningRecommendation, { kind: "thank" }>;
+type ThankCard = Extract<PlanningRecommendation, { kind: "thank" | "reconnect" }>;
 const coachTabs = ["commitments", "upcoming"] as const;
 const futureCoffeeGoal = 5;
 const thanksMessage = "Hola, gracias por el café y por tu tiempo.";
@@ -233,7 +234,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       const key = "radar:" + card.contact.id + ":";
       for (const id of Object.keys(entries)) if (id.startsWith(key)) delete entries[id];
     }
-    entries[card.id] = card.kind === "radar" || card.kind === "invite" ? Number.MAX_SAFE_INTEGER : Date.now() + 90 * 86_400_000;
+    entries[card.id] = agenda || card.kind === "radar" || card.kind === "invite" ? Number.MAX_SAFE_INTEGER : Date.now() + 90 * 86_400_000;
     try { localStorage.setItem(omissionPrefix + scoped.owner, JSON.stringify(entries)); }
     catch { /* In-memory only if this browser blocks localStorage. */ }
     setOmissions({ owner: scoped.owner, entries });
@@ -258,7 +259,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     }
     return limitPlanningRecommendations(allCommitments);
   }, [allCommitments, snapshot, details, referrals, now, omitted, followUpMode]);
-  const committedPeople = useMemo(() => new Set(allCommitments ? [...allCommitments.today, ...allCommitments.week].map(card => card.contact.id) : []),
+  const committedPeople = useMemo(() => new Set(allCommitments ? [...allCommitments.today, ...allCommitments.week, ...allCommitments.pending].map(card => card.contact.id) : []),
     [allCommitments]);
   const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
     ? planningFutureCoffeeEvidence(snapshot, now) : null, [calendarBusy, calendarFailed, snapshot, now]);
@@ -335,8 +336,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const capacityMessage = weeklyCapacity === "past" ? "Esta semana ya terminó."
     : weeklyCapacity === null ? "Aún no podemos confirmar cuántos cafés faltan esta semana."
     : weeklyCapacity === 0 ? "Tu semana está completa"
-    : weeklyCapacity === 1 ? "Te falta un café para completar la semana"
-    : typeof weeklyCapacity === "number" ? "Te faltan " + weeklyCapacity + " cafés para completar la semana" : null;
+    : typeof weeklyCapacity === "number"
+    ? (weeklyCapacity === 1 ? "Te falta " : "Te faltan ") + weeklyCapacity + " para tu meta de " + weeklyProjectedCoffeeTarget + " cafés esta semana." : null;
   useEffect(() => {
     const rail = list.current;
     if (activeTab !== "upcoming" || !exposureKey || !exposureDay || !scopedExposures || !displayedInvites?.length || !rail) return;
@@ -427,8 +428,9 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       : compactFollowUp && card.kind === "referral" ? { prefix: null, detail: "Te falta el dato de contacto del referido." }
       : planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
     const channels = card.kind === "referral" ? planningContactChannels(contact) : card;
-    const subject = card.kind === "thank" ? thanksSubject : card.kind === "radar" ? "Una novedad profesional" : card.kind === "invite" ? "¿Coordinamos un café?" : "Datos de contacto del referido";
+    const subject = card.kind === "thank" ? thanksSubject : card.kind === "reconnect" ? "Retomemos la conversación" : card.kind === "radar" ? "Una novedad profesional" : card.kind === "invite" ? "¿Coordinamos un café?" : "Datos de contacto del referido";
     const message = card.kind === "thank" ? thanksMessage
+      : card.kind === "reconnect" ? "Hola, quería retomar nuestra conversación y contarte qué me sirvió del café:\n\n[Agrega un detalle de lo que conversaron]"
       : card.kind === "radar" ? "Hola, espero que estés bien. Quería contarte una novedad profesional:\n\n[Completa tu novedad aquí]"
       : card.kind === "invite" ? "Hola, ¿te tinca que coordinemos un café para conversar?"
       : "Hola, ¿me podrías compartir los datos de contacto de " + card.referral.referredName.trim().replace(/\s+/g, " ") + "? ¡Gracias!";
@@ -446,7 +448,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           {card.referredBy && <Link className="planning-candidate-referrer"
             href={"/contactos?contactId=" + encodeURIComponent(card.referredBy.id)}
             aria-label={"Referido por " + card.referredBy.name + ": ver ficha"}>Referido</Link>}
-        </div> : <h4 className="planning-recommendation-name">{contact.display_name}</h4>}
+        </div> : <h4 className="planning-recommendation-name">{card.kind === "reconnect" ? "Retoma con " + contact.display_name : contact.display_name}</h4>}
         {!compactFollowUp && subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
         <p>{copy.prefix && card.kind !== "invite" && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
       </div>
@@ -462,10 +464,10 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
           </Popover.Portal>
         </Popover.Root> : email ? <a className="button secondary planning-recommendation-primary" href={email}>Escribir</a>
           : whatsapp ? <a className="button secondary planning-recommendation-primary" target="_blank" rel="noreferrer" href={whatsapp}>Escribir</a> : null}
-        {card.kind === "thank" ? <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
+        {card.kind === "thank" || card.kind === "reconnect" ? <Button className="planning-recommendation-primary" disabled={pending} onClick={event => {
           opener.current = event.currentTarget;
           setThanks(card);
-        }}>Registrar</Button> : card.kind === "referral" ? <Button className="planning-recommendation-primary" disabled={pending}
+        }}>{card.kind === "reconnect" ? "Registrar contacto" : "Registrar"}</Button> : card.kind === "referral" ? <Button className="planning-recommendation-primary" disabled={pending}
           onClick={event => void editReferral(card, event.currentTarget)}>Actualizar referido</Button> : null}
         {card.kind === "invite" && <PlanningCoffeeAction contact={contact} className="button secondary planning-recommendation-primary planning-candidate-cite"/>}
         {scoped && <button className="planning-recommendation-omit" type="button" aria-label={"Omitir sugerencia para " + contact.display_name}
@@ -480,10 +482,14 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const commitmentContent = <>
         {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
           : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
-          : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
+          : !cards.today.length && !cards.week.length && !cards.pending.length ? <p className="planning-recommendation-feedback">
             {snapshot?.cycle ? "Por ahora no hay un próximo paso que podamos sugerirte." : "Inicia una búsqueda para ver a quién contactar."}</p>
           : <>{cards.today.length > 0 && <section aria-label="Hoy"><h3>Hoy</h3><ul>{cards.today.map(row)}</ul></section>}
-            {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
+            {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}
+            {followUpMode && cards.pending.length > 0 && <details className="planning-followup-pending">
+              <summary>Pendientes ({cards.pending.length})</summary>
+              <ul>{cards.pending.map(row)}</ul>
+            </details>}</>}
   </>;
   return <>
     {agenda}
@@ -567,14 +573,17 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
         {currentPage && <button type="button" className="planning-invite-next" onClick={collapseInvitePages}>Ver menos</button>}
         {hasNext && <button type="button" className="planning-invite-next" onClick={appendInvitePage}>Ver más</button>}
       </div>}
-    {thanks && <InteractionEditorDialog contact={thanks.contact} thanksType={thanks.email ? "email" : "message"}
-      thankYou={followUpMode ? { episodeId: thanks.id, coffeeAt: thanks.when } : undefined} open
+    {thanks && <InteractionEditorDialog contact={thanks.contact}
+      thanksType={thanks.kind === "thank" ? (thanks.email ? "email" : "message") : undefined}
+      reconnectType={thanks.kind === "reconnect" ? (thanks.email ? "email" : "message") : undefined}
+      reconnectAfter={thanks.kind === "reconnect" ? thanks.after : undefined}
+      thankYou={followUpMode && thanks.kind === "thank" ? { episodeId: thanks.id, coffeeAt: thanks.when } : undefined} open
       onClose={() => { setThanks(null); returnFocus(); }} onSaved={onRetry}/>}
     {editor && <ReferralEditorDialog open contacts={[]} referral={editor.card.referral}
       detailsOnlyExpectedUpdatedAt={editor.card.referral.updatedAt}
       referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }} onSaved={onRetry}/>}
     </Panel>
-    {agenda && <Panel title="Seguimiento" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+    {agenda && <Panel title="Seguimientos" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
         {commitmentContent}
         {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
       </Panel>}

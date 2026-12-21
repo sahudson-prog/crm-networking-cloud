@@ -1063,8 +1063,7 @@ async function verifyCoachUrgency(browser,url) {
     for (const [tone,surface,expected,copy] of [
       ["neutral","Hoy","neutral","Hoy tuviste un café; agradécele y menciona algo que te sirvió."],
       ["approaching","Hoy","approaching","Ayer tuviste un café; agradécele pronto y menciona algo que te sirvió."],
-      ["critical","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy y menciona algo que te sirvió."],
-      ["week","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy y menciona algo que te sirvió."]
+      ["critical","Hoy","critical","Hace 2 días tuviste un café; agradécele hoy y menciona algo que te sirvió."]
     ]) {
       await page.goto(url+"/planificar?planificarSmoke&coffeeTone="+tone);
       const group=panel.getByRole("region",{name:surface,exact:true});
@@ -1113,7 +1112,20 @@ async function verifyCoachUrgency(browser,url) {
         console.log("Prefijo Coach",expected,"contraste",ratio.toFixed(2)+":1");
       }
     }
-    await page.goto(url+"/planificar?planificarSmoke&coffeeTone=week&recordThanks");
+    await page.goto(url+"/planificar?planificarSmoke&coffeeTone=week");
+    const retoma=panel.getByRole("region",{name:"Esta semana",exact:true}).locator(".planning-followup-row").filter({hasText:"Retoma con Fernanda Soto Neira"});
+    await retoma.getByRole("button",{name:"Registrar contacto",exact:true}).waitFor();
+    assert.equal(await retoma.locator(".planning-recommendation-age").count(),0);
+    await page.goto(url+"/planificar?planificarSmoke&coffeeTone=old&oldReferral");
+    const pending=panel.locator("details");
+    await pending.locator("summary").waitFor();
+    assert.equal(await pending.getAttribute("open"),null);
+    assert.match(await pending.locator("summary").textContent(),/Pendientes \(2\)/);
+    await pending.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await pending.getByRole("heading",{name:"Retoma con Fernanda Soto Neira"}).waitFor();
+    await pending.getByRole("button",{name:"Actualizar referido"}).waitFor();
+    await page.goto(url+"/planificar?planificarSmoke&coffeeTone=critical&recordThanks");
     const late=panel.getByRole("region",{name:"Hoy",exact:true}).locator(".planning-followup-row").filter({hasText:"Fernanda Soto Neira"});
     await late.getByRole("button",{name:"Registrar",exact:true}).click();
     const editor=page.getByRole("dialog",{name:/Registrar interacci.n/});
@@ -1915,7 +1927,7 @@ async function verifyWeeklyCapacity(browser,url) {
       const candidates=panel.locator("[data-invite-id]"), message=panel.locator(".planning-week-capacity");
       const badge=week.locator(".planning-week-projected");
       const waitCount=(count)=>page.waitForFunction(n=>document.querySelectorAll(".planning-recommendations-panel [data-invite-id]").length===n,count);
-      for (const [count,copy] of [[0,"Te faltan 4 cafés para completar la semana"],[1,"Te faltan 3 cafés para completar la semana"],[2,"Te faltan 2 cafés para completar la semana"],[3,"Te falta un café para completar la semana"],[4,"Tu semana está completa"],[5,"Tu semana está completa"]]) {
+      for (const [count,copy] of [[0,"Te faltan 4 para tu meta de 4 cafés esta semana."],[1,"Te faltan 3 para tu meta de 4 cafés esta semana."],[2,"Te faltan 2 para tu meta de 4 cafés esta semana."],[3,"Te falta 1 para tu meta de 4 cafés esta semana."],[4,"Tu semana está completa"],[5,"Tu semana está completa"]]) {
         await page.goto(route+count);
         await message.getByText(copy,{exact:true}).waitFor();
         await waitCount(Math.min(3,Math.max(0,4-count)));
@@ -1928,7 +1940,7 @@ async function verifyWeeklyCapacity(browser,url) {
           const period=week.locator(".planning-week-range-text");
           const start=await period.innerText();
           if (count===4) await link.press("Enter"); else await link.click();
-          await message.getByText("Te faltan 3 cafés para completar la semana",{exact:true}).waitFor();
+          await message.getByText("Te faltan 3 para tu meta de 4 cafés esta semana.",{exact:true}).waitFor();
           await waitCount(3);
           if (width===1440 && count===4) await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"semana-siguiente.png")});
           assert.match(await badge.innerText(),/^1 de 4/);
@@ -1943,7 +1955,7 @@ async function verifyWeeklyCapacity(browser,url) {
           await week.getByRole("switch",{name:"Fin de semana"}).click();
           assert.equal(await candidates.count(),1);
           await week.getByRole("button",{name:"Semana siguiente"}).click();
-          await message.getByText("Te faltan 3 cafés para completar la semana",{exact:true}).waitFor();
+          await message.getByText("Te faltan 3 para tu meta de 4 cafés esta semana.",{exact:true}).waitFor();
           await waitCount(3);
           assert.match(await badge.innerText(),/^1 de 4/);
           await week.getByRole("button",{name:"Hoy",exact:true}).click();
@@ -2107,7 +2119,7 @@ async function verifyCommitmentsStack(browser,url) {
       const calendar=page.locator(".planning-week-panel"), commitments=page.locator(".planning-commitments-panel"), candidates=page.locator(".planning-recommendations-panel");
       const calendarRail=calendar.locator(".planning-week-scroll"), candidateFooter=candidates.locator(".planning-invite-more-actions");
       await page.goto(route);
-      await commitments.getByRole("heading",{name:"Seguimiento",exact:true}).waitFor();
+      await commitments.getByRole("heading",{name:"Seguimientos",exact:true}).waitFor();
       await commitments.getByRole("button",{name:"Registrar",exact:true}).first().waitFor();
       await candidateFooter.waitFor();
       const sizes=await page.locator(".planning-layout--agenda").evaluate(el=>{
