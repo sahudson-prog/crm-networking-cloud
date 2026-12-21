@@ -1,10 +1,12 @@
 "use client";
 
-export function ImportTabs<T extends string>({ id, label, items, labels, value, onChange, disabled, commonPanel }: {
-  id: string; label: string; items: readonly T[]; labels?: Record<T, string>; value: T | null;
-  onChange: (item: T) => void; disabled?: boolean; commonPanel?: boolean;
+import type { ReactNode } from "react";
+
+export function ImportTabs<T extends string>({ id, label, items, labels, value, onChange, disabled, commonPanel, className }: {
+  id: string; label: string; items: readonly T[]; labels?: Record<T, ReactNode>; value: T | null;
+  onChange: (item: T) => void; disabled?: boolean; commonPanel?: boolean; className?: string;
 }) {
-  return <div role="tablist" aria-label={label} className="vcard-help-tabs">
+  return <div role="tablist" aria-label={label} className={className ? "vcard-help-tabs " + className : "vcard-help-tabs"}>
     {items.map((item, index) => <button type="button" role="tab" key={item} id={`${id}-${item}`}
       disabled={disabled} aria-controls={commonPanel ? `${id}-panel` : `${id}-${item}-panel`}
       aria-selected={item === value} tabIndex={item === value ? 0 : -1}

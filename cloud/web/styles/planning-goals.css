@@ -30,7 +30,7 @@
   gap: 10px;
 }
 
-.planning-goals .vcard-help-tabs {
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs {
   position: relative;
   isolation: isolate;
   grid-template-columns: repeat(3, minmax(44px, 1fr));
@@ -40,8 +40,8 @@
   scrollbar-gutter: stable;
 }
 /* Paint a 39px track without shortening the 44px keyboard and touch targets. */
-.planning-goals .vcard-help-tabs::before,
-.planning-goals .vcard-help-tabs .button[aria-selected="true"]::before {
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs::before,
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button[aria-selected="true"]::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -50,7 +50,7 @@
   border-radius: var(--crm-radius);
   pointer-events: none;
 }
-.planning-goals .vcard-help-tabs .button {
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button {
   position: relative;
   isolation: isolate;
   background: transparent;
@@ -65,16 +65,16 @@
   min-height: 44px;
   transform: none;
 }
-.planning-goals .vcard-help-tabs .button[aria-selected="true"] {
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button[aria-selected="true"] {
   color: var(--brand-coffee);
   font-weight: 700;
 }
-.planning-goals .vcard-help-tabs .button[aria-selected="true"]::before {
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button[aria-selected="true"]::before {
   inset-block: 5.5px;
   background: var(--brand-cream);
   border-radius: var(--crm-radius-sm);
 }
-.planning-goals .vcard-help-tabs .button:focus-visible {
+:is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button:focus-visible {
   outline: 2px solid var(--brand-coffee);
   outline-offset: -2px;
 }
@@ -230,11 +230,11 @@
   .planning-goal .progress-stack.compact .progress-track { height: 4px; }
 }
 @media (max-width: 760px) {
-  .planning-layout { --planning-two-goals: 450px; --planning-two-recommendations: 450px; }
+  .planning-layout { --planning-two-goals: 450px; --planning-coach-selector-space: 50px; --planning-two-recommendations: calc(450px + var(--planning-coach-selector-space)); }
   .planning-layout > .planning-goals-panel:has(.planning-goal + .planning-goal) {
     --planning-minimum: var(--planning-two-goals);
   }
-  .planning-layout:has(.planning-recommendations-content > section + section, .planning-recommendation + .planning-recommendation)
+  .planning-layout:has(.planning-coach-tab-panel:not([hidden]) > section + section, .planning-coach-tab-panel:not([hidden]) .planning-recommendation + .planning-recommendation)
     > .planning-goals-panel:has(.planning-goal + .planning-goal) {
     --planning-minimum: var(--planning-two-recommendations);
     min-block-size: var(--planning-minimum);
@@ -244,7 +244,7 @@
   .planning-goal-grid { max-height: calc(3 * 148px + 2 * 8px); }
 }
 @media (max-width: 360px) {
-  .planning-layout { --planning-two-goals: 470px; --planning-two-recommendations: 550px; }
+  .planning-layout { --planning-two-goals: 470px; --planning-two-recommendations: calc(550px + var(--planning-coach-selector-space)); }
 }
 @media (max-width: 760px) and (min-height: 501px) {
   .panel.planning-goals-panel { --planning-bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -289,7 +289,7 @@
 }
 .planning-goal-manage:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 @media (max-width: 380px) {
-  .planning-goals .vcard-help-tabs .button { font-size: 11px; }
+  :is(.planning-goals, .planning-recommendations-panel) .vcard-help-tabs .button { font-size: 11px; }
 }
 @media (max-width: 760px) {
   .panel.planning-goals-panel > .panel-header > div:first-child { flex: 1 1 auto; min-width: 0; }

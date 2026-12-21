@@ -21,10 +21,7 @@
 .planning-recommendations-scroll { min-inline-size: 0; min-block-size: 0; overflow-y: auto; }
 .planning-recommendations-scroll:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: -2px; }
 .planning-recommendations-content { display: flow-root; }
-.planning-coach-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 3px; margin: 0 0 8px; border: 1px solid var(--crm-border); border-radius: 10px; background: var(--crm-surface); }
-.planning-coach-tabs > button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0 3px; border: 0; border-radius: 7px; background: transparent; color: var(--crm-text); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
-.planning-coach-tabs > button:is([aria-selected="true"], :hover) { background: var(--brand-cream); }
-.planning-coach-tabs > button[aria-selected="true"] { font-weight: 750; }
+.planning-recommendations-panel .planning-coach-tabs { grid-template-columns: repeat(2, minmax(44px, 1fr)); margin-block-end: 6px; }
 .planning-coach-count { flex-shrink: 0; min-width: 18px; padding: 0 3px; border-radius: 9px; background: color-mix(in srgb, var(--brand-coffee) 12%, var(--crm-surface)); color: var(--brand-coffee); text-align: center; font-variant-numeric: tabular-nums; }
 .planning-future-summary { display: grid; gap: 5px; font-size: 13px; }
 .planning-future-summary progress { width: 100%; block-size: 4px; accent-color: var(--brand-coffee); }
@@ -76,7 +73,7 @@
 .planning-recommendations-panel :is(a, button):focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .planning-recommendation-feedback { color: var(--crm-muted); margin: 4px 0; }
 /* The old block flow collapsed this leading margin with the panel header. */
-.planning-recommendations-content > .planning-recommendation-feedback:first-child { margin-block-start: 0; }
+:is(.planning-recommendations-content, .planning-coach-tab-panel) > .planning-recommendation-feedback:first-child { margin-block-start: 0; }
 @container planning-coach-list (min-width: 480px) {
   .planning-recommendation { grid-template-columns: 30px minmax(0, 1fr) auto; }
   .planning-recommendation-action { grid-column: 3; align-self: center; width: 15.5rem; }
@@ -96,3 +93,9 @@
   text-underline-offset: 2px;
 }
 .referral-editor-body.referral-editor-details-only { grid-template-columns: minmax(0, 1fr); }
+
+.planning-future-invites .planning-recommendation { padding-block: 4px; row-gap: 2px; }
+@container planning-coach-list (min-width: 300px) {
+  .planning-future-invites .planning-recommendation { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .planning-future-invites .planning-recommendation-action { grid-column: 3; align-self: start; width: 7rem; }
+}

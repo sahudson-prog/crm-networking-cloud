@@ -15,6 +15,7 @@ import type { TrackingSnapshot } from "../lib/trackingModel";
 import { CoachMokaAvatar } from "./CoachMokaAvatar";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
 import { ReferralEditorDialog } from "./ReferralEditorDialog";
+import { ImportTabs } from "./ImportTabs";
 import { Button } from "./ui/Button";
 import { Panel } from "./ui/Panel";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
@@ -29,10 +30,7 @@ type InviteCard = FutureCoffeeInvite & { kind: "invite" };
 type CoachCard = PlanningRecommendation | InviteCard;
 type ReferralCard = Extract<PlanningRecommendation, { kind: "referral" }>;
 type ThankCard = Extract<PlanningRecommendation, { kind: "thank" }>;
-const coachTabs = [
-  ["commitments", "Compromisos"],
-  ["upcoming", "Próximos Cafés"]
-] as const;
+const coachTabs = ["commitments", "upcoming"] as const;
 const futureCoffeeGoal = 5;
 const thanksMessage = "Hola, gracias por el café y por tu tiempo.";
 const thanksSubject = "Agradecimiento por el café";
@@ -95,12 +93,11 @@ function RecommendationAge({ prefix, attention, detail }: {
 }
 
 export function PlanningRecommendationsPanel({ snapshot, details, referrals, busy, failed, calendarBusy, calendarFailed, linkedReferrals, linkedBusy, onRetry }: Props) {
-  const [tab, setTab] = useState<(typeof coachTabs)[number][0]>("commitments");
+  const [tab, setTab] = useState<(typeof coachTabs)[number]>("commitments");
   const tabId = useId();
-  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLDivElement>(null);
-  function selectTab(index: number) {
-    setTab(coachTabs[index][0]);
+  function selectTab(item: (typeof coachTabs)[number]) {
+    setTab(item);
     if (list.current) list.current.scrollTop = 0;
   }
   const owner = useSyncExternalStore(subscribeSharedReadOwner, getSharedReadOwner, noOwner);
@@ -319,28 +316,20 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     </li>;
   }
 
+  const commitCount = cards ? cards.today.length + cards.week.length : null;
+  const countBadge = (count: number | null) => count === null ? null
+    : <span className="planning-coach-count">{count}</span>;
   return <Panel title="Recomendaciones del Coach" className="planning-recommendations-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
-    <div className="planning-coach-tabs" role="tablist" aria-label="Tipos de recomendaciones">
-      {coachTabs.map(([key, title], index) => {
-        const count = key === "commitments" ? cards ? cards.today.length + cards.week.length : null : inviteOptions?.length ?? null;
-        return <button key={key} ref={element => { tabButtons.current[index] = element; }} type="button" role="tab"
-          id={tabId + "-" + key} aria-selected={tab === key} aria-controls={tabId + "-panel-" + key}
-          tabIndex={tab === key ? 0 : -1} onClick={() => selectTab(index)} onKeyDown={event => {
-            const target = event.key === "Home" ? 0 : event.key === "End" ? coachTabs.length - 1
-              : event.key === "ArrowLeft" ? (index + coachTabs.length - 1) % coachTabs.length
-              : event.key === "ArrowRight" ? (index + 1) % coachTabs.length : -1;
-            if (target < 0) return;
-            event.preventDefault();
-            selectTab(target);
-            tabButtons.current[target]?.focus();
-          }}>{title}{count !== null && <span className="planning-coach-count" aria-label={count + " recomendaciones"}>{count}</span>}</button>;
-      })}
-    </div>
+    <ImportTabs id={tabId} className="planning-coach-tabs" label="Tipos de recomendaciones"
+      items={coachTabs} labels={{
+        commitments: <>Compromisos{countBadge(commitCount)}</>,
+        upcoming: <>Próximos Cafés{countBadge(inviteOptions?.length ?? null)}</>
+      }} value={tab} onChange={selectTab}/>
     <div ref={list} className="planning-recommendations-scroll" role="region" aria-label="Lista de sugerencias"
       tabIndex={tab === "upcoming" || cards && (cards.today.length || cards.week.length) ? 0 : undefined}>
       <div className="planning-recommendations-content">
         <div className="planning-coach-tab-panel" hidden={tab !== "commitments"} role="tabpanel"
-          id={tabId + "-panel-commitments"} aria-labelledby={tabId + "-commitments"}>
+          id={tabId + "-commitments-panel"} aria-labelledby={tabId + "-commitments"}>
         {failed ? <div className="planning-recommendation-feedback" role="alert"><p>No pudimos cargar las sugerencias.</p><Button onClick={onRetry}>Reintentar</Button></div>
           : busy || !cards ? <ViewSkeleton kind="list" label="Sugerencias"/>
           : !cards.today.length && !cards.week.length ? <p className="planning-recommendation-feedback">
@@ -349,7 +338,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
             {cards.week.length > 0 && <section aria-label="Esta semana"><h3>Esta semana</h3><ul>{cards.week.map(row)}</ul></section>}</>}
         </div>
         <div className="planning-coach-tab-panel" hidden={tab !== "upcoming"} role="tabpanel"
-          id={tabId + "-panel-upcoming"} aria-labelledby={tabId + "-upcoming"}>
+          id={tabId + "-upcoming-panel"} aria-labelledby={tabId + "-upcoming"}>
           {calendarFailed || (!calendarBusy && !freshFuture)
             ? <div className="planning-recommendation-feedback" role="alert"><p>{retainedFuture ? "No pudimos actualizar los próximos cafés. Se muestra la última lectura." : "No pudimos confirmar los próximos cafés."}</p><Button onClick={onRetry}>Reintentar</Button></div> : null}
           {calendarBusy && !calendarFailed && !future ? <ViewSkeleton kind="list" label="Próximos Cafés"/> : null}

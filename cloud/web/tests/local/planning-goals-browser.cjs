@@ -1219,7 +1219,11 @@ async function checkPlanningPair(browser, url, width, height) {
       await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-466.47)<1);
       const original=await ready(false);
       console.log("Prioridades, sin sugerencias 600×1050:",original);
-      assert((await coach.boundingBox()).height<160);
+      assert(await coach.evaluate(el=>{
+          const tabs=el.querySelector(".planning-coach-tabs");
+          const reserved=tabs.getBoundingClientRect().height+parseFloat(getComputedStyle(tabs).marginBottom);
+          return el.getBoundingClientRect().height-reserved<160;
+        }));
       assert(Math.abs(original-466.47)<1,"tall sparse Avance uses the recovered viewport budget");
       const samples=await priority.evaluate(el=>new Promise(resolve=>{
         const heights=[];
@@ -1231,7 +1235,7 @@ async function checkPlanningPair(browser, url, width, height) {
       await page.waitForFunction(()=>Math.abs(document.querySelector(".planning-goals-panel").getBoundingClientRect().height-450)<1);
       assert(Math.abs(await ready(false)-450)<1);
     } else {
-      const typicalHeight=width===320 ? 550 : 450;
+      const typicalHeight=width===320 ? 600 : 500;
       const firstTwoFit = (region,selector) => region.evaluate((el,sel)=>{
         const rails=el.getBoundingClientRect(), rows=el.querySelectorAll(sel);
         return rows.length>=2 && rows[1].getBoundingClientRect().bottom<=rails.bottom+1;
@@ -1298,7 +1302,11 @@ async function checkPlanningPair(browser, url, width, height) {
       await coach.getByText("Por ahora no hay un próximo paso que podamos sugerirte.").waitFor();
       if(width<900){
         assert(await firstTwoFit(priority.locator(".planning-goal-grid"),".planning-goal"));
-        assert((await coach.boundingBox()).height<160);
+        assert(await coach.evaluate(el=>{
+          const tabs=el.querySelector(".planning-coach-tabs");
+          const reserved=tabs.getBoundingClientRect().height+parseFloat(getComputedStyle(tabs).marginBottom);
+          return el.getBoundingClientRect().height-reserved<160;
+        }));
       }
       await priority.getByRole("tab",{name:"Cargos"}).click();
       assert.equal(await priority.locator(".planning-goal").count(),1);
@@ -1551,6 +1559,20 @@ async function verifyFutureCoach(browser,url,width) {
     await first.press("ArrowRight");
     assert.equal(await second.getAttribute("aria-selected"),"true");
     assert(await second.evaluate(el=>document.activeElement===el&&el.scrollWidth<=el.clientWidth+1));
+    const tabStyle=el=>{
+      const track=el.parentElement, box=getComputedStyle(el), rail=getComputedStyle(track), fill=getComputedStyle(el,"::before"), edge=getComputedStyle(track,"::before");
+      return {hit:el.getBoundingClientRect().height, gap:rail.gap, radius:edge.borderRadius, background:edge.backgroundColor,
+        track:track.getBoundingClientRect().height-parseFloat(edge.top)-parseFloat(edge.bottom),
+        fill:el.getBoundingClientRect().height-parseFloat(fill.top)-parseFloat(fill.bottom), active:fill.backgroundColor,
+        padding:box.padding, color:box.color, family:box.fontFamily, size:box.fontSize, weight:box.fontWeight, border:box.borderWidth};
+    };
+    const prioritySelected=page.locator(".planning-goals").getByRole("tab",{selected:true});
+    await second.evaluate(el=>Promise.allSettled(el.getAnimations().map(animation=>animation.finished)));
+    const metrics=await second.evaluate(tabStyle);
+    assert.deepEqual(metrics,await prioritySelected.evaluate(tabStyle));
+    assert.equal(metrics.hit,44);
+    assert.equal(metrics.track,39);
+    assert.equal(metrics.fill,33);
     await panel.getByText("3 de 5 cafés futuros",{exact:true}).waitFor();
     assert.equal(await panel.getByRole("progressbar").getAttribute("value"),"3");
     const appointments=panel.getByRole("list",{name:"Citas futuras"}).getByRole("listitem");
@@ -1564,6 +1586,15 @@ async function verifyFutureCoach(browser,url,width) {
     assert.match(await invites.first().locator("p").innerText(),/^Mat.as Oyarz.n Lagos te recomend. hablar con In.s Palma Salazar.$/);
     assert.match(await invites.first().getByRole("link",{name:"Escribir",exact:true}).getAttribute("href"),/^mailto:qa-invite-linked%40planificar-qa.example/);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    const cardMetrics=await invites.first().evaluate(el=>{
+      const name=el.querySelector(".planning-recommendation-name").getBoundingClientRect(),
+        action=el.querySelector(".planning-recommendation-action").getBoundingClientRect(),
+        button=el.querySelector(".planning-recommendation-primary").getBoundingClientRect();
+      return {card:el.getBoundingClientRect().height,right:action.x>=name.right,touch:button.height};
+    });
+    assert.equal(cardMetrics.right,width>=390);
+    assert(cardMetrics.touch>=44);
+    console.log("Selector Coach igual a Avance y tarjeta compacta",width,metrics,cardMetrics);
     await panel.screenshot({path:path.join(out,"proximos-cafes-"+width+".png")});
     await invites.first().getByRole("button",{name:/Omitir sugerencia/}).click();
     assert.equal(await second.locator(".planning-coach-count").innerText(),"3");

@@ -184,6 +184,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     const coach = layout?.querySelector<HTMLElement>(".planning-recommendations-panel");
     const scroller = coach?.querySelector<HTMLElement>(".planning-recommendations-scroll");
     const content = scroller?.firstElementChild;
+    const coachTabs = coach?.querySelector<HTMLElement>(".planning-coach-tabs");
     if (!layout || !priorities || !coach || !scroller || !content) return;
     const update = () => {
       // A skeleton/error shell is not a usable height reference.
@@ -195,8 +196,12 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       const priorityTop = priorities.getBoundingClientRect().top;
       // When stacked, preserve the original offset budget. Using the new Coach
       // height here would make each panel repeatedly change the other's size.
-      const coachResize = priorityTop > coach.getBoundingClientRect().top + 1
-        ? content.getBoundingClientRect().height - scroller.getBoundingClientRect().height : 0;
+      const stacked = priorityTop > coach.getBoundingClientRect().top + 1;
+      // The fixed selector shouldn't lower Avance's own viewport budget when
+      // Compromisos is sparse. Its dedicated allowance applies only to dense pairs.
+      const selectorSize = coachTabs ? coachTabs.getBoundingClientRect().height + parseFloat(getComputedStyle(coachTabs).marginBottom) : 0;
+      const coachResize = stacked
+        ? content.getBoundingClientRect().height - scroller.getBoundingClientRect().height - selectorSize : 0;
       priorities.style.setProperty("--planning-top", (priorityTop + coachResize + window.scrollY) + "px");
       layout.style.setProperty("--planning-pair-height", priorities.getBoundingClientRect().height + "px");
     };
@@ -208,7 +213,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     const observer = new ResizeObserver(schedule);
     const coachHeader = coach.querySelector(".panel-header");
     const shellHeader = layout.closest(".application-shell-v2")?.querySelector(".shell-top-region");
-    for (const element of [layout, priorities, content, coachHeader, shellHeader, layout.previousElementSibling]) {
+    for (const element of [layout, priorities, content, coachHeader, coachTabs, shellHeader, layout.previousElementSibling]) {
       if (element) observer.observe(element);
     }
     update();
