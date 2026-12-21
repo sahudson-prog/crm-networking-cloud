@@ -43,10 +43,12 @@ test("Seguimiento no monta Coach; su implementación agrupada y detallada sigue 
   const coach = source("../components/CoachPreview.tsx");
   const dashboard = source("../components/ReadOnlyDashboard.tsx");
   const tracking = source("../components/TrackingView.tsx");
-  assert.match(dashboard, /<TrackingView/);
-  assert.match(dashboard, /<ObjectiveMetricsTable/);
-  assert.match(dashboard, /<InteractionTimelineList/);
-  assert.match(dashboard, /<HeadhunterCompanies/);
+  // The historical tracking view is not the new standalone Seguimientos panel.
+  assert.match(dashboard, /view === "all" \? <Panel title="¿Cómo voy\?"[\s\S]*?<TrackingView/);
+  assert.match(dashboard, /view === "planning" \? <div className="planning-layout planning-layout--agenda">[\s\S]*?<PlanningRecommendationsPanel/);
+  assert.doesNotMatch(dashboard, /<ObjectiveMetricsTable/);
+  assert.match(dashboard, /view === "all" \|\| view === "interactions"[\s\S]*?<InteractionTimelineList/);
+  assert.match(dashboard, /view === "all" \? <Panel[^>]*title="Empresas headhunter"[\s\S]*?<HeadhunterCompanies/);
   assert.doesNotMatch(tracking, /CoachModule|CoachPreview/);
   assert.match(tracking, /import \{ KpiLineChart \} from "\.\/DashboardKpis"/);
   assert.doesNotMatch(dashboard, /className="coach-panel"|coach-panel-caption/);

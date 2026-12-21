@@ -1459,128 +1459,84 @@ async function verifyTodayAlignment(browser,url) {
 }
 
 async function verifyPlanningBoot(browser, url) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Santiago", serviceWorkers: "block" });
-  const errors = [];
-  await context.route("**/*", route => {
-    const request = route.request(), target = new URL(request.url());
-    if (target.origin === url && request.method() === "GET" && (assets.has(target.pathname) || pages.has(target.pathname))) return route.continue();
-    errors.push("Unexpected network request: " + target.origin + target.pathname);
-    return route.abort();
-  });
-  await context.addInitScript(() => {
-    const old = ".industry-review-panel-button, .objective-metrics-table";
-    const observations = [];
-    let stableHeading = null;
-    window.planificarBootFrames = observations;
-    new MutationObserver(records => {
-      if (location.pathname !== "/planificar") { stableHeading = null; return; }
-      const section = document.querySelector(".planning-layout");
-      if (!section) return;
-      const head = section.querySelector(":scope > section:last-child > .panel-header .panel-title");
-      if (head) {
-        if (stableHeading && stableHeading !== head) observations.push("mounted a different priority heading");
-        stableHeading = head;
-        if (!head.textContent.startsWith("Avance por prioridad")) observations.push(head.textContent);
-      }
-      if (section.querySelector(old)) observations.push("old control mounted");
-      for (const record of records) for (const node of record.addedNodes) {
-        if (node instanceof Element && (node.matches(old) || node.querySelector(old))) observations.push("old rendered node added");
-      }
-    }).observe(document,{subtree:true, childList:true});
-  });
-  const page = await context.newPage();
-  page.on("pageerror", error => errors.push(error.message));
-  page.setDefaultTimeout(6500);
-  const panel = page.locator(".planning-layout > section").last();
-  const ready = () => panel.getByRole("heading",{name:/Avance por prioridad/}).waitFor();
-  const noFlash = async () => assert.deepEqual(await page.evaluate(()=>window.planificarBootFrames),[]);
-  const pending = () => page.waitForFunction(()=>window.goalTest?.bootRead.waits.length > 0);
-  const release = (reject = false) => page.evaluate(reject => {
-    const read = window.goalTest.bootRead;
-    read.hold = false;
-    read.reject = reject;
-    read.waits.splice(0).forEach(fn=>fn());
-  }, reject);
-  const route = url + "/planificar?slowBoot";
-  try {
-    // Cold document and then a hard reload which discards the browser's in-memory cache.
-    await page.goto(route);
-    for (let attempt=0;attempt<2;attempt++) {
-      if (attempt) await page.reload();
-      await pending();
-      await noFlash();
-      await ready();
-      await panel.getByRole("status",{name:"Prioridades",exact:true}).waitFor();
-      assert.equal(await panel.locator(".planning-goal").count(), 0);
-      assert.equal(await panel.locator(".planning-goal-manage").textContent(),"Editar prioridades");
-      await release();
-      await panel.locator(".planning-goal").first().waitFor();
-      await noFlash();
-    }
-    // Enter with a warm cache. Show the loaded cards during a deliberately stalled refresh.
-    await page.getByRole("navigation").getByRole("link",{name:"Inicio",exact:true}).click();
-    await page.waitForURL(url+"/");
-    await page.evaluate(()=>{window.goalTest.bootRead.hold=true});
-    await page.getByRole("navigation").getByRole("link",{name:"Planificar",exact:true}).click();
-    await page.waitForURL(url+"/planificar");
-    await pending();
-    await ready();
-    await panel.locator(".planning-goal").first().waitFor();
-    await noFlash();
-    await release();
-    // A failed cold fetch never substitutes the old view for a missing response.
-    await page.goto(route);
-    await pending();
-    await noFlash();
-    await release(true);
-    await page.getByText(/No pudimos actualizar tus avances/).waitFor();
-    await ready();
-    assert.equal(await panel.locator(".view-skeleton").count(),0);
-    const retry = page.locator(".planning-recommendations-panel").getByRole("button",{name:"Reintentar",exact:true});
-    await retry.waitFor();
-    assert(await retry.evaluate(el=>el.getBoundingClientRect().bottom <= el.closest(".planning-recommendations-scroll").getBoundingClientRect().bottom + 1));
-    await noFlash();
-    await page.goto(route + "&legacy");
-    await pending();
-    await noFlash();
-    await release();
-    await panel.locator(".objective-metrics-table").waitFor();
-    await ready();
-    assert.equal(await panel.locator(".industry-review-panel-button").count(),0);
-    assert.deepEqual(errors, []);
-    console.log("PASS Planificar: carga inicial lenta, recarga, navegación con caché y error sin pantalla antigua.");
-  } finally { await context.close(); }
-}
-
-async function verifySharedDetailErrors(browser,url) {
   const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:"America/Santiago",serviceWorkers:"block"});
-  const p=await ctx.newPage(), errors=[];
-  await ctx.route("**/*",r=>{const q=r.request(),t=new URL(q.url());
-    if(t.origin===url&&q.method()==="GET"&&(pages.has(t.pathname)||assets.has(t.pathname)))return r.continue();
-    errors.push(t.href);return r.abort();});
-  p.on("pageerror",e=>errors.push(e.message));
-  const base=url+"/planificar?planificarSmoke&readonly";
+  const page=await ctx.newPage(), errors=[];
+  await ctx.route("**/*",r=>{
+    const q=r.request(), t=new URL(q.url());
+    if(t.origin===url&&q.method()==="GET"&&(pages.has(t.pathname)||assets.has(t.pathname))) return r.continue();
+    errors.push("Unexpected network request: "+t.origin+t.pathname); return r.abort();
+  });
+  await ctx.addInitScript(()=>{
+    const retired=".industry-review-panel-button,.objective-metrics-table,.planning-goals-panel";
+    const observed=[];
+    window.planificarRetiredFrames=observed;
+    new MutationObserver(records=>{
+      if(location.pathname!=="/planificar") return;
+      const root=document.querySelector(".planning-agenda-container");
+      if(!root) return;
+      if(root.querySelector(retired)) observed.push("retired UI was mounted");
+      for(const record of records) for(const node of record.addedNodes)
+        if(node instanceof Element&&(node.matches(retired)||node.querySelector(retired))) observed.push("retired UI node was introduced");
+    }).observe(document,{subtree:true,childList:true});
+  });
+  page.on("pageerror",error=>errors.push(error.message));
+  page.setDefaultTimeout(7000);
+  await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
+  const agenda=page.locator(".planning-week-panel"), follow=page.locator(".planning-commitments-panel"),
+    candidates=page.locator(".planning-recommendations-panel");
+  const route=url+"/planificar?planificarSmoke&futureCoach";
+  const checkShell=async()=>{
+    await agenda.getByRole("heading",{name:"Mi semana",exact:true}).waitFor();
+    await follow.getByRole("heading",{name:"Seguimientos",exact:true}).waitFor();
+    await candidates.getByRole("heading",{name:"Candidatos para cafés",exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.planificarRetiredFrames),[]);
+  };
+  const pending=()=>page.waitForFunction(()=>window.goalTest?.bootRead.waits.length>0);
+  const release=(reject=false)=>page.evaluate(reject=>{
+    const read=window.goalTest.bootRead;
+    read.hold=false;read.reject=reject;read.waits.splice(0).forEach(resolve=>resolve());
+  },reject);
+  const noInventedCount=async()=>{
+    await candidates.getByText(/no podemos confirmar cu.ntos caf.s/).waitFor();
+    assert.equal(await page.locator(".planning-followup-row,[data-invite-id]").count(),0);
+    assert.equal(await candidates.getByText("Tu semana está completa",{exact:true}).count(),0);
+  };
   try {
-    await p.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
-    const g=p.locator(".planning-goals-panel"), coach=p.locator(".planning-recommendations-panel");
-    const detail=p.getByRole("button",{name:"Reintentar detalle",exact:true});
-    const red=g.getByRole("button",{name:/Avance por prioridad: No pudimos confirmar todos los datos de este bloque/});
-    const calendar=p.locator(".planning-week-panel").getByText("No pudimos actualizar tus citas.",{exact:true});
-    const unavailable=coach.getByText("No pudimos cargar las sugerencias.",{exact:true});
-    await p.goto(base+"&appointmentReadFailure");
-    await Promise.all([detail.waitFor(),red.waitFor(),calendar.waitFor(),unavailable.waitFor()]);
-    assert.equal(await g.getByRole("article",{name:"Construcción",exact:true}).locator(".planning-count").innerText(),"3 de 20 cafés");
-    await p.goto(base+"&planningFailure");
-    await unavailable.waitFor();
-    await g.getByRole("article",{name:"Construcción",exact:true}).waitFor();
-    assert.equal(await detail.count(),0);
-    assert.equal(await red.count(),0);
-    assert.equal(await calendar.count(),0);
-    await p.goto(base);
-    await coach.getByText("Fernanda Soto Neira",{exact:true}).waitFor();
-    assert.equal(await red.count(),0);
+    await page.goto(route+"&slowBoot");
+    for(let attempt=0;attempt<2;attempt++){
+      if(attempt) await page.reload();
+      await pending(); await checkShell();
+      await follow.getByRole("status",{name:"Sugerencias"}).waitFor();
+      await noInventedCount();
+      await release(); await follow.locator(".planning-followup-row").first().waitFor();
+      await checkShell();
+    }
+    await page.goto(route+"&slowBoot");
+    await pending(); await release(true); await noInventedCount();
+    await follow.getByText("No pudimos cargar las sugerencias.",{exact:true}).waitFor();
+    await page.evaluate(()=>window.goalTest.bootRead.reject=false);
+    await follow.getByRole("button",{name:"Reintentar",exact:true}).click();
+    await follow.locator(".planning-followup-row").first().waitFor();
+    await candidates.getByText(/Te falta/).waitFor(); await checkShell();
+
+    await page.goto(route+"&appointmentReadFailure");
+    await agenda.getByText("No pudimos actualizar tus citas.",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Reintentar detalle",exact:true}).waitFor();
+    await follow.getByText("No pudimos cargar las sugerencias.",{exact:true}).waitFor();
+    await noInventedCount(); await checkShell();
+
+    await page.goto(route+"&planningFailure");
+    await follow.getByText("No pudimos cargar las sugerencias.",{exact:true}).waitFor();
+    await agenda.locator(".planning-week-event-trigger").first().waitFor();
+    assert.equal(await page.getByRole("button",{name:"Reintentar detalle",exact:true}).count(),0);
+    assert.equal(await agenda.getByText("No pudimos actualizar tus citas.",{exact:true}).count(),0);
+    await checkShell();
+
+    await page.goto(route+"&legacy");
+    await follow.locator(".planning-followup-row").first().waitFor(); await checkShell();
+    assert.equal(await candidates.getByText(/Contacto previo ·/).count(),0);
     assert.deepEqual(errors,[]);
-    console.log("PASS detalle compartido reproduce las tres alertas sin perder cifras; una falla de referidos solo afecta al Coach");
+    console.log("PASS Planificar: carga fría, recarga, retry, fallos independientes y snapshot anterior sin cifras inventadas.");
   } finally { await ctx.close(); }
 }
 
@@ -2460,6 +2416,7 @@ async function main() {
     if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }
     if (testRuntimeBands) { await verifyRuntimeBands(browser,url); return; }
     if (planningBoot || fullPlanning) {
+      await verifyPlanningBoot(browser,url);
       for(const width of (planningBoot ? [390] : [320,390,1100,1440])) await verifyFutureCoach(browser,url,width);
       if (fullPlanning) {
         await verifyCommitmentsStack(browser,url);

@@ -6,12 +6,10 @@ const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8').replaceAll('\r\n','\n');
 
-test('existing login and all Auth behavior remain intact apart from anonymous presentation',()=>{
- const baseline=execFileSync('git',['show','6ab1913:cloud/web/components/AuthGate.tsx'],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n');
- const current=read('components/AuthGate.tsx')
-   .replace('export function AuthGate({ children, publicLanding }: { children: ReactNode; publicLanding?: ReactNode }) {','export function AuthGate({ children }: { children: ReactNode }) {')
-   .replace('    if (publicLanding) return publicLanding;\n','');
- assert.equal(current,baseline);
+test('the approved Auth gate is byte-for-byte unchanged by Planificar and Moka',()=>{
+ // Last reviewed origin/main before this candidate; includes REG-OPEN-01.
+ const baseline=execFileSync('git',['show','8a4fa5e7754a58e9bb8b1b301aaaefad98a9a5cc:cloud/web/components/AuthGate.tsx'],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n');
+ assert.equal(read('components/AuthGate.tsx'),baseline);
 });
 test('both entry actions target preserved gate; authenticated entry returns to Home only after AuthGate',()=>{
  const landing=read('components/PublicLanding.tsx'),frame=read('components/ApplicationFrame.tsx');
