@@ -2091,7 +2091,7 @@ async function verifyCommitmentsStack(browser,url) {
       const calendar=page.locator(".planning-week-panel"), commitments=page.locator(".planning-commitments-panel"), candidates=page.locator(".planning-recommendations-panel");
       const calendarRail=calendar.locator(".planning-week-scroll"), candidateFooter=candidates.locator(".planning-invite-more-actions");
       await page.goto(route);
-      await commitments.getByRole("heading",{name:"Seguimientos",exact:true}).waitFor();
+      await commitments.getByRole("heading",{name:"Seguimiento",exact:true}).waitFor();
       await commitments.getByRole("button",{name:"Registrar",exact:true}).first().waitFor();
       await candidateFooter.waitFor();
       const sizes=await page.locator(".planning-layout--agenda").evaluate(el=>{
@@ -2151,7 +2151,7 @@ async function verifyCommitmentsStack(browser,url) {
         await detail.waitFor(); await detail.press("Escape");
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       }
-      console.log("PASS Planificar agenda/Candidatos/Seguimientos",width,"agenda",a.h,"ancho común",a.w);
+      console.log("PASS Planificar agenda/Candidatos/Seguimiento",width,"agenda",a.h,"ancho común",a.w);
     } finally {await context.close();}
   }
 }
