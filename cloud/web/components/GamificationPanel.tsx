@@ -16,6 +16,7 @@ import {Button} from "./ui/Button";
 import {useHomeCarousel} from "./useHomeCarousel";
 import {industryReviewHomeHref, openIndustryReviewFromHome} from "../lib/industryReviewNavigation";
 import {selectedGoalId,type Goal,type GamificationModel} from "../lib/gamificationModel";
+import {displayStreakAverage,streakArtwork} from "../lib/streakArtwork";
 
 function WeeklyGoals({goals,carousel,selected,setSelected,projectedWithoutAppointment,coffeeHistory,zone}:{goals:Goal[];carousel:ReturnType<typeof useHomeCarousel>;selected:Goal["id"];setSelected:(id:Goal["id"])=>void;projectedWithoutAppointment:CoffeeListContact[];coffeeHistory:FirstCoffeeHistory|null;zone:string}) {
   const id=useId();
@@ -55,19 +56,18 @@ export function goalDisplayText(goal:Goal) {
 function StreakIcon({temporal:t}:{temporal:GamificationModel["temporal"]}) {
   const [open,setOpen]=useState(false),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const trigger=useRef<HTMLButtonElement>(null),content=useRef<HTMLDivElement>(null);
-  const level=t.initial?"empty":t.level;
-  const levelLabel=level==="fire"?"Nivel 1":level==="rocket"?"Nivel 2":level==="radiation"?"Nivel nuclear!":level==="unknown"?"Error de lectura":"Sin cafés";
-  const message=t.average===null?"No pudimos actualizar tus cafés. Reintenta la lectura.":`${new Intl.NumberFormat("es-CL",{minimumFractionDigits:1,maximumFractionDigits:1}).format(t.average)} cafés por semana · ${t.averageDays<28?`últimos ${new Intl.NumberFormat("es-CL",{maximumFractionDigits:1}).format(t.averageDays)} días disponibles`:"últimos 28 días"}`;
+  const level=streakArtwork(t.initial,t.average);
+  const message=(t.average===null||level.id==="unknown")?"No pudimos actualizar tus cafés. Reintenta la lectura.":`${displayStreakAverage(t.average)} cafés por semana · ${t.averageDays<28?`últimos ${new Intl.NumberFormat("es-CL",{maximumFractionDigits:1}).format(t.averageDays)} días disponibles`:"últimos 28 días"}`;
   function cancelClose(){if(timer.current)clearTimeout(timer.current);}
   function show(){cancelClose();setOpen(true);}
   function leave(){cancelClose();timer.current=setTimeout(()=>{if(!trigger.current?.matches(":focus-visible")&&!content.current?.contains(document.activeElement))setOpen(false);},140);}
   useEffect(()=>()=>cancelClose(),[]);
   return <Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger asChild><button ref={trigger} type="button" className={`gam-level-trigger level-${level}`} aria-label="Consultar promedio semanal de cafés"
+    <Popover.Trigger asChild><button ref={trigger} type="button" className={`gam-level-trigger level-${level.id}`} aria-label="Consultar promedio semanal de cafés"
       onClick={e=>{e.preventDefault();show();}} onPointerEnter={e=>{if(e.pointerType==="mouse")show();}} onPointerLeave={leave} onFocus={e=>{if(e.currentTarget.matches(":focus-visible"))show();}}
       onBlur={e=>{if(!content.current?.contains(e.relatedTarget))setOpen(false);}}>
-      {level==="unknown"?<CircleHelp className="gam-level" aria-hidden="true"/>:<img className="gam-level" src={`/gamification/${level}.svg`} width={64} height={64} alt=""/>}
-      <span className="gam-level-label">{levelLabel}</span>
+      {!level.src?<CircleHelp className="gam-level" aria-hidden="true"/>:<img className="gam-level" src={level.src} width={64} height={64} alt=""/>}
+      <span className="gam-level-label">{level.label}</span>
     </button></Popover.Trigger>
     <Popover.Portal><Popover.Content ref={content} className="gam-average-popover" side="top" align="center" sideOffset={8} collisionPadding={12} avoidCollisions
       aria-label="Promedio de cafés" onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}

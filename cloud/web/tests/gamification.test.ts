@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {displayStreakAverage,streakArtwork} from "../lib/streakArtwork.ts";
 import {coffeeWeeks,rollingCoffeeAverage,weeklyGoals,initialRoute,projectedCoffees,shiftWeek,evidenceInstant,known,unavailable,buildGamification,selectedGoalId,canRotate,type CoffeeHistory,type GamificationInput} from "../lib/gamificationModel.ts";
 import {rollingBoundaries,shiftLocalDays} from "../lib/gamificationTime.ts";
 import {nextTrackingPeriodBoundary,periodKey} from "../lib/trackingModel.ts";
@@ -154,7 +155,7 @@ test("Inicio carousel and popover presentation stays isolated from the default e
  assert.match(panel,/Popover\.Content/);assert.match(panel,/últimos 28 días/);
  assert.match(panel,/Concreta tu primer café para empezar tu racha/);
  assert.doesNotMatch(panel,/Información histórica insuficiente|t.streak.reason/);
- assert.match(panel,/t.streak.value\?\?"—"/);assert.match(panel,/const level=t.initial\?"empty":t.level/);
+ assert.match(panel,/t.streak.value\?\?"—"/);assert.match(panel,/const level=streakArtwork\(t.initial,t.average\)/);
  assert.doesNotMatch(panel,/Por determinar|Completa las fechas de tus cafés|t.streak.lowerBound/);
  assert.match(panel,/goalDisplayText\(goal\)/);assert.match(panel,/goal.metric.reason/);
  const editorial=readFileSync(new URL("../components/EditorialFeed.tsx",import.meta.url),"utf8");
@@ -201,8 +202,6 @@ test("final presentation preserves uniform ordered milestones, honest figures an
  assert.doesNotMatch(panel,/esta semana|semana anterior|gam-stat-delta/);
  assert.match(panel,/filter\(stat=>stat.id!=="interviews"\)/);
  assert.match(panel,/de tus contactos ya contactados/);assert.match(panel,/side="top".*avoidCollisions/);
- for(const text of ["Nivel 1","Nivel 2","Nivel nuclear!","Sin cafés"])assert.ok(panel.includes(text));
- for(const name of ["empty","fire","rocket","radiation"]){const svg=readFileSync(new URL(`../public/gamification/${name}.svg`,import.meta.url),"utf8");assert.match(svg,/viewBox="0 0 96 96"/);assert.match(svg,/linearGradient/);assert.doesNotMatch(svg,/<script|<image|<foreignObject|<animate|href=|https?:\/\/(?!www.w3.org\/2000\/svg)/);}
  assert.equal(buildGamification(input(),now,zone).metrics[1].title,"Ya contactados");
  assert.equal(buildGamification(input(),now,zone).metrics[2].title,"Cafés concretados");
  assert.match(panel,/coffees:"Contactos con café concretado o agradecimiento enviado"/);
@@ -267,4 +266,26 @@ test("only non-voided opportunities complete the first-opportunity milestone; on
  assert.equal(buildGamification(i,now,zone).metrics[3].metric.value,0);
  i.extra.opportunities.push({id:"closed",stage:"in_process",situation:"finalized"});
  assert.equal(buildGamification(i,now,zone).metrics[3].metric.value,1);
+});
+
+test("artwork uses raw weekly averages at the approved thresholds without turning unknown into zero",()=>{
+ const cases=[
+  [0,"arranque"],[.9,"arranque"],[1,"nivel-1"],[1.99,"nivel-1"],
+  [2,"nivel-2"],[2.99,"nivel-2"],[3,"nivel-3"],[4.99,"nivel-3"],[5,"nuclear"],[10,"nuclear"],
+ ] as const;
+ for(const [average,id] of cases)assert.equal(streakArtwork(false,average).id,id);
+ for(const average of [null,NaN,Infinity,-.01])assert.equal(streakArtwork(false,average).src,null);
+ assert.equal(streakArtwork(true,null).label,"Sin cafés");
+ assert.equal(streakArtwork(true,null).src,streakArtwork(false,.9).src);
+ assert.equal(streakArtwork(false,.9).label,"En arranque");
+ for(const asset of new Set(cases.map(([average])=>streakArtwork(false,average).src!))){
+  const webp=readFileSync(new URL("../public"+asset,import.meta.url));
+  assert.equal(webp.toString("ascii",0,4),"RIFF");
+  assert.equal(webp.toString("ascii",8,16),"WEBPVP8X");
+  assert.ok(webp[20]&0x10,"The approved art must retain alpha");
+  assert.deepEqual([webp.readUIntLE(24,3)+1,webp.readUIntLE(27,3)+1],[160,160]);
+ }
+ for(const [value,formatted] of [[.9,"0,9"],[.99,"0,99"],[1,"1,0"],[1.99,"1,99"],[2,"2,0"],[2.99,"2,99"],[3,"3,0"],[4.99,"4,99"],[5,"5,0"]] as const){
+  assert.equal(displayStreakAverage(value),formatted);
+ }
 });

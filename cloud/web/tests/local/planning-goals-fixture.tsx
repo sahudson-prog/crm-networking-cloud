@@ -375,3 +375,7 @@ export default forwardRef<HTMLAnchorElement, ComponentProps<"a">>(function Local
   return <a {...props} ref={ref} href={target} data-fixture-destination={href} aria-disabled={!target || undefined}
     onClick={event => { event.preventDefault(); if (target) push(target); }} />;
 });
+
+// These controls are outside the Racha fixture and cannot call real transport.
+export async function readSharedCoffeeHistory() { return null; }
+export function MeetingManagerEntry() { return null; }

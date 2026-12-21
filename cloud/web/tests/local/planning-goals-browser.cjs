@@ -14,6 +14,7 @@ const followupOnly = process.argv.includes("--seguimiento");
 const capacityOnly = process.argv.includes("--week-capacity");
 const invitePagingOnly = process.argv.includes("--invite-paging");
 const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands","--invite-paging","--week-capacity","--seguimiento"].includes(arg));
+const testStreakArtwork = process.argv.includes("--racha");
 const planningBoot = process.argv.includes("--boot");
 const testRuntimeBands = process.argv.includes("--runtime-bands");
 const browserDevOrigin = "https://wwlbxrdnrojqkhdxkzdx.supabase.co";
@@ -39,9 +40,18 @@ async function bundle() {
     import Home from ${mod("app/page")};
     import Planning from ${mod("app/planificar/page")};
     import { PriorityCardsFixture } from ${mod("tests/local/planning-goals-fixture.tsx")};
+    import { GamificationPanel } from ${mod("components/GamificationPanel")};
+    import { buildGamification,known,unavailable } from ${mod("lib/gamificationModel")};
+    function StreakFixture() {
+      const raw = new URLSearchParams(location.search).get("streak") || "initial";
+      const now = Date.parse("2026-12-21T16:00:00Z");
+      const model = buildGamification({contacts:[],interactions:[],participants:[],sources:[],extra:{cycles:[],opportunities:[],priorities:[],assignments:[],transitions:[]},history:null},now,"America/Santiago");
+      model.temporal = {...model.temporal,initial:raw==="initial",average:raw==="initial"||raw==="unknown"?null:Number(raw),averageDays:28,streak:raw==="initial"?known(0):raw==="unknown"||raw==="NaN"?unavailable("unknown"):known(7)};
+      return <GamificationPanel model={model}/>;
+    }
     function App() {
       const path = usePathname();
-      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : path === "/priorities-fixture" ? <PriorityCardsFixture/> : <Planning />}</ApplicationFrame>;
+      return <ApplicationFrame>{path === "/" ? <Home /> : path === "/dashboard" ? <ReadOnlyDashboard/> : path === "/priorities-fixture" ? <PriorityCardsFixture/> : path === "/streak-fixture" ? <StreakFixture/> : <Planning />}</ApplicationFrame>;
     }
     createRoot(document.getElementById("root")).render(<App/>);
   `);
@@ -77,13 +87,17 @@ async function bundle() {
   assert.deepEqual(sources.filter(s => /\/(@supabase\/|CalendarEntryRead\.|sharedCalendarClient\.|supabaseClient\.|activitySyncExecution\.|CoachPreview\.)/.test(s)), []);
 }
 
-const pages = new Set(["/", "/planificar", "/dashboard", "/priorities-fixture"]);
+const pages = new Set(["/", "/planificar", "/dashboard", "/priorities-fixture", "/streak-fixture"]);
 const assets = new Map([
   ["/bundle.js", path.join(out, "bundle.js")],
   ["/brand/coach-moka-head.webp", path.join(web, "public/brand/coach-moka-head.webp")],
   ["/brand/coffeecito-isotipo.svg", path.join(web, "public/brand/coffeecito-isotipo.svg")],
   ["/app/globals.css", path.join(web, "app/globals.css")]
 ]);
+for (const name of ["arranque","nivel-1","nivel-2","nivel-3","nuclear"]) {
+  const file = "gamification/racha-"+name+".webp";
+  assets.set("/"+file,path.join(web,"public",file));
+}
 for (const [, file] of fs.readFileSync(assets.get("/app/globals.css"), "utf8").matchAll(/@import "\.\.\/styles\/([\w-]+\.css)"/g)) {
   assets.set("/styles/" + file, path.join(web, "styles", file));
 }
@@ -2399,6 +2413,50 @@ async function verifyAccountOmissions(browser, url) {
   } finally { await Promise.all(contexts.map(ctx=>ctx.close())); }
 }
 
+async function verifyStreakArtwork(browser,url) {
+  const cases = [
+    ["0","En arranque","arranque","0,0"],["0.9","En arranque","arranque","0,9"],
+    ["1","Nivel 1","nivel-1","1,0"],["1.99","Nivel 1","nivel-1","1,99"],
+    ["2","Nivel 2","nivel-2","2,0"],["2.99","Nivel 2","nivel-2","2,99"],
+    ["3","Nivel 3","nivel-3","3,0"],["4.99","Nivel 3","nivel-3","4,99"],
+    ["5","Nivel nuclear","nuclear","5,0"],["initial","Sin cafés","arranque",null],
+    ["unknown","Error de lectura",null,null],["NaN","Error de lectura",null,null]
+  ];
+  for (const width of [320,390,1440]) {
+    const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<768});
+    try {
+      for (const [scenario,label,asset,average] of cases) {
+        await page.goto(url+"/streak-fixture?streak="+scenario);
+        const trigger=page.getByRole("button",{name:"Consultar promedio semanal de cafés"});
+        await trigger.getByText(label,{exact:true}).waitFor();
+        const img=trigger.locator("img");
+        if(asset) {
+          assert.equal(await img.getAttribute("src"),"/gamification/racha-"+asset+".webp");
+          assert.equal(await img.getAttribute("alt"),"");
+          const size=await img.evaluate(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight,el.clientWidth];});
+          assert.deepEqual(size,[160,160,width<=360?54:64]);
+        } else {
+          assert.equal(await img.count(),0);
+        }
+        assert.equal(await page.locator(".gam-streak-value").innerText(), scenario==="initial"?"0":average===null?"—":"7");
+        if (width===390 && ["0.9","1","2","3","5"].includes(scenario)) {
+          const photo = path.join(out,"racha-"+asset+".png");
+          await page.locator(".gam-streak").screenshot({path:photo,animations:"disabled"});
+          console.log("CAPTURE",photo,average);
+        }
+        if(width<768)await trigger.tap();else await trigger.hover();
+        const help=page.getByRole("dialog",{name:"Promedio de cafés"});
+        if(average!==null)await help.getByText(average+" cafés por semana · últimos 28 días",{exact:false}).waitFor();
+        else await help.getByText("No pudimos actualizar tus cafés. Reintenta la lectura.",{exact:false}).waitFor();
+        if(scenario==="initial")await page.getByText("Concreta tu primer café para empezar tu racha").waitFor();
+        await page.keyboard.press("Escape");
+        await help.waitFor({state:"hidden"});
+      }
+      console.log("PASS Racha:",width,"12 cases; WebP 160, 54/64 visual, hover/touch, Escape, average and unchanged streak.");
+    } finally {await page.close();}
+  }
+}
+
 async function main() {
   await bundle();
   for (const file of assets.values()) fs.accessSync(file);
@@ -2409,6 +2467,7 @@ async function main() {
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
   const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly || capacityOnly || followupOnly ? "msedge" : "chrome", headless: true });
   try {
+    if (testStreakArtwork) { await verifyStreakArtwork(browser,url); return; }
     if (accountOmissionsOnly) { await verifyAccountOmissions(browser,url); return; }
     if (followupOnly) { await verifyCommitmentsStack(browser,url); await verifyCoachUrgency(browser,url); await verifyFollowUpOmissions(browser,url); return; }
     if (capacityOnly) { await verifyWeeklyCapacity(browser,url); return; }
