@@ -2083,7 +2083,7 @@ async function verifyOmittedAndPaging(browser,url) {
   console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos, foco y footer fuera del scroll; 320/390/1067/1440");
 }
 async function verifyCommitmentsStack(browser,url) {
-  for(const width of [320,390,607,910,1067,1440]) {
+  for(const width of [320,390,607,910,1022,1067,1440]) {
     const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
     try {
       const page=await context.newPage();
@@ -2128,9 +2128,16 @@ async function verifyCommitmentsStack(browser,url) {
         return [size(".planning-recommendation-name"),size(".planning-recommendation-body p"),
           getComputedStyle(el).borderRadius,getComputedStyle(el).padding,getComputedStyle(el).backgroundColor,
           el.querySelectorAll(".planning-recommendation-meta, .planning-recommendation-avatar").length];
-      }),["14px","13px","0px","4px 0px","rgba(0, 0, 0, 0)",0]);
+      }),["13px","12px","0px","4px 0px","rgba(0, 0, 0, 0)",0]);
       const actions=await first.locator(".planning-recommendation-primary").evaluateAll(els=>els.map(el=>[getComputedStyle(el).fontSize,el.getBoundingClientRect().height]));
       assert(actions.length && actions.every(([font,height])=>font==="12px"&&height>=44));
+      for (const region of [commitments, candidates]) {
+        const primary=region.locator(".planning-recommendation-primary").first();
+        assert.deepEqual(await primary.evaluate(el=>{
+          const rect=el.getBoundingClientRect(), paint=getComputedStyle(el,"::before");
+          return [rect.height,rect.height-parseFloat(paint.top)-parseFloat(paint.bottom),paint.pointerEvents];
+        }),[44,27,"none"]);
+      }
       assert(await commitmentCards.evaluateAll(rows=>rows.every(row=>{
         const rect=row.getBoundingClientRect();
         return [...row.querySelectorAll("h4,p,.planning-recommendation-action button,.planning-recommendation-action a")].every(el=>{
