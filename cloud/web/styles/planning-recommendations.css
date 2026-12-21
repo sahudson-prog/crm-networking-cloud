@@ -186,3 +186,16 @@
 }
 .planning-commitments-panel { min-inline-size: 0; }
 .planning-commitments-panel .planning-recommendation { min-inline-size: 0; }
+.planning-commitments-panel ul { gap: 0; }
+.planning-commitments-panel .planning-followup-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 8px; align-items: center; padding: 4px 0;
+  border: 0; border-block-end: 1px solid var(--crm-border); border-radius: 0; background: transparent;
+}
+.planning-commitments-panel .planning-followup-row:last-child { border-block-end: 0; }
+.planning-commitments-panel .planning-followup-row .planning-recommendation-body p { margin-block-start: 1px; }
+.planning-commitments-panel .planning-followup-row .planning-recommendation-action { grid-column: 1; width: auto; gap: 0 4px; }
+@container planning-coach-list (min-width: 440px) {
+  .planning-commitments-panel .planning-followup-row { grid-template-columns: minmax(0, 1fr) max-content; }
+  .planning-commitments-panel .planning-followup-row .planning-recommendation-action { grid-column: 2; }
+}

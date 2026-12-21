@@ -9,9 +9,10 @@ const option = key => process.argv.includes(key) ? process.argv[process.argv.ind
 const webpackAdapter = require("next/dist/compiled/webpack/webpack"); webpackAdapter.init?.(); const { webpack } = webpackAdapter;
 const serve = process.argv.includes("--serve");
 const futureCoach = process.argv.includes("--future-coach");
+const followupOnly = process.argv.includes("--seguimiento");
 const capacityOnly = process.argv.includes("--week-capacity");
 const invitePagingOnly = process.argv.includes("--invite-paging");
-const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands","--invite-paging","--week-capacity"].includes(arg));
+const fullPlanning = process.argv.includes("--planificar") || !process.argv.some(arg=>["--future-coach","--boot","--runtime-bands","--invite-paging","--week-capacity","--seguimiento"].includes(arg));
 const planningBoot = process.argv.includes("--boot");
 const testRuntimeBands = process.argv.includes("--runtime-bands");
 const browserDevOrigin = "https://wwlbxrdnrojqkhdxkzdx.supabase.co";
@@ -1075,7 +1076,7 @@ async function verifyCoachUrgency(browser,url) {
       assert.equal(await prefix.getAttribute("data-attention"),expected);
       assert(Number(await prefix.evaluate(el=>getComputedStyle(el).fontWeight))>=700);
       assert.equal(await ref.count(),0);
-      assert.equal(await referred.locator(".planning-recommendation-body p").innerText(),"Te falta el dato de contacto de un referido de Matías");
+      assert.equal(await referred.locator(".planning-recommendation-body p").innerText(),"Te falta el dato de contacto del referido.");
       assert.equal(await ref.getByRole("button").count(),0);
       const trigger=prefix.getByRole("button");
       const popup=page.getByRole("dialog",{name:"Urgencia del agradecimiento"});
@@ -2124,11 +2125,32 @@ async function verifyCommitmentsStack(browser,url) {
       const first=commitmentCards.first();
       assert.deepEqual(await first.evaluate(el=>{
         const size=(selector)=>getComputedStyle(el.querySelector(selector)).fontSize;
-        return [size(".planning-recommendation-name"),size(".planning-recommendation-meta"),size(".planning-recommendation-body p"),
-          getComputedStyle(el).borderRadius,getComputedStyle(el).padding];
-      }),["14px","12px","13px","12px","6px 8px"]);
+        return [size(".planning-recommendation-name"),size(".planning-recommendation-body p"),
+          getComputedStyle(el).borderRadius,getComputedStyle(el).padding,getComputedStyle(el).backgroundColor,
+          el.querySelectorAll(".planning-recommendation-meta, .planning-recommendation-avatar").length];
+      }),["14px","13px","0px","4px 0px","rgba(0, 0, 0, 0)",0]);
       const actions=await first.locator(".planning-recommendation-primary").evaluateAll(els=>els.map(el=>[getComputedStyle(el).fontSize,el.getBoundingClientRect().height]));
       assert(actions.length && actions.every(([font,height])=>font==="12px"&&height>=44));
+      assert(await commitmentCards.evaluateAll(rows=>rows.every(row=>{
+        const rect=row.getBoundingClientRect();
+        return [...row.querySelectorAll("h4,p,.planning-recommendation-action button,.planning-recommendation-action a")].every(el=>{
+          const box=el.getBoundingClientRect();
+          return box.right<=rect.right+1 && box.left>=rect.left-1 && el.scrollWidth<=el.clientWidth+1;
+        });
+      })));
+      console.log("Seguimiento filas",width,await commitmentCards.evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().height)));
+      if(width===320) {
+        await page.goto(route+"&longFollowup");
+        const long=commitments.locator(".planning-followup-row").filter({hasText:/Fernanda Ignacia.*Montenegro/});
+        await long.waitFor();
+        assert(await long.evaluate(el=>{
+          const h=el.querySelector("h4"),p=el.querySelector(".planning-recommendation-body p");
+          return [h,p].every(node=>node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1&&
+            getComputedStyle(node).textOverflow!=="ellipsis");
+        }));
+        assert.equal(await long.getByRole("button",{name:"Registrar",exact:true}).count(),1);
+        await page.goto(route); await commitmentCards.first().waitFor();
+      }
       const allCommitments=await commitmentCards.locator("h4").allTextContents();
       const allCandidates=await candidates.locator("[data-invite-id] h4").allTextContents();
       assert(!allCandidates.some(name=>allCommitments.includes(name)));
@@ -2163,8 +2185,9 @@ async function main() {
   if (serve) return console.log(url + "/planificar");
   console.log(out);
   const { chromium } = require(path.join(os.homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright"));
-  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly || capacityOnly ? "msedge" : "chrome", headless: true });
+  const browser = await chromium.launch({ channel: fullPlanning || planningBoot || testRuntimeBands || futureCoach || invitePagingOnly || capacityOnly || followupOnly ? "msedge" : "chrome", headless: true });
   try {
+    if (followupOnly) { await verifyCommitmentsStack(browser,url); await verifyCoachUrgency(browser,url); return; }
     if (capacityOnly) { await verifyWeeklyCapacity(browser,url); return; }
     if (invitePagingOnly) { await verifyOmittedAndPaging(browser,url); return; }
     if (futureCoach) { for(const width of [320,390,1100,1440]) await verifyFutureCoach(browser,url,width); await verifyInviteExposure(browser,url); return; }

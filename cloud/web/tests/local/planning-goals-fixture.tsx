@@ -80,7 +80,7 @@ const cohort = [
   ...Array.from({length: params.has("pagedCandidates") ? 6 : 0},(_,i)=>({
     id:"qa-paged-"+i, name:"Candidato adicional "+i, role:"Especialista", company:"Patagonia", status:"Pendiente"
   })),
-  { id: "qa-fernanda", name: "Fernanda Soto Neira", role: "Directora de operaciones", company: "Nodo Arrayán", status: "Cita concretada" },
+  { id: "qa-fernanda", name: params.has("longFollowup") ? "Fernanda Ignacia Soto Neira de la Fuente y Montenegro" : "Fernanda Soto Neira", role: "Directora de operaciones", company: "Nodo Arrayán", status: "Cita concretada" },
   { id: "qa-bruno", name: "Bruno Orellana Lira", role: "Jefe de transporte", company: "Ruta de Cobre", status: "Cita concretada" },
   { id: "qa-matias", name: "Matías Oyarzún Lagos", role: "Jefe de expansión", company: "Paseo Cordillera", status: "Agradecimiento enviado" },
   { id: "qa-julia", name: "Julia Mardones Gil", role: "Gerenta de ingeniería", company: "Código Bahía", status: "Agendado" },

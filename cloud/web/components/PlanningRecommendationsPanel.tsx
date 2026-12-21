@@ -421,8 +421,11 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   function row(card: CoachCard) {
     const { contact } = card;
     const subtitle = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
+    const compactFollowUp = followUpMode && card.kind !== "invite";
     const initials = contact.display_name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join("").toLocaleUpperCase("es-CL");
-    const copy = card.kind === "invite" ? { prefix: null, detail: card.reason } : planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
+    const copy = card.kind === "invite" ? { prefix: null, detail: card.reason }
+      : compactFollowUp && card.kind === "referral" ? { prefix: null, detail: "Te falta el dato de contacto del referido." }
+      : planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
     const channels = card.kind === "referral" ? planningContactChannels(contact) : card;
     const subject = card.kind === "thank" ? thanksSubject : card.kind === "radar" ? "Una novedad profesional" : card.kind === "invite" ? "¿Coordinamos un café?" : "Datos de contacto del referido";
     const message = card.kind === "thank" ? thanksMessage
@@ -432,9 +435,9 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const email = channels.email ? "mailto:" + encodeURIComponent(channels.email)
       + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message) : null;
     const whatsapp = channels.whatsapp ? "https://wa.me/" + channels.whatsapp + "?text=" + encodeURIComponent(message) : null;
-    return <li key={card.id} className="planning-recommendation" data-invite-id={card.kind === "invite" ? card.id : undefined}
+    return <li key={card.id} className={"planning-recommendation" + (compactFollowUp ? " planning-followup-row" : "")} data-invite-id={card.kind === "invite" ? card.id : undefined}
       tabIndex={card.kind === "invite" ? -1 : undefined} data-new-invite={card.kind === "invite" && currentPage?.added.includes(card.id) || undefined}>
-      <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>
+      {!compactFollowUp && <span className="planning-recommendation-avatar" aria-hidden="true">{initials}</span>}
       <div className="planning-recommendation-body">
         {card.kind === "invite" ? <div className="planning-candidate-heading">
           <h4 className="planning-recommendation-name">
@@ -444,7 +447,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
             href={"/contactos?contactId=" + encodeURIComponent(card.referredBy.id)}
             aria-label={"Referido por " + card.referredBy.name + ": ver ficha"}>Referido</Link>}
         </div> : <h4 className="planning-recommendation-name">{contact.display_name}</h4>}
-        {subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
+        {!compactFollowUp && subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
         <p>{copy.prefix && card.kind !== "invite" && <><RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>{" "}</>}{copy.detail}</p>
       </div>
       <div className="planning-recommendation-action">
