@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { planningElapsedLabel, planningRecommendationCopy, planningUrgencyDetail, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { compareFollowUpRecommendations, planningElapsedLabel, planningRecommendationCopy, planningUrgencyDetail, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
 
 function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
@@ -303,4 +303,49 @@ test("Radar accepts a selected confirmed coffee, stays below concrete steps and 
   coffeeHistory.participants[0].is_coffee_date=true;
   coffeeHistory.transitions[0].event_kind="initialized";
   assert(!cards().week.some(card=>card.contact.id===hh.id));
+});
+
+test("Seguimiento keeps time groups first, then orders by type and oldest source",()=>{
+  const contacts=[contact("ref-joven","Agradecimiento enviado"),contact("ref-antiguo","Agradecimiento enviado"),
+    contact("gracias-critica"),contact("gracias-joven"),contact("gracias-semana"),
+    {...contact("radar","Contactado"),is_headhunter:true}];
+  const {snapshot,coffeeHistory}=fixture(contacts);
+  const ago=(hours:number)=>new Date(now-hours*3_600_000).toISOString();
+  for(const [id,age] of [["gracias-critica",40],["gracias-joven",10],["gracias-semana",70]] as const){
+    coffeeHistory.interactions.find(r=>r.id==="coffee:"+id)!.occurred_at=ago(age);
+    coffeeHistory.transitions.find(r=>r.contact_id===id)!.changed_at=ago(age-1);
+  }
+  snapshot.opportunities.push({id:"ongoing",stage:"offer_received",situation:"active",result:null,contact_ids:["gracias-joven"],objective_ids:[]});
+  const referrals=[referral("r-young","ref-joven",{createdAt:ago(2)}),referral("r-old","ref-antiguo",{createdAt:ago(160)})];
+  const radar={id:"radar-proof",interaction_type:"email",occurred_at:ago(40*24),direction:"outbound",subject:null} as const;
+  const results=evaluateRecommendations(snapshot,contacts,referrals,[radar],now,[{interaction_id:radar.id,contact_id:"radar"}],new Set(),true,"follow-up");
+  assert.deepEqual(results.today.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
+    ["thank","gracias-critica","critical"],["thank","gracias-joven","neutral"]
+  ]);
+  assert.deepEqual(results.week.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
+    ["referral","ref-antiguo","neutral"],["referral","ref-joven","neutral"],
+    ["thank","gracias-semana","neutral"],["radar","radar","neutral"]
+  ]);
+  const [older,newer]=results.week;
+  assert.deepEqual([{...older,at:NaN},newer].sort(compareFollowUpRecommendations).map(x=>x.contact.id),["ref-joven","ref-antiguo"]);
+});
+
+test("Seguimiento: same-contact Hoy beats Semana; within Semana the oldest referral wins",()=>{
+  const contacts=[contact("ambos")];
+  const {snapshot,coffeeHistory}=fixture(contacts);
+  const old=referral("ref-a","ambos",{createdAt:"2026-12-11T16:00:00Z"});
+  const tie=referral("ref-b","ambos",{createdAt:old.createdAt});
+  const newer=referral("ref-c","ambos",{createdAt:"2026-12-19T15:00:00Z"});
+  const run=(referrals:PlanningReferral[],ordering:"follow-up"|"legacy"="follow-up")=>evaluateRecommendations(snapshot,contacts,referrals,[],now,[],new Set(),true,ordering);
+  const recent=run([newer,tie,old]);
+  assert.equal(recent.today[0].kind,"thank");
+  assert.equal(recent.week.length,0);
+  coffeeHistory.interactions[0].occurred_at="2026-12-16T16:00:00Z";
+  const newView=run([newer,tie,old]);
+  assert.equal(newView.today.length,0);
+  assert.deepEqual(newView.week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-a"]);
+  const resolved=run([{...old,referredEmail:"ok@example.com"},tie,newer]);
+  assert.deepEqual(resolved.week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-b"]);
+  assert.equal(run([]).week[0].kind,"thank");
+  assert.deepEqual(run([old,newer],"legacy").week.map(card=>card.kind==="referral"?card.referral.id:null),["ref-c"]);
 });

@@ -247,3 +247,15 @@ El color no sube la tarjeta dentro de la lista: siguen mandando la oportunidad a
 - Se muestra desde 35 días de 24 h transcurridos, sin resaltado, tooltip ni ascenso a Hoy. No se inventa una novedad: «Hace {N} días fue tu último contacto registrado. Si tienes una novedad profesional, cuéntasela para seguir en su radar.»
 - Escribir abre un borrador editable por un canal disponible, nunca envía. Omitir conserva en el navegador el descarte de ese episodio, ligado al mismo contacto y ancla. Un contacto nuevo registrado reinicia el plazo si se puede usar como ancla. Ignorar no crea otro episodio ni cambia su prioridad.
 - No usa IA ni nuevas tablas, tareas en segundo plano o integraciones. Abrir el borrador no cambia historial ni estado.
+
+### Seguimiento en Planificar: matriz del orden vigente
+
+Se mantiene **Hoy** primero (hasta 3 tarjetas), luego **Esta semana** (hasta 4), y no se muestran acciones fuera de su ventana. Dentro de cada grupo: **referido sin datos → agradecimiento → radar**; en un mismo tipo, fecha del hecho más antigua primero, luego identificador estable. Ni el color ni la importancia por oportunidad/prioridad ordenan este panel. No se cambia el orden de otras superficies del Coach.
+
+| Tipo activo | Grupo y ventana | Reloj usado dentro del tipo | Cierre / acción |
+|---|---|---|---|
+| R05 · Referido sin datos | Esta semana, hasta 14 días desde que se registró, sin alerta de urgencia. No se mueve a Hoy para forzar su lugar en la lista. | Fecha de registro (referrals.created_at), no oferta ni presentación. Un referente con varios referidos elegibles muestra el más antiguo. | Escribir a quien refiere o Actualizar referido. Sale si obtiene canal, vínculo, deja de ser activo o expira. |
+| R04 · Agradecer un café | Hoy, de 0 a 48 h: neutro <24 h, amarillo 24 a <36 h, rosado 36 a 48 h. Después de 48 h y hasta 7 días va a Esta semana; luego sale. | Hora del café elegido y confirmado (interactions.occurred_at), no fecha de agendamiento. | Escribir o Registrar; desaparece si cambia el estado, hay interacción posterior válida o vence la ventana. |
+| R07-HH · Radar | Esta semana desde 35 días, sin color ni ascenso a Hoy. | Último contacto verificable o fecha del café elegido y confirmado, no fecha de creación/edición. | Escribir si hay novedad profesional. Sale o reinicia con nueva evidencia, o se pausa si hay una cita futura válida. |
+
+Una sola sugerencia por persona. Si R04 está en Hoy y R05 en Esta semana para la misma persona, gana Hoy sin promover R05. Si ambos están en Esta semana, gana R05; R04 puede aparecer luego si sigue cumpliendo su ventana. Las reglas activas necesitan fechas válidas: un dato de fecha desconocido no crea una sugerencia. El comparador lo deja al final de su tipo si recibe uno, nunca lo interpreta como el más antiguo.

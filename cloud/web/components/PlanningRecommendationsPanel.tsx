@@ -245,18 +245,19 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     });
   }
 
+  const followUpMode = Boolean(agenda);
   const allCommitments = useMemo(() => !busy && !failed && snapshot && details && referrals
-    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false)
-    : null, [busy, failed, snapshot, details, referrals, now]);
+    ? planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, noOmissions, false, followUpMode ? "follow-up" : "legacy")
+    : null, [busy, failed, snapshot, details, referrals, now, followUpMode]);
   const cards = useMemo(() => {
     if (!allCommitments || !snapshot || !details || !referrals) return null;
     // Omitting a commitment can expose an alternative for the same person;
     // preserve that behavior, while suggestions still exclude all eligible commitments.
     if ([...omitted].some(id => !id.startsWith("invite:"))) {
-      return planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted);
+      return planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted, true, followUpMode ? "follow-up" : "legacy");
     }
     return limitPlanningRecommendations(allCommitments);
-  }, [allCommitments, snapshot, details, referrals, now, omitted]);
+  }, [allCommitments, snapshot, details, referrals, now, omitted, followUpMode]);
   const committedPeople = useMemo(() => new Set(allCommitments ? [...allCommitments.today, ...allCommitments.week].map(card => card.contact.id) : []),
     [allCommitments]);
   const freshFuture = useMemo(() => !calendarBusy && !calendarFailed && snapshot
@@ -569,7 +570,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
       detailsOnlyExpectedUpdatedAt={editor.card.referral.updatedAt}
       referrerContact={editor.card.contact} onClose={() => { setEditor(null); returnFocus(); }} onSaved={onRetry}/>}
     </Panel>
-    {agenda &&       <Panel title="Seguimiento" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
+    {agenda && <Panel title="Seguimiento" className="planning-commitments-panel" icon={<span className="planning-recommendations-moka"><CoachMokaAvatar mini /></span>}>
         {commitmentContent}
         {commitmentAnnouncement && <p className="planning-recommendation-feedback" role="status" tabIndex={-1}>{commitmentAnnouncement}</p>}
       </Panel>}

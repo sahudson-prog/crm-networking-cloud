@@ -55,6 +55,13 @@ function recommendationImportance(opportunityStage: number, inPriority: boolean)
     opportunityStage, inPriority };
 }
 
+const followUpOrder: Record<PlanningRecommendation["kind"], number> = { referral: 0, thank: 1, radar: 2 };
+export function compareFollowUpRecommendations(a: PlanningRecommendation, b: PlanningRecommendation) {
+  const aAt = Number.isFinite(a.at) ? a.at : Infinity;
+  const bAt = Number.isFinite(b.at) ? b.at : Infinity;
+  return followUpOrder[a.kind] - followUpOrder[b.kind] || aAt - bAt || a.id.localeCompare(b.id);
+}
+
 const importanceOrder: Record<Importance["level"], number> = { high: 3, medium: 2, base: 1 };
 const compareWithinSection = (a: PlanningRecommendation, b: PlanningRecommendation) =>
   Number(a.kind === "radar") - Number(b.kind === "radar")
@@ -132,7 +139,7 @@ function datedInteraction(value: string | null | undefined) {
 
 export function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number,
-  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[], omitted: ReadonlySet<string> = new Set(), limitResults = true) {
+  participants: readonly Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[], omitted: ReadonlySet<string> = new Set(), limitResults = true, ordering: "legacy" | "follow-up" = "legacy") {
   const today: PlanningRecommendation[] = [], week: PlanningRecommendation[] = [];
   const start = instant(snapshot.cycle?.started_at);
   const evidence = snapshot.coffeeHistory;
@@ -237,7 +244,8 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       }
     }
     const children = (referralsByContact.get(id) ?? []).filter(referral => !omitted.has("referral:" + id + ":" + referral.id))
-      .sort((a, b) => instant(b.createdAt) - instant(a.createdAt) || a.id.localeCompare(b.id));
+      .sort((a, b) => (ordering === "follow-up" ? instant(a.createdAt) - instant(b.createdAt)
+        : instant(b.createdAt) - instant(a.createdAt)) || a.id.localeCompare(b.id));
     const first = children[0];
     if (first) {
       const at = instant(first.createdAt);
@@ -249,7 +257,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
         continue;
       }
     }
-    if (thank) week.push(thank);
+    if (thank) (thank.urgency.level === "today" ? today : week).push(thank);
   }
   // The active cycle above is selected by the tracking RPC. Radar is the only
   // family that permits an explicit headhunter without an active opportunity.
@@ -282,8 +290,7 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
       alreadyRecommended.add(id);
     }
   }
-  return {
-    today: today.sort(compareWithinSection).slice(0, limitResults ? planLimits.today : undefined),
-    week: week.sort(compareWithinSection).slice(0, limitResults ? planLimits.week : undefined)
-  };
+  const compare = ordering === "follow-up" ? compareFollowUpRecommendations : compareWithinSection;
+  const ranked = { today: today.sort(compare), week: week.sort(compare) };
+  return limitResults ? limitPlanningRecommendations(ranked) : ranked;
 }
