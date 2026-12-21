@@ -4,7 +4,7 @@ import { planningContactChannels } from "./planningRecommendations.ts";
 import type { ContactRow } from "./readModel.ts";
 import type { TrackingSnapshot } from "./trackingModel.ts";
 import { localDateTimeValue } from "./networkingCycleTime.ts";
-import { coffeeEligibility, coffeeStates, excludedFromTracking } from "./trackingModel.ts";
+import { buildTracking, coffeeEligibility, coffeeStates, excludedFromTracking } from "./trackingModel.ts";
 import { evidenceInstant } from "./gamificationModel.ts";
 import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "./planningFutureCoffee.ts";
 
@@ -14,14 +14,95 @@ export type FutureCoffeeInvite = ReturnType<typeof planningContactChannels> & {
 };
 const defaultLimit = 5;
 const day = 86_400_000;
+type ReferralEvidence = { referrer: string; referrerId: string; at: number | null; age: number | null; id: string };
+type RankedCandidate = Omit<FutureCoffeeInvite, "tier" | "reason" | "age" | "deficit"> & {
+  referral?: ReferralEvidence; neverContacted: boolean; firstRecordAt: number | null; lastContactAt: number | null; days: number | null;
+};
+const unknownLast = (a: number | null, b: number | null) => (a ?? Infinity) - (b ?? Infinity) || 0;
+
+/** Uses the published progress metric, not the calendar's future dates. */
+function rankCoffeesForPlanificar(snapshot: TrackingSnapshot, candidates: RankedCandidate[], batch: number, allowed?: ReadonlySet<string> | null) {
+  if (batch <= 0) return [];
+  let tracking: ReturnType<typeof buildTracking>;
+  try { tracking = buildTracking(snapshot); } catch { return null; }
+  if (tracking.state !== "ready") return null;
+  const completed = new Map(tracking.priorities.map(row => [row.id, row.coffeeCount]));
+  const defined = snapshot.priorities.flatMap((p, order) =>
+    ["INDUSTRY","COMPANY","ROLE"].includes(p.objective_type) && isCoffeeGoal(p.coffee_goal) && (!allowed || allowed.has(p.id))
+      ? [{ id: p.id, title: p.objective_name, goal: p.coffee_goal, order }] : []);
+  if (defined.some(p => !completed.has(p.id))) return null;
+  const overdue = defined.map(p => ({ ...p, deficit: p.goal - completed.get(p.id)! })).filter(p => p.deficit > 0)
+    .sort((a,b) => b.deficit-a.deficit || a.order-b.order || a.id.localeCompare(b.id));
+  const priorityOrder = new Map(overdue.map((p,index)=>[p.id,index]));
+  const claimed = new Map<string, number>();
+  for (const row of snapshot.assignments) {
+    const index = priorityOrder.get(row.objective_id);
+    if (index !== undefined && index < (claimed.get(row.contact_id) ?? Infinity)) claimed.set(row.contact_id,index);
+  }
+  const asCard = (candidate: RankedCandidate, tier: FutureCoffeeInvite["tier"], reason: string,
+    age: number | null = null, deficit: number | null = null): FutureCoffeeInvite => ({
+    id:candidate.id, contact:candidate.contact, email:candidate.email, whatsapp:candidate.whatsapp,
+    referredBy:candidate.referredBy, tier, reason, age, deficit
+  });
+  const byOldestFicha = (a: RankedCandidate,b: RankedCandidate) =>
+    unknownLast(a.firstRecordAt,b.firstRecordAt) || a.id.localeCompare(b.id);
+  const referralCandidates = candidates.filter(c=>c.referral && c.neverContacted);
+  const referrals = referralCandidates
+    .sort((a,b) => unknownLast(a.referral!.at,b.referral!.at) || a.id.localeCompare(b.id))
+    .map(c => asCard(c,1,"Te lo recomendó " + c.referral!.referrer,c.referral!.age));
+  const referralIds = new Set(referrals.map(c=>c.id));
+  const regular = candidates.filter(c=>!referralIds.has(c.id));
+  const queues: RankedCandidate[][] = overdue.map(()=>[]);
+  for (const candidate of regular) {
+    const index = claimed.get(candidate.contact.id);
+    if (index !== undefined && (candidate.lastContactAt !== null || candidate.neverContacted)) queues[index].push(candidate);
+  }
+  const withinPriority = (a: RankedCandidate,b: RankedCandidate) =>
+    Number(a.lastContactAt===null)-Number(b.lastContactAt===null)
+    || (a.lastContactAt !== null && b.lastContactAt !== null
+      ? a.lastContactAt-b.lastContactAt || a.id.localeCompare(b.id) : byOldestFicha(a,b));
+  const ordered: FutureCoffeeInvite[] = [];
+  const availableQueues = queues.map((queue,index)=>({ index, queue:queue.sort(withinPriority), cursor:0 }));
+  let rotating = availableQueues.filter(group=>group.queue.length);
+  while (rotating.length) {
+    for (const group of rotating) {
+      const candidate = group.queue[group.cursor++];
+      const priority = overdue[group.index];
+      ordered.push(asCard(candidate,2,candidate.lastContactAt !== null
+        ? "Ya hay un contacto registrado y " + priority.title + " sigue bajo su meta."
+        : "Está en " + priority.title + " y no hay un primer contacto registrado.",candidate.days,priority.deficit));
+    }
+    rotating = rotating.filter(group=>group.cursor < group.queue.length);
+  }
+  if (!defined.length) for (const candidate of regular.filter(c=>c.neverContacted).sort(byOldestFicha)) {
+    ordered.push(asCard(candidate,4,"No hay un primer contacto registrado. Puedes invitarle a conversar."));
+  }
+  const coldest = regular.filter(c=>c.lastContactAt !== null && (c.days ?? 0)>90)
+    .sort((a,b) => unknownLast(a.lastContactAt,b.lastContactAt) || a.id.localeCompare(b.id))[0];
+  if (!coldest) return [...referrals,...ordered];
+  const seats = Math.max(0,batch-referrals.length);
+  const tentative = ordered.slice(0,seats);
+  if (tentative.some(c=>c.id===coldest.id)) return [...referrals,...ordered];
+  if (seats && tentative.length===seats) {
+    // Remove the weakest priority among the tentative picks. At a tie, the
+    // last pick loses the slot. The removed candidate stays in the original queue.
+    let displaced = 0;
+    for (let i=1;i<tentative.length;i++) if ((tentative[i].deficit ?? 0) <= (tentative[displaced].deficit ?? 0)) displaced=i;
+    tentative.splice(displaced,1);
+  }
+  const shown = new Set([coldest.id,...tentative.map(c=>c.id)]);
+  const cold = asCard(coldest,3,"Hace " + coldest.days + " días fue el último contacto registrado.",coldest.days);
+  return [...referrals,cold,...tentative,...ordered.filter(c=>!shown.has(c.id))];
+}
 
 /** Evidence-based first or next café. Unknown input is not an empty recommendation set. */
 export function planningFutureInvites(input: {
-  snapshot: TrackingSnapshot; now: number; contacts: readonly ContactRow[]; includeAll?: boolean;
+  snapshot: TrackingSnapshot; now: number; contacts: readonly ContactRow[]; includeAll?: boolean; planificarBatch?: number;
   interactions: readonly import("./readModel.ts").InteractionRow[];
   referrals: readonly LinkedPlanningReferral[] | null; eligibleContactIds?: ReadonlySet<string> | null; eligibleObjectiveIds?: ReadonlySet<string> | null; commitments: ReadonlySet<string>; omitted: ReadonlySet<string>; shownThreeDays: ReadonlySet<string>;
 }): FutureCoffeeInvite[] | null {
-  const { snapshot, contacts, now, commitments, omitted, shownThreeDays } = input;
+  const { snapshot, contacts, commitments, omitted, shownThreeDays } = input;
+  const now = input.planificarBatch === undefined ? input.now : Date.parse(snapshot.as_of);
   const future = planningFutureCoffeeEvidence(snapshot, now);
   if (!future || !snapshot.coffeeHistory || !input.referrals) return null;
   if (!snapshot.cycle) return [];
@@ -91,18 +172,21 @@ export function planningFutureInvites(input: {
     }).sort((a, b) => b.missing - a.missing || a.id.localeCompare(b.id))[0];
   }
   const contactNames = new Map(contacts.filter(c => c.is_active).map(c => [c.id, c.display_name.trim()]));
-  const registered = new Map<string, { referrer: string; referrerId: string; age: number | null; id: string }>();
+  const registered = new Map<string, ReferralEvidence>();
   for (const relation of input.referrals) {
     const referrer = contactNames.get(relation.referredByContactId);
     if (!referrer || relation.linkedContactId === relation.referredByContactId) continue;
-    const at = Date.parse(relation.createdAt);
-    const age = Number.isFinite(at) && at <= now ? today - ordinal(at) : null;
+    const rawAt = Date.parse(relation.createdAt);
+    const at = Number.isFinite(rawAt) && rawAt <= now ? rawAt : null;
+    const age = at === null ? null : today - ordinal(at);
     const current = registered.get(relation.linkedContactId);
-    if (!current || (age ?? -1) > (current.age ?? -1) || (age === current.age && relation.id < current.id)) {
-      registered.set(relation.linkedContactId, { referrer, referrerId: relation.referredByContactId, age, id: relation.id });
+    const order = input.planificarBatch === undefined ? (current?.age ?? -1) - (age ?? -1) : unknownLast(at,current?.at ?? null);
+    if (!current || order < 0 || (order === 0 && relation.id < current.id)) {
+      registered.set(relation.linkedContactId, { referrer, referrerId: relation.referredByContactId, at, age, id: relation.id });
     }
   }
   const invites: FutureCoffeeInvite[] = [];
+  const newCandidates = new Map<string, RankedCandidate>();
   for (const contact of contacts) {
     if (input.eligibleContactIds && !input.eligibleContactIds.has(contact.id)) continue;
     const current = tracked.get(contact.id);
@@ -121,7 +205,13 @@ export function planningFutureInvites(input: {
     const context = joinCompact([cleanContactRole(contact.role), cleanContactCompany(contact.company)]);
     const linked = registered.get(contact.id);
     const referredBy = linked ? { id: linked.referrerId, name: linked.referrer } : undefined;
-    if (linked && current.networking_status === "Pendiente" && !anyCommunication.has(contact.id) && !priorContactState.has(contact.id)) {
+    const neverContacted = current.networking_status === "Pendiente" && !anyCommunication.has(contact.id) && !priorContactState.has(contact.id);
+    if (input.planificarBatch !== undefined) {
+      newCandidates.set(contact.id,{ id, contact, ...channels, referredBy, referral:linked, neverContacted,
+        firstRecordAt:created.get(contact.id) ?? null, lastContactAt: days === null ? null : historyAt ?? null, days });
+      continue;
+    }
+    if (linked && neverContacted) {
       invites.push({ id, contact, ...channels, referredBy, tier: 1,
         reason: linked.referrer + " te recomendó hablar con " + contact.display_name.trim() + ".",
         age: linked.age, deficit: null });
@@ -141,6 +231,7 @@ export function planningFutureInvites(input: {
         age: added === undefined ? null : today - ordinal(added), deficit: priority?.missing ?? null });
     }
   }
+  if (input.planificarBatch !== undefined) return rankCoffeesForPlanificar(snapshot,[...newCandidates.values()],input.planificarBatch,input.eligibleObjectiveIds);
   const ranked = invites.sort((a, b) => a.tier - b.tier || (b.deficit ?? 0) - (a.deficit ?? 0)
     || (b.age ?? -1) - (a.age ?? -1) || a.id.localeCompare(b.id));
   return input.includeAll ? ranked : ranked.slice(0, defaultLimit);

@@ -158,3 +158,115 @@ test("ranked tiers only invite active Pendiente and Contactado, retaining eviden
   const noPriorities = planningFutureInvites(input)!;
   assert.deepEqual(noPriorities.slice(0,3).map(card => [card.tier, card.contact.id]), [[1,"ref"],[2,"priority-second"],[2,"cool"]]);
 });
+
+type FixtureOptions = { age?: number; created?: number; priorities?: string[]; state?: string; channel?: boolean };
+function priorityFixture() {
+  const s=snapshot();
+  s.contacts=[]; s.assignments=[]; s.priorities=[];
+  s.coffeeHistory={interactions:[],participants:[],transitions:[],sources:[]};
+  const contacts: ContactRow[] = [], interactions: InteractionRow[] = [];
+  const textDate=(age: number)=>new Date(now-age*86_400_000).toISOString();
+  function add(id: string,o: FixtureOptions={}) {
+    const state=o.state??(o.age===undefined?"Pendiente":"Contactado");
+    s.contacts.push(contact(id,state));
+    contacts.push({id,display_name:id,company:"Empresa ficticia",role:"Analista",networking_status:state,networking_focus:true,is_active:true,
+      is_headhunter:false,updated_at:textDate(0),contact_emails:o.channel===false?[]:[{email:id+"@example.invalid",domain:"example.invalid"}]});
+    for(const objective_id of o.priorities??[]) s.assignments.push({contact_id:id,objective_id});
+    if(o.created!==undefined) s.coffeeHistory!.transitions.push({id:id+"-initial",contact_id:id,next_status:state,previous_status:null,
+      event_kind:"initialized",changed_at:textDate(o.created)});
+    if(o.age!==undefined) {
+      const row={id:id+"-touch",interaction_type:"email",occurred_at:textDate(o.age),metadata:{}} as const;
+      s.coffeeHistory!.interactions.push(row);
+      interactions.push({...row,direction:"outbound",subject:null} as InteractionRow);
+      s.coffeeHistory!.participants.push({interaction_id:row.id,contact_id:id});
+    }
+  }
+  const input={snapshot:s,contacts,interactions,referrals:[] as {id:string;linkedContactId:string;referredByContactId:string;createdAt:string}[],
+    now,commitments:new Set<string>(),omitted:new Set<string>(),shownThreeDays:new Set<string>(),planificarBatch:3};
+  function goal(id: string, amount?: number, type: "INDUSTRY"|"COMPANY"|"ROLE"="INDUSTRY") {
+    s.priorities.push({id,objective_name:id,objective_type:type,priority_level:"HIGH",coffee_goal:amount});
+  }
+  function refer(id: string,age: number, offset=0) {
+    const when=Date.parse(textDate(age))+offset;
+    input.referrals.push({id:id+"-ref-"+offset,linkedContactId:id,referredByContactId:"referente",createdAt:new Date(when).toISOString()});
+  }
+  add("referente",{state:"Agradecimiento enviado"});
+  return {s,input,add,goal,refer};
+}
+const ids=(ranked:ReturnType<typeof planningFutureInvites>)=>ranked?.map(c=>c.contact.id);
+
+test("Planificar: established deficits, deterministic claiming and rounds; coldest displaces only the weakest",()=>{
+  const {s,input,add,goal,refer}=priorityFixture();
+  goal("Industria fuerte",20);goal("Cargo intermedio",10,"ROLE");goal("Empresa menor",5,"COMPANY");
+  add("acreditado",{state:"Cita concretada",priorities:["Industria fuerte"]});
+  add("ref",{created:50});refer("ref",2);
+  add("multi",{age:80,priorities:["Empresa menor","Industria fuerte"]});
+  add("industria-2",{age:70,priorities:["Industria fuerte"]});
+  add("industria-nuevo",{created:99,priorities:["Industria fuerte"]});
+  add("cargo-1",{created:40,priorities:["Cargo intermedio"]});
+  add("cargo-2",{created:20,priorities:["Cargo intermedio"]});
+  add("empresa",{age:70,priorities:["Empresa menor"]});
+  add("solo-91",{age:91});add("solo-90",{age:90});add("sin-fecha",{state:"Contactado"});
+  add("no-asignado",{created:100});add("futuro",{age:-12});
+  const rank=planningFutureInvites(input)!;
+  assert.deepEqual(ids(rank),["ref","solo-91","multi","cargo-1","empresa","industria-2","cargo-2","industria-nuevo"]);
+  assert.equal(rank[0].reason,"Te lo recomendó referente");
+  assert.match(rank[1].reason,/91 días/);
+  assert.match(rank[2].reason,/Industria fuerte/);
+  assert.doesNotMatch(rank[2].reason,/Empresa menor/);
+  assert.equal(rank[2].deficit,19);
+  input.omitted.add("invite:cycle:solo-91");
+  assert.deepEqual(ids(planningFutureInvites(input))?.slice(0,4),["ref","multi","cargo-1","empresa"]);
+  s.coffeeHistoryError=true;
+  assert.equal(planningFutureInvites(input),null);
+});
+
+test("Planificar: coldest already chosen stays with original priority; linked referral overflow leads next group",()=>{
+  const {input,add,goal,refer}=priorityFixture();
+  goal("Objetivo",20);
+  add("ya-elegido",{age:95,priorities:["Objetivo"]});add("afuera",{age:91});
+  add("ref-2",{created:20});refer("ref-2",4,1000);
+  add("ref-1",{created:20});refer("ref-1",4);refer("ref-1",3);
+  let rank=planningFutureInvites(input)!;
+  assert.deepEqual(ids(rank),["ref-1","ref-2","ya-elegido"]);
+  assert.equal(rank[2].tier,2);
+  assert.match(rank[2].reason,/Objetivo/);
+  add("ref-3");refer("ref-3",2);add("ref-4");refer("ref-4",1);
+  rank=planningFutureInvites(input)!;
+  assert.deepEqual(ids(rank),["ref-1","ref-2","ref-3","ref-4","ya-elegido"]);
+  assert.equal(rank[4].tier,3);
+  assert.match(rank[4].reason,/95 días/);
+});
+
+test("Planificar: undefined or zero goals permit fallback by reliable ficha age; a met defined goal does not",()=>{
+  const {s,input,add,goal}=priorityFixture();
+  goal("No definida");goal("Cero",0);
+  add("viejo",{created:40});add("nuevo",{created:10});add("sin-alta");
+  add("solo-frio",{age:91});add("solo-contactado",{state:"Contactado"});
+  assert.deepEqual(ids(planningFutureInvites(input)),["solo-frio","viejo","nuevo","sin-alta"]);
+  goal("Cumplida",1);add("ya-café",{state:"Agradecimiento enviado",priorities:["Cumplida"]});
+  assert.deepEqual(ids(planningFutureInvites(input)),["solo-frio"]);
+  s.contacts.forEach(row=>{if(row.id==="ya-café")row.networking_focus=false;});
+  add("nunca-asignado",{created:20,priorities:["Cumplida"]});
+  assert.deepEqual(ids(planningFutureInvites(input)),["solo-frio","nunca-asignado"]);
+});
+test("Planificar: two-week replay diversifies the batch without resetting priority queues or inventing completed work",()=>{
+  const {s,input,add,goal}=priorityFixture();
+  goal("Salud",20);goal("Operaciones",10,"ROLE");goal("Andes",5,"COMPANY");
+  for(let i=0;i<3;i++) add("salud-"+i,{created:80-i,priorities:["Salud"]});
+  for(let i=0;i<3;i++) add("ops-"+i,{created:80-i,priorities:["Operaciones"]});
+  for(let i=0;i<2;i++) add("andes-"+i,{created:80-i,priorities:["Andes"]});
+  const day7=new Date(now+7*86_400_000).toISOString();
+  const one=planningFutureInvites(input)!;
+  assert.deepEqual(ids(one)?.slice(0,6),["salud-0","ops-0","andes-0","salud-1","ops-1","andes-1"]);
+  assert.deepEqual(ids(planningFutureInvites({...input,now:Date.parse(day7)})),ids(one),"UI time cannot advance days without a new snapshot");
+  s.as_of=day7;
+  assert.deepEqual(ids(planningFutureInvites(input)),ids(one),"week transition alone does not consume people");
+  const reached=new Set(ids(one)?.slice(0,3));
+  for(const c of s.contacts) if(reached.has(c.id)) c.networking_status="Agendado";
+  for(const c of input.contacts) if(reached.has(c.id)) c.networking_status="Agendado";
+  const two=planningFutureInvites(input)!;
+  assert.deepEqual(ids(two)?.slice(0,3),["salud-1","ops-1","andes-1"]);
+  const concentration=Object.fromEntries(["Salud","Operaciones","Andes"].map(name=>[name,[...one.slice(0,3),...two.slice(0,3)].filter(card=>card.reason.includes(name)).length]));
+  assert.deepEqual(concentration,{Salud:2,Operaciones:2,Andes:2});
+});

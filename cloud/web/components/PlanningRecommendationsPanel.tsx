@@ -261,6 +261,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
   const futureContactIds = objectiveFilter?.contactIds ?? typeFilter?.contactIds ?? null;
   const futureObjectiveIds = useMemo(() => futureType === null ? null
     : new Set(objectiveFilter ? [objectiveFilter.id] : availableObjectives.map(item => item.id)), [futureType, objectiveFilter, availableObjectives]);
+  const batchSize = typeof weeklyCapacity === "number" ? Math.min(3, weeklyCapacity) : null;
   const inviteOptions = useMemo(() => {
     if (busy || failed || linkedBusy || !snapshot || !details || !referrals || !linkedReferrals
       || (owner && (!scoped || exposureKey && !scopedExposures))) return null;
@@ -268,9 +269,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const commitments = new Set([...today, ...week].map(card => card.contact.id));
     return planningFutureInvites({ snapshot, contacts: details.contacts, interactions: details.interactions, now,
       referrals: linkedReferrals, eligibleContactIds: futureContactIds, eligibleObjectiveIds: futureObjectiveIds,
-      commitments, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming });
-  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming]);
-  const batchSize = typeof weeklyCapacity === "number" ? Math.min(3, weeklyCapacity) : null;
+      commitments, omitted, shownThreeDays: suppressedByExposure, includeAll: onlyUpcoming, planificarBatch: onlyUpcoming ? batchSize ?? 0 : undefined });
+  }, [busy, failed, linkedBusy, snapshot, details, referrals, linkedReferrals, now, omitted, owner, scoped, exposureKey, scopedExposures, suppressedByExposure, futureContactIds, futureObjectiveIds, onlyUpcoming, batchSize]);
   const pageKey = onlyUpcoming ? JSON.stringify([owner, snapshot?.cycle?.id, weekMonday, weeklyCapacity]) : null;
   const [paging, setPaging] = useState<{ key: string; limit: number; added: readonly string[] } | null>(null);
   const currentPage = pageKey && paging?.key === pageKey ? paging : null;

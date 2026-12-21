@@ -119,7 +119,10 @@ if (planningSmoke) {
     source.participants = source.participants.map(row => row.interaction_id === "qa-date-julia-next" ? { ...row, contact_id: "qa-future-uno" } : row);
     coffee(source, "qa-date-julia-later", new Date(now + 91 * 86400000).toISOString(), "qa-future-dos");
     source.participants.push({ interaction_id: "qa-date-julia-later", contact_id: "qa-fernanda" });
+    source.priorities.push({id:"qa-invite-ops",objective_name:"Operaciones de terreno",objective_type:"ROLE",priority_level:"MEDIUM",coffee_goal:2});
     source.assignments.push(
+      ...cohort.filter(person=>person.id.startsWith("qa-paged-")||person.id==="qa-invite-new")
+        .map(person=>({contact_id:person.id,objective_id:"qa-invite-ops"})),
       { contact_id: "qa-invite-priority", objective_id: "salud" },
       { contact_id: "qa-invite-priority", objective_id: "cobalto" },
       { contact_id: "qa-julia", objective_id: "salud" },
@@ -127,7 +130,7 @@ if (planningSmoke) {
       { contact_id: "qa-julia", objective_id: "cobalto" },
       { contact_id: "qa-future-uno", objective_id: "log" }
     );
-    for (const [id, age] of [["qa-invite-priority", 58], ["qa-invite-cool", 75]] as const) {
+    for (const [id, age] of [["qa-invite-priority", 58], ["qa-invite-cool", 91]] as const) {
       source.interactions.push({ id: id + "-touch", interaction_type: "email", occurred_at: daysAgo(age), metadata: {} });
       source.participants.push({ interaction_id: id + "-touch", contact_id: id });
     }

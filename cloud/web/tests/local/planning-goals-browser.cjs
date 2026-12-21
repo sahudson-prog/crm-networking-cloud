@@ -1660,15 +1660,15 @@ async function verifyFutureCoach(browser,url,width) {
     await panel.getByRole("button",{name:"Ver más",exact:true}).click();
     await invites.nth(3).waitFor();
     const nomes=()=>invites.locator("h4").allTextContents();
-    assert.deepEqual(await nomes(),["Inés Palma Salazar","Esteban Saavedra Muñoz","Rebeca Loyola Silva","Marcelo Concha Reyes"]);
+    assert.deepEqual(await nomes(),["Inés Palma Salazar","Rebeca Loyola Silva","Esteban Saavedra Muñoz","Marcelo Concha Reyes"]);
     assert.equal(await invites.count(),4);
-    assert.match(await invites.first().locator("p").innerText(),/^Mat.as Oyarz.n Lagos te recomend. hablar con In.s Palma Salazar.$/);
+    assert.match(await invites.first().locator("p").innerText(),/^Te lo recomend. Mat.as Oyarz.n Lagos$/);
     const candidate=invites.first().getByRole("heading",{name:/^In.s Palma Salazar$/}).getByRole("link");
     const referrer=invites.first().getByRole("link",{name:/Referido por Mat.as Oyarz.n Lagos: ver ficha/});
     assert.equal(await candidate.getAttribute("href"),"/contactos?contactId=qa-invite-linked");
     assert.equal(await referrer.getAttribute("href"),"/contactos?contactId=qa-matias");
-    assert.equal(await invites.nth(1).getByRole("link",{name:/Referido por Julia/}).getAttribute("href"),"/contactos?contactId=qa-julia");
-    assert.equal(await invites.nth(2).locator(".planning-candidate-referrer").count(),0);
+    assert.equal(await invites.nth(2).getByRole("link",{name:/Referido por Julia/}).getAttribute("href"),"/contactos?contactId=qa-julia");
+    assert.equal(await invites.nth(1).locator(".planning-candidate-referrer").count(),0);
     if(width===1440) {
       await referrer.press("Enter");
       await page.waitForURL(url+"/contactos?contactId=qa-matias");
