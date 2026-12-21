@@ -104,7 +104,7 @@ const fixtureReferrals = [
 ].map(r => ({ id: r.id, referredByContactId: "referrerId" in r ? r.referrerId : "qa-matias", referredName: r.name, referredCompany: "",
   referredRole: "", referredEmail: r.id === "qa-isidora" || params.has("referralMatch") ? r.email : "", referredPhone: "", notes: "", status: "active", linkedContactId: null,
   linkedContactActive: false, linkedContactName: "", linkedContactStatus: "", referrerName: "Matías Oyarzún Lagos",
-  referrerStatus: "Agradecimiento enviado", linkedContactCompany: "", linkedContactRole: "", createdAt: daysAgo(params.has("oldReferral") ? 15 : 2), updatedAt: daysAgo(2) }));
+  referrerStatus: "Agradecimiento enviado", linkedContactCompany: "", linkedContactRole: "", createdAt: daysAgo(params.has("oldReferral") ? 20 : 2), updatedAt: daysAgo(2) }));
 if (planningSmoke) {
   for (const row of cohort) {
     const domain = "planificar-qa.example";

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ContactRow, InteractionParticipantRow, InteractionRow } from "../lib/readModel.ts";
 import type { FirstCoffeeHistory, TrackingSnapshot } from "../lib/trackingModel.ts";
-import { compareFollowUpRecommendations, planningElapsedLabel, planningRecommendationCopy, planningUrgencyDetail, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
+import { compareFollowUpRecommendations, planningElapsedLabel, planningReferralRegisteredLabel, planningRecommendationCopy, planningUrgencyDetail, planningRecommendations as evaluateRecommendations, type PlanningReferral } from "../lib/planningRecommendations.ts";
 
 function planningRecommendations(snapshot: TrackingSnapshot, contacts: readonly ContactRow[], referrals: readonly PlanningReferral[],
   interactions: readonly InteractionRow[], now: number, participants: Pick<InteractionParticipantRow, "contact_id" | "interaction_id">[] = []) {
@@ -131,6 +131,15 @@ test("civil prefixes follow the cycle zone and Santiago DST, not elapsed hours",
   assert.equal(planningElapsedLabel(date("2026-04-05T02:59:59Z"), date("2026-04-05T03:00:00Z")), "Hoy");
   assert.equal(planningElapsedLabel(midnight, at), null);
   assert.equal(planningElapsedLabel(NaN, midnight), null);
+});
+
+test("referral registration label uses the cycle civil date through midnight and never fabricates age",()=>{
+  const registered=Date.parse("2026-12-19T02:59:59Z");
+  assert.equal(planningReferralRegisteredLabel(registered,registered),"Registrado hoy");
+  assert.equal(planningReferralRegisteredLabel(registered,registered+1000),"Registrado ayer");
+  assert.equal(planningReferralRegisteredLabel(registered,registered+1000,"America/New_York"),"Registrado hoy");
+  assert.equal(planningReferralRegisteredLabel(registered,registered+20*86_400_000),"Registrado hace 20 días");
+  assert.equal(planningReferralRegisteredLabel(registered,registered-1),null);
 });
 
 test("referral copy names the referrer; the registration date still controls eligibility", () => {
@@ -390,7 +399,7 @@ test("Seguimiento keeps time groups first, then orders by type and oldest source
   ]);
   assert.deepEqual(results.week.map(r=>[r.kind,r.contact.id,r.urgency.attention]),[
     ["referral","ref-antiguo","neutral"],["referral","ref-joven","neutral"],
-    ["radar","radar","neutral"],["reconnect","gracias-semana","neutral"]
+    ["reconnect","gracias-semana","neutral"],["radar","radar","neutral"]
   ]);
   const [older,newer]=results.week;
   assert.deepEqual([{...older,at:NaN},newer].sort(compareFollowUpRecommendations).map(x=>x.contact.id),["ref-joven","ref-antiguo"]);

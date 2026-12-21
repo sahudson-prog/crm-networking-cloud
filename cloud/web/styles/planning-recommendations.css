@@ -39,7 +39,7 @@
 .planning-recommendation-meta { display: block; color: var(--crm-muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
 .planning-recommendation-body p { margin: 3px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .planning-recommendation-age { font-weight: 700; }
-.planning-reconnect-age { display: inline-block; padding: 0 5px; border-radius: 4px; color: #30455f; background: #e6eef8; font-weight: 650; }
+.planning-referral-age, .planning-reconnect-age { display: inline-block; padding: 0 5px; border-radius: 4px; color: #30455f; background: #e6eef8; font-weight: 650; }
 .planning-recommendation-age[data-attention="approaching"] { --planning-urgency-fill: #ffe8a6; }
 .planning-recommendation-age[data-attention="critical"] { --planning-urgency-fill: #ffdbe4; }
 .planning-recommendation-age-trigger {

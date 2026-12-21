@@ -15,10 +15,11 @@ const referralFollowupWindow = 14 * day;
 const radarWaitingPeriod = 35 * day;
 const planLimits = { today: 3, week: 4 } as const;
 
-export function limitPlanningRecommendations<T extends { kind: string }>(cards: { today: T[]; week: T[]; pending?: T[] }) {
+export function limitPlanningRecommendations(cards: { today: PlanningRecommendation[]; week: PlanningRecommendation[]; pending?: PlanningRecommendation[] }, followUp = false) {
   const overflow = cards.week.slice(planLimits.week).filter(card => card.kind === "reconnect" || card.kind === "referral");
-  return { today: cards.today.slice(0, planLimits.today), week: cards.week.slice(0, planLimits.week),
-    pending: [...(cards.pending ?? []), ...overflow] };
+  const pending = [...(cards.pending ?? []), ...overflow];
+  if (followUp) pending.sort(compareFollowUpRecommendations);
+  return { today: cards.today.slice(0, planLimits.today), week: cards.week.slice(0, planLimits.week), pending };
 }
 
 export type PlanningReferral = ContactReferralRow & { createdAt: string; updatedAt?: string };
@@ -59,7 +60,7 @@ function recommendationImportance(opportunityStage: number, inPriority: boolean)
     opportunityStage, inPriority };
 }
 
-const followUpOrder: Record<PlanningRecommendation["kind"], number> = { referral: 0, thank: 1, radar: 2, reconnect: 3 };
+const followUpOrder: Record<PlanningRecommendation["kind"], number> = { referral: 0, thank: 1, reconnect: 2, radar: 3 };
 export function compareFollowUpRecommendations(a: PlanningRecommendation, b: PlanningRecommendation) {
   const aAt = Number.isFinite(a.at) ? a.at : Infinity;
   const bAt = Number.isFinite(b.at) ? b.at : Infinity;
@@ -87,6 +88,11 @@ export function planningElapsedLabel(at: number, now: number, zone = planningDef
   try { days = difference(zone); }
   catch { days = difference(planningDefaultZone); }
   return days === 0 ? "Hoy" : days === 1 ? "Ayer" : days > 1 ? "Hace " + days + " días" : null;
+}
+
+export function planningReferralRegisteredLabel(at: number, now: number, zone?: string | null): string | null {
+  const age = planningElapsedLabel(at, now, zone ?? planningDefaultZone);
+  return age ? "Registrado " + age.toLocaleLowerCase("es-CL") : null;
 }
 
 // Informational only: this explains the existing R04 threshold without changing ranking.
@@ -314,5 +320,5 @@ export function planningRecommendations(snapshot: TrackingSnapshot, contacts: re
   }
   const compare = ordering === "follow-up" ? compareFollowUpRecommendations : compareWithinSection;
   const ranked = { today: today.sort(compare), week: week.sort(compare), pending: pending.sort(compare) };
-  return limitResults ? limitPlanningRecommendations(ranked) : ranked;
+  return limitResults ? limitPlanningRecommendations(ranked, persistent) : ranked;
 }

@@ -1075,7 +1075,8 @@ async function verifyCoachUrgency(browser,url) {
       assert.equal(await prefix.getAttribute("data-attention"),expected);
       assert(Number(await prefix.evaluate(el=>getComputedStyle(el).fontWeight))>=700);
       assert.equal(await ref.count(),0);
-      assert.equal(await referred.locator(".planning-recommendation-body p").innerText(),"Te falta el dato de contacto del referido.");
+      assert.equal(await referred.locator(".planning-referral-age").innerText(),"Registrado hace 2 días");
+      assert.match(await referred.locator(".planning-recommendation-body p").innerText(),/Te falta el dato de contacto del referido\.$/);
       assert.equal(await ref.getByRole("button").count(),0);
       const trigger=prefix.getByRole("button");
       const popup=page.getByRole("dialog",{name:"Urgencia del agradecimiento"});
@@ -1138,6 +1139,7 @@ async function verifyCoachUrgency(browser,url) {
       return chip.right<=row.right && document.documentElement.scrollWidth<=innerWidth+1;
     }));
     await pending.getByRole("button",{name:"Actualizar referido"}).waitFor();
+    assert.equal(await pending.locator(".planning-referral-age").innerText(),"Registrado hace 20 días");
     await page.setViewportSize({width:390,height:844});
     await page.goto(url+"/planificar?planificarSmoke&coffeeTone=critical&recordThanks");
     const late=panel.getByRole("region",{name:"Hoy",exact:true}).locator(".planning-followup-row").filter({hasText:"Fernanda Soto Neira"});

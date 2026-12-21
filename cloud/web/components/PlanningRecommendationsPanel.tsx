@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import { cleanContactCompany, cleanContactRole, joinCompact } from "../lib/format";
-import { hasReferralChannel, limitPlanningRecommendations, planningContactChannels, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
+import { hasReferralChannel, limitPlanningRecommendations, planningContactChannels, planningReferralRegisteredLabel, planningRecommendationCopy, planningRecommendations, planningUrgencyDetail, type PlanningRecommendation, type PlanningReferral } from "../lib/planningRecommendations";
 import { planningFutureCoffeeFilters, type FutureCoffeeType } from "../lib/planningFutureCoffeeFilters";
 import { planningFutureInvites, type FutureCoffeeInvite } from "../lib/planningFutureInvites";
 import { planningFutureCoffeeEvidence, type LinkedPlanningReferral } from "../lib/planningFutureCoffee";
@@ -257,7 +257,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     if ([...omitted].some(id => !id.startsWith("invite:"))) {
       return planningRecommendations(snapshot, details.contacts, referrals, details.interactions, now, details.participants, omitted, true, followUpMode ? "follow-up" : "legacy");
     }
-    return limitPlanningRecommendations(allCommitments);
+    return limitPlanningRecommendations(allCommitments, followUpMode);
   }, [allCommitments, snapshot, details, referrals, now, omitted, followUpMode]);
   const committedPeople = useMemo(() => new Set(allCommitments ? [...allCommitments.today, ...allCommitments.week, ...allCommitments.pending].map(card => card.contact.id) : []),
     [allCommitments]);
@@ -427,6 +427,8 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
     const copy = card.kind === "invite" ? { prefix: null, detail: card.reason }
       : compactFollowUp && card.kind === "referral" ? { prefix: null, detail: "Te falta el dato de contacto del referido." }
       : planningRecommendationCopy(card, now, snapshot?.cycle?.timezone_name);
+    const referralAge = compactFollowUp && card.kind === "referral"
+      ? planningReferralRegisteredLabel(card.at, now, snapshot?.cycle?.timezone_name) : null;
     const channels = card.kind === "referral" ? planningContactChannels(contact) : card;
     const subject = card.kind === "thank" ? thanksSubject : card.kind === "reconnect" ? "Retomemos la conversación" : card.kind === "radar" ? "Una novedad profesional" : card.kind === "invite" ? "¿Coordinamos un café?" : "Datos de contacto del referido";
     const message = card.kind === "thank" ? thanksMessage
@@ -450,7 +452,7 @@ export function PlanningRecommendationsPanel({ snapshot, details, referrals, bus
             aria-label={"Referido por " + card.referredBy.name + ": ver ficha"}>Referido</Link>}
         </div> : <h4 className="planning-recommendation-name">{card.kind === "reconnect" ? "Retoma con " + contact.display_name : contact.display_name}</h4>}
         {!compactFollowUp && subtitle && <span className="planning-recommendation-meta">{subtitle}</span>}
-        <p>{copy.prefix && card.kind !== "invite" && <>{card.kind === "reconnect"
+        <p>{referralAge && <><span className="planning-referral-age" title="Días desde el registro del referido">{referralAge}</span>{" "}</>}{copy.prefix && card.kind !== "invite" && <>{card.kind === "reconnect"
           ? <span className="planning-reconnect-age" title="Días desde el café confirmado">Café <span className="sr-only">confirmado </span>{copy.prefix.toLocaleLowerCase("es-CL")}</span>
           : <RecommendationAge prefix={copy.prefix} attention={card.urgency.attention} detail={planningUrgencyDetail(card, now)}/>}{" "}</>}{copy.detail}</p>
       </div>
