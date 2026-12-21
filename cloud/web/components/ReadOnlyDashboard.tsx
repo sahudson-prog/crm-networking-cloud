@@ -163,7 +163,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
     error: error || modeled.failed || detailError ? "No pudimos confirmar todos los datos de este bloque." : "",
     onRetry: refreshHome
   };
-  return <div className={`grid tracking-dashboard ${view === "all" ? "" : "structural-view"}`} aria-label={view === "all" ? "Seguimiento" : "Filtros y bloques de seguimiento"}>
+  return <div className={`grid tracking-dashboard ${view === "all" ? "" : "structural-view"}${view === "planning" ? " planning-agenda-container" : ""}`} aria-label={view === "all" ? "Seguimiento" : "Filtros y bloques de seguimiento"}>
     {!hideFilters && !workspace && view !== "home" ? <div className="dashboard-filter-bar">
       <ContactFilterControls filters={contactFilterValues} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen}
         objectiveOptions={objectives} quickQuery={quickQuery} onQuickQueryChange={setQuickQuery}

@@ -936,8 +936,31 @@ async function verifyCalendarStripNavigation(browser,url,width) {
     await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
     await page.goto(url+"/planificar?planificarSmoke");
     const week=page.locator(".planning-week-panel");
-    await week.getByRole("switch",{name:"Fin de semana"}).click();
     const rail=week.getByRole("region",{name:/D.as de la agenda/});
+    const columns = () => rail.locator(".planning-week-day").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));
+    const weekdayWidths = await columns();
+    assert.equal(weekdayWidths.length,5);
+    assert(weekdayWidths.every(size=>size>=135 && size<=160.1),JSON.stringify(weekdayWidths));
+    const layout=await week.evaluate(el=>{
+      const coach=document.querySelector(".planning-recommendations-panel");
+      const a=el.getBoundingClientRect(),b=coach.getBoundingClientRect();
+      const workingWidth=el.querySelector(".planning-week-scroll").clientWidth;
+      return {split:b.x>a.x,left:workingWidth,right:b.width,aTop:a.top,bTop:b.top};
+    });
+    if(width===880||width===320) assert.equal(layout.split,false);
+    if([910,946,1000,1440].includes(width)) {
+      assert(layout.split && layout.left>=407 && layout.right>=360,JSON.stringify(layout));
+      assert(Math.abs(layout.aTop-layout.bTop)<=1);
+    }
+    if(width===880) {
+      assert(weekdayWidths.every(size=>Math.abs(size-160)<.1));
+      assert.equal(await rail.evaluate(el=>el.scrollWidth-el.clientWidth),0);
+      assert.equal(await week.locator(".planning-week-viewport").getAttribute("data-more-right"),null);
+    }
+    await week.getByRole("switch",{name:"Fin de semana"}).click();
+    const weekendWidths = await columns();
+    assert.equal(weekendWidths.length,7);
+    assert(weekendWidths.every(size=>size>=135 && size<=160.1),JSON.stringify(weekendWidths));
     const viewport=week.locator(".planning-week-viewport");
     const arrows=week.getByRole("button",{name:/Ver d.a (anterior|siguiente) de esta semana/});
     const previous=week.getByRole("button",{name:"Semana anterior"});
@@ -968,7 +991,7 @@ async function verifyCalendarStripNavigation(browser,url,width) {
     await previous.press("Enter");
     assert.deepEqual(await dates(),unchanged);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    console.log("PASS semana sin flechas internas",width);
+    console.log("PASS semana sin flechas internas y días 135–160 px",width,weekdayWidths[0],weekendWidths[0]);
   } finally { await context.close(); }
 }
 
@@ -1815,7 +1838,7 @@ async function verifyCiteAndWrite(browser,url) {
       await page.screenshot({path:path.join(out,"escribir-popover-"+width+".png")});
       await page.keyboard.press("Escape");
       await channels.waitFor({state:"hidden"});
-      assert(await write.evaluate(el=>el===document.activeElement));
+      await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")?.startsWith("Escribir a "));
       await write.click();
       await title.getByRole("heading",{name:"Mi semana"}).click();
       await channels.waitFor({state:"hidden"});
@@ -1872,7 +1895,7 @@ async function main() {
       if (fullPlanning) {
         await verifyCiteAndWrite(browser,url);
         await verifyCalendarEditOrigin(browser,url);
-        for(const width of [320,390,850,1440]) await verifyCalendarStripNavigation(browser,url,width);
+        for(const width of [320,390,880,910,946,1000,1440]) await verifyCalendarStripNavigation(browser,url,width);
         await verifyTodayAlignment(browser,url);
         for(const width of [390,1440]) await verifyAgendaStartTimes(browser,url,width);
         await verifyInviteExposure(browser,url);

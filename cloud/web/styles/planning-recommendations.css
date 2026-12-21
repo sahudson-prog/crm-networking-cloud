@@ -97,7 +97,7 @@
 .planning-layout--agenda .planning-recommendation-name { font-size: 14px; }
 .planning-layout--agenda .planning-recommendation-meta { font-size: 12px; }
 .planning-layout--agenda .planning-recommendation-body p { font-size: 13px; }
-@media (max-width: 999px) {
+@container planificar (width < 875px) {
   .planning-layout--agenda .planning-recommendations-scroll { overflow-y: visible; }
 }
 
@@ -135,6 +135,6 @@
   .planning-layout--agenda .planning-future-invites .planning-recommendation-action { width: max-content; align-self: center; }
 }
 .planning-layout--agenda .planning-future-invites .planning-recommendation-primary { font-size: 12px; }
-@media (min-width: 1000px) {
+@container planificar (min-width: 875px) {
   .planning-layout--agenda .planning-recommendations-panel > .panel-header { min-block-size: 44px; }
 }

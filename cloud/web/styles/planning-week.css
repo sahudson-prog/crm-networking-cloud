@@ -74,8 +74,10 @@ button.planning-week-date:hover { background: var(--brand-cream); }
 .planning-week-event-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
 /* The agenda layout reuses the original calendar; on desktop the existing day
    columns fill the space, without inventing a time grid or empty appointment slots. */
+.planning-agenda-container { container: planificar / inline-size; }
 .planning-layout--agenda { grid-template-columns: minmax(0, 1fr); }
 .planning-layout--agenda .planning-week-panel { min-inline-size: 0; container: planning-agenda / inline-size; }
+.planning-layout--agenda .planning-week-days { max-inline-size: calc(var(--planning-day-count, 5) * 160px + 2px); }
 .planning-layout--agenda .planning-week-events { row-gap: 4px; }
 .planning-layout--agenda .planning-week-event + .planning-week-event { border-top: 0; }
 .planning-layout--agenda .planning-week-event-trigger {
@@ -99,7 +101,7 @@ button.planning-week-date:hover { background: var(--brand-cream); }
   .planning-layout--agenda .planning-weekend { padding-inline-start: 0; }
   .planning-layout--agenda .planning-week-create { margin-inline-start: auto; }
 }
-@media (min-width: 1000px) {
+@container planificar (min-width: 875px) {
   .planning-layout--agenda { grid-template-columns: minmax(0, 1.63fr) minmax(360px, 1fr); align-items: stretch; }
   .planning-layout--agenda > .panel { block-size: clamp(470px, 61dvh, 640px); }
   .planning-layout--agenda .planning-week-panel { display: flex; flex-direction: column; }
@@ -122,10 +124,10 @@ button.planning-week-date:hover { background: var(--brand-cream); }
   inset-inline: 6px;
   inset-block-start: calc(var(--agenda-mobile-offset) + 2px);
 }
-@media (max-width: 999px) {
+@container planificar (width < 875px) {
   .planning-layout--agenda .planning-week-scroll { max-block-size: 270px; }
 }
-@media (min-width: 1000px) {
+@container planificar (min-width: 875px) {
   .planning-layout--agenda .planning-week-days[data-timeline] .planning-week-events {
     min-block-size: calc(var(--agenda-desktop-extent) + 4px);
   }
