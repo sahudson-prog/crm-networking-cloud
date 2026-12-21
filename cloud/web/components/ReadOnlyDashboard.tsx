@@ -221,7 +221,7 @@ export function ReadOnlyDashboard({ view = "all" }: { view?: "all" | "home" | "p
       <PlanningRecommendationsPanel snapshot={snapshot} details={details} referrals={referralRead?.items ?? null}
         onlyUpcoming weeklyCapacity={weeklyCapacity} weekMonday={weekMonday} onNextWeek={() => moveWeek(1,true)} detailsOwner={detailFrame.owner}
         agenda={<PlanningWeekPanel snapshot={snapshot} details={details} failed={error || detailError} onSaved={refreshHome}
-          weekPage={weekPage} setWeekPage={setWeekPage} projected={projected} requestedDay={requestedDay}
+          weekPage={weekPage} setWeekPage={setWeekPage} requestedDay={requestedDay}
           setRequestedDay={setRequestedDay} moveWeek={moveWeek} weekLabel={weekLabel}/>}
         busy={loading || detailLoading || !referralRead || snapshotKey !== readKey} failed={Boolean(error || detailError || modeled.failed || referralRead?.failed || snapshot?.coffeeHistoryError)} linkedReferrals={linkedRead?.items ?? null} linkedBusy={!linkedRead}
         calendarBusy={loading || detailLoading || snapshotKey !== readKey}

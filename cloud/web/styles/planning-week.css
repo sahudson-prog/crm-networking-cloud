@@ -95,7 +95,7 @@ button.planning-week-date:hover { background: var(--brand-cream); }
 .planning-layout--agenda .planning-week-event-trigger:hover { background: color-mix(in srgb, var(--brand-apricot) 75%, var(--crm-surface)); }
 .planning-layout--agenda .planning-week-event-hour { color: var(--brand-espresso); }
 .planning-layout--agenda .planning-week-day time strong { font-size: 16px; }
-@container planning-agenda (max-width: 668px) {
+@container planning-agenda (max-width: 536px) {
   .planning-layout--agenda .planning-week-panel > .panel-header { grid-template-columns: minmax(0, 1fr) max-content; column-gap: 4px; }
   .planning-layout--agenda .planning-week-panel > .panel-header .panel-title { white-space: nowrap; }
   .planning-layout--agenda .planning-week-range { grid-row: 1; }
@@ -141,16 +141,4 @@ button.planning-week-date:hover { background: var(--brand-cream); }
   .planning-layout--agenda .planning-week-days[data-timeline] .planning-week-event {
     inset-block-start: calc(var(--agenda-desktop-offset) + 2px);
   }
-}
-
-.planning-layout--agenda .panel-title-line { display: flex; gap: 2px 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
-.planning-layout--agenda .planning-week-projected {
-  max-inline-size: 100%;
-  border-radius: 6px;
-  padding: 2px 6px;
-  background: var(--brand-cream);
-  color: var(--brand-espresso);
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1.3;
 }

@@ -1631,26 +1631,19 @@ async function verifyFutureCoach(browser,url,width) {
     }
     assert(await week.getByRole("button",{name:"Semana siguiente"}).isVisible());
     assert(await week.getByRole("button",{name:/^Citar caf./}).isVisible());
-    const badge=week.locator(".planning-week-projected");
-    const badgeText=()=>badge.innerText();
-    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
+    assert.equal(await week.getByText(/caf.s proyectados/i).count(),0);
+    const zeroGap=panel.getByText("Te faltan 4 para tu meta de 4 cafés esta semana.",{exact:true});
+    await zeroGap.waitFor();
     const weekend=week.getByRole("switch",{name:"Fin de semana"});
     await weekend.click();
-    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
+    await zeroGap.waitFor();
     await weekend.click();
     const previous=week.getByRole("button",{name:"Semana anterior"}), next=week.getByRole("button",{name:"Semana siguiente"});
     await previous.click();
     await panel.getByText("Esta semana ya terminó.").waitFor();
     assert.equal(await panel.locator("[data-invite-id]").count(),0);
-    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
     await next.click();
-    assert.match(await badgeText(),/^0 de 4 caf.s proyectados/);
-    assert(await badge.evaluate(el=>{
-      const a=el.getBoundingClientRect(), header=el.closest(".panel-header"), h=header.getBoundingClientRect();
-      return a.left>=h.left-1 && a.right<=h.right+1 && [...header.querySelectorAll("button,a,.planning-weekend")].every(node=>{
-        const b=node.getBoundingClientRect(); return a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
-      });
-    }));
+    await zeroGap.waitFor();
     const event=week.locator(".planning-week-event-trigger").first();
     const eventStyle=await event.evaluate(el=>{
       const time=el.querySelector(".planning-week-event-hour").getBoundingClientRect();
@@ -1925,13 +1918,13 @@ async function verifyWeeklyCapacity(browser,url) {
       const route=url+"/planificar?planificarSmoke&futureCoach&weeklyCount=";
       const panel=page.locator(".planning-recommendations-panel"), week=page.locator(".planning-week-panel");
       const candidates=panel.locator("[data-invite-id]"), message=panel.locator(".planning-week-capacity");
-      const badge=week.locator(".planning-week-projected");
+      const expectedGap=(n)=>message.getByText("Te faltan "+n+" para tu meta de 4 cafés esta semana.",{exact:true});
       const waitCount=(count)=>page.waitForFunction(n=>document.querySelectorAll(".planning-recommendations-panel [data-invite-id]").length===n,count);
       for (const [count,copy] of [[0,"Te faltan 4 para tu meta de 4 cafés esta semana."],[1,"Te faltan 3 para tu meta de 4 cafés esta semana."],[2,"Te faltan 2 para tu meta de 4 cafés esta semana."],[3,"Te falta 1 para tu meta de 4 cafés esta semana."],[4,"Tu semana está completa"],[5,"Tu semana está completa"]]) {
         await page.goto(route+count);
         await message.getByText(copy,{exact:true}).waitFor();
         await waitCount(Math.min(3,Math.max(0,4-count)));
-        assert.match(await badge.innerText(),new RegExp("^"+count+" de 4"));
+        assert.equal(await week.getByText(/caf.s proyectados/i).count(),0);
         if (count>=4) {
           if (width===1440 && count===4) await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"semana-completa.png")});
           const link=panel.getByRole("button",{name:"Ver siguiente semana",exact:true});
@@ -1943,12 +1936,11 @@ async function verifyWeeklyCapacity(browser,url) {
           await message.getByText("Te faltan 3 para tu meta de 4 cafés esta semana.",{exact:true}).waitFor();
           await waitCount(3);
           if (width===1440 && count===4) await page.locator(".planning-layout--agenda").screenshot({path:path.join(out,"semana-siguiente.png")});
-          assert.match(await badge.innerText(),/^1 de 4/);
           assert.notEqual(await period.innerText(),start);
           await page.waitForFunction(()=>document.activeElement?.classList.contains("planning-week-range-text"));
           await week.getByRole("button",{name:"Semana anterior",exact:true}).click();
           await week.getByRole("button",{name:"Semana siguiente",exact:true}).click();
-          assert.match(await badge.innerText(),/^1 de 4/,"calendar arrow and link go to the same week");
+          await expectedGap(3).waitFor(); // calendar arrow and link go to the same week
           await waitCount(3);
         }
         if (count===3) {
@@ -1957,10 +1949,9 @@ async function verifyWeeklyCapacity(browser,url) {
           await week.getByRole("button",{name:"Semana siguiente"}).click();
           await message.getByText("Te faltan 3 para tu meta de 4 cafés esta semana.",{exact:true}).waitFor();
           await waitCount(3);
-          assert.match(await badge.innerText(),/^1 de 4/);
           await week.getByRole("button",{name:"Hoy",exact:true}).click();
           await waitCount(1);
-          assert.match(await badge.innerText(),/^3 de 4/);
+          await message.getByText("Te falta 1 para tu meta de 4 cafés esta semana.",{exact:true}).waitFor();
           await week.getByRole("button",{name:"Semana anterior"}).click();
           await message.getByText("Esta semana ya terminó.",{exact:true}).waitFor();
           await waitCount(0);
@@ -1970,7 +1961,7 @@ async function verifyWeeklyCapacity(browser,url) {
       await page.goto(route+"0&capacityUnavailable");
       await message.getByText(/no podemos confirmar/).waitFor();
       assert.equal(await candidates.count(),0);
-      assert.doesNotMatch(await badge.innerText(),/^0 de 4/);
+      assert.equal(await expectedGap(4).count(),0);
     } finally {await context.close();}
   }
   console.log("PASS capacidad semanal 0/1/2/3/4/5, cambio de semana, semana pasada y error; 390/1440");
@@ -2042,11 +2033,11 @@ async function verifyOmittedAndPaging(browser,url) {
       if(width===1440) {
         await page.goto(route.replace("weeklyCount=0","weeklyCount=1"));
         await cards.nth(2).waitFor();
-        const badge=page.locator(".planning-week-projected");
-        assert.match(await badge.innerText(),/^1 de 4/);
+        const gap=panel.getByText("Te faltan 3 para tu meta de 4 cafés esta semana.",{exact:true});
+        await gap.waitFor();
         await next.click(); await cards.nth(5).waitFor(); await focused(3);
         await page.getByRole("button",{name:"Semana siguiente"}).click();
-        assert.match(await badge.innerText(),/^1 de 4/);
+        await gap.waitFor();
         await cards.nth(3).waitFor({state:"hidden"});
         assert.equal(await cards.count(),3,"switch resets even with equal capacity");
         await next.click(); await cards.nth(5).waitFor(); await focused(3);
@@ -2110,7 +2101,7 @@ async function verifyOmittedAndPaging(browser,url) {
   console.log("PASS omitidos/restitución por cuenta y ciclo, recarga, capacidad y 3→6→9→10→3 candidatos únicos, foco y footer fuera del scroll; 320/390/1067/1440");
 }
 async function verifyCommitmentsStack(browser,url) {
-  for(const width of [320,390,607,910,1022,1067,1440]) {
+  for(const width of [320,390,607,910,1022,1067,1120,1440]) {
     const context=await browser.newContext({viewport:{width,height:900},timezoneId:"America/Santiago",serviceWorkers:"block"});
     try {
       const page=await context.newPage();
@@ -2120,6 +2111,16 @@ async function verifyCommitmentsStack(browser,url) {
       const calendarRail=calendar.locator(".planning-week-scroll"), candidateFooter=candidates.locator(".planning-invite-more-actions");
       await page.goto(route);
       await commitments.getByRole("heading",{name:"Seguimientos",exact:true}).waitFor();
+      const headerMetrics=await calendar.locator(".panel-header").evaluate(el=>{
+        const title=el.querySelector(".panel-title").getBoundingClientRect(), nav=el.querySelector(".planning-week-range").getBoundingClientRect(),
+          controls=el.querySelector(".planning-week-controls").getBoundingClientRect(), head=el.getBoundingClientRect();
+        const center=r=>(r.top+r.bottom)/2;
+        return {rows:Math.abs(center(nav)-center(controls))<1?1:2, height:head.height,
+          fits:title.right<=nav.left+1 && controls.right<=head.right+1};
+      });
+      assert(headerMetrics.fits);
+      if (width >= 1022 || width <= 607) assert.equal(headerMetrics.rows,width>=1022?1:2);
+      console.log("Agenda cabecera",width,headerMetrics);
       await commitments.getByRole("button",{name:"Registrar",exact:true}).first().waitFor();
       await candidateFooter.waitFor();
       const sizes=await page.locator(".planning-layout--agenda").evaluate(el=>{

@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
-import { weeklyProjectedCoffeeTarget } from "../lib/gamificationModel";
 import type { DashboardDetails } from "../lib/dashboardDetails";
 import type { ContactRow, InteractionRow } from "../lib/readModel";
 import { InteractionEditorDialog } from "./InteractionEditorDialog";
@@ -26,9 +25,9 @@ function dayRange(from: string, to: string) {
   return { from: a.getUTCDate() + firstMonth, to: b.getUTCDate() + " " + shortMonth.format(b).replace(/\.$/, "") };
 }
 
-export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage, setWeekPage, projected, requestedDay, setRequestedDay, moveWeek, weekLabel }: {
+export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage, setWeekPage, requestedDay, setRequestedDay, moveWeek, weekLabel }: {
   snapshot: TrackingSnapshot | null; details: DashboardDetails | null; failed: boolean; onSaved?: () => void;
-  weekPage: number; setWeekPage: React.Dispatch<React.SetStateAction<number>>; projected: number | null;
+  weekPage: number; setWeekPage: React.Dispatch<React.SetStateAction<number>>;
   requestedDay: string | null; setRequestedDay: (day: string | null) => void;
   moveWeek: (offset: number) => void; weekLabel: React.Ref<HTMLSpanElement>;
 }) {
@@ -124,10 +123,6 @@ export function PlanningWeekPanel({ snapshot, details, failed, onSaved, weekPage
     delete event.currentTarget.dataset.dragging;
   }
   return <Panel className="planning-week-panel" title="Mi semana" icon={<CalendarDays aria-hidden="true"/>}
-    titleAccessory={snapshot && <span className="planning-week-projected" title="Cafés identificables de lunes a domingo de la semana visible, aunque haya pasado su hora">
-        {projected !== null ? projected + " de " + weeklyProjectedCoffeeTarget + " cafés proyectados" : "Cafés proyectados: no disponible"}
-        <span className="sr-only"> en la semana visible, de lunes a domingo</span>
-      </span>}
     headerAction={<>
       {range ? <div className="planning-week-range">
         <button className="planning-week-today" type="button" onClick={jumpToToday}>Hoy</button>
