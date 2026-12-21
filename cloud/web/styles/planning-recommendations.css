@@ -3,7 +3,6 @@
   grid-template-rows: auto auto minmax(0, 1fr);
   block-size: var(--planning-pair-height, auto);
   min-width: 0;
-  border-radius: 16px;
 }
 /* Keep the mobile pair when both panels have enough content. If only one
    has two or more cards, let that panel grow without stretching the other. */

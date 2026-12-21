@@ -1552,6 +1552,23 @@ async function verifyFutureCoach(browser,url,width) {
     await page.clock.setFixedTime(new Date("2026-10-30T16:00:00Z"));
     await page.goto(route);
     const panel=page.locator(".planning-recommendations-panel");
+    await panel.locator(".planning-recommendation").first().waitFor();
+    await page.locator(".planning-goal").first().waitFor();
+    const surfaces=await page.evaluate(()=>{
+      const computed=selector=>getComputedStyle(document.querySelector(selector));
+      const values=selector=>{
+        const el=document.querySelector(selector), css=getComputedStyle(el), before=getComputedStyle(el,"::before");
+        return { radius:css.borderRadius, color:css.backgroundColor, image:css.backgroundImage, overlay:before.content };
+      };
+      return { canvas:computed("body").backgroundColor, header:computed(".shell-top-region").backgroundColor,
+        panels:[".planning-week-panel",".planning-recommendations-panel",".planning-goals-panel"].map(values),
+        card:computed(".planning-recommendation").borderRadius, innerPriority:computed(".planning-goal").borderRadius };
+    });
+    assert.equal(surfaces.canvas,"rgb(255, 253, 251)");
+    assert.equal(surfaces.header,"rgb(250, 244, 236)");
+    assert.deepEqual(surfaces.panels,Array(3).fill({radius:"8px",color:"rgb(255, 255, 255)",image:"none",overlay:"none"}));
+    assert.equal(surfaces.card,"12px");
+    console.log("Superficies Planificar: radios/bandas compartidas",width,surfaces);
     const first=panel.getByRole("tab",{name:/Compromisos/}), second=panel.getByRole("tab",{name:/Pr.ximos Caf.s/});
     await first.waitFor();
     assert.equal(await first.getAttribute("aria-selected"),"true");

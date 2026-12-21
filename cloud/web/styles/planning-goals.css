@@ -5,17 +5,6 @@
   border-color: var(--goal-border);
   background: var(--crm-surface);
 }
-/* As in the shell header, limit the cream backdrop to this section, not other panels. */
-.planning-goals-panel::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -7px 0 calc(var(--block-gap, 24px) / -2);
-  background: var(--brand-cream);
-  box-shadow: 0 0 0 100vmax var(--brand-cream);
-  clip-path: inset(0 -100vmax);
-  pointer-events: none;
-}
 .planning-goals-panel > .panel-header { align-items: center; margin-block-end: 4px; }
 .panel.planning-goals-panel {
   --planning-bottom: 16px;
