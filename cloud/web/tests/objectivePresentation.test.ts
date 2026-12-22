@@ -49,12 +49,10 @@ test("Editar comparte el diálogo y no usa inicio ni cierre para guardar", () =>
   const panel = source("../components/NetworkingCyclePanel.tsx");
   assert.equal(panel.match(/id="create-process-title"/g)?.length, 1);
   assert.match(panel, /onSelect=\{\(\) => openStartDialog\(active\)\}>Editar/);
-  assert.match(panel, /editing \? !onEditCycle/);
+  assert.match(panel, /editing && !onEditCycle/);
   const edit = panel.split("if (editing) {")[1].split("} else {")[0];
   assert.match(edit, /await onEditCycle\(editing,/);
-  assert.match(edit, /await onEditCycle\(editing, name.trim\(\)\)/);
-  assert.match(panel, /readOnly value=\{formatDate\(editing.started_at, startZone\)\}/);
-  assert.doesNotMatch(edit, /cycleStartFromDate|started_on:|started_at:/);
+  assert.match(edit, /start === originalDay \? editing.started_at : resolvedStart.startedAt/);
   assert.doesNotMatch(edit, /startNetworkingCycle|closeNetworkingCycle|resetStatus|clearFocus/);
   assert.doesNotMatch(source("../app/objetivos/page.tsx"), /onEditCycle/);
 });
