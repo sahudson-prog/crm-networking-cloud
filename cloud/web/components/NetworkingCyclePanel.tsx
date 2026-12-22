@@ -8,7 +8,7 @@ import {
   adoptConfirmedOwnClose, closeNetworkingCycle, localDateTimeValue,
   readNetworkingCycles, startNetworkingCycle, type NetworkingCycle
 } from "../lib/networkingCycles";
-import { NETWORKING_CYCLE_RESULTS, type NetworkingCycleResult } from "../lib/networkingCycleModel";
+import { suggestedName, NETWORKING_CYCLE_RESULTS, type NetworkingCycleResult } from "../lib/networkingCycleModel";
 import { createCycleCloseFlow } from "../lib/networkingCycleCloseFlow";
 import { readMyNetworkingPlanNotices, requestNetworkingPlanNotice, withdrawNetworkingPlanNotice } from "../lib/networkingPlanNotice";
 import { reconcileNetworkingPlanNotice, type FutureNetworkingPlan } from "../lib/networkingPlanNoticeFlow";
@@ -21,10 +21,6 @@ import { readViewCycle, peekViewCycle } from "../lib/viewCycleRead";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OperationStatus } from "./ui/OperationStatus";
 import { reportReadFailure } from "../lib/readDiagnostics";
-
-function suggestedName() {
-  return `Búsqueda laboral · ${new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date())}`;
-}
 
 const futurePlans: Array<{ code: FutureNetworkingPlan; label: string }> = [
   { code: "BUSINESS_DEVELOPMENT", label: "Generación de negocios" },
@@ -105,7 +101,7 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
   useEffect(() => { onReadyChange?.(ready); }, [onReadyChange, ready]);
   useEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
   useEffect(() => { void load(); return () => { loadVersion.current++; }; }, [dataRevision]);
-  useEffect(() => { void loadNotices(); }, []);
+  useEffect(() => { if (mode !== "onboarding") void loadNotices(); }, [mode]);
   useEffect(() => { if (noticeInformation && !noticeDialog.current?.open) noticeDialog.current?.showModal(); }, [noticeInformation]);
   useEffect(() => { if (creating && !createDialog.current?.open) createDialog.current?.showModal(); }, [creating]);
   useEffect(() => { if (closing && !closeDialog.current?.open) closeDialog.current?.showModal(); }, [closing]);
@@ -319,26 +315,28 @@ export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingCh
             )}
           </div> : null}
         </article>
-        <article className="networking-plan is-unavailable">
-          <div className="networking-plan-heading"><Handshake className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" /><h3>Generar nuevos negocios</h3></div>
-          <span className="networking-plan-status">Próximamente</span>
-          {mode !== "onboarding" ? <Button className="networking-plan-notice" disabled={noticesLoading || noticeWorking || noticeReadFailed}
-            aria-pressed={notices.has("BUSINESS_DEVELOPMENT")}
-            onClick={() => void changeNotice("BUSINESS_DEVELOPMENT")}
-            tone={notices.has("BUSINESS_DEVELOPMENT") ? "positive" : "secondary"}>
-            {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de negocios" /> : notices.has("BUSINESS_DEVELOPMENT") ? "✓ Te avisaremos" : "Avísame"}
-          </Button> : null}
-        </article>
-        <article className="networking-plan is-unavailable">
-          <div className="networking-plan-heading"><Megaphone className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" /><h3>Posicionar tu marca</h3></div>
-          <span className="networking-plan-status">Próximamente</span>
-          {mode !== "onboarding" ? <Button className="networking-plan-notice" disabled={noticesLoading || noticeWorking || noticeReadFailed}
-            aria-pressed={notices.has("PERSONAL_BRAND")}
-            onClick={() => void changeNotice("PERSONAL_BRAND")}
-            tone={notices.has("PERSONAL_BRAND") ? "positive" : "secondary"}>
-            {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de marca personal" /> : notices.has("PERSONAL_BRAND") ? "✓ Te avisaremos" : "Avísame"}
-          </Button> : null}
-        </article>
+        {mode !== "onboarding" && <>
+          <article className="networking-plan is-unavailable">
+            <div className="networking-plan-heading"><Handshake className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" /><h3>Generar nuevos negocios</h3></div>
+            <span className="networking-plan-status">Próximamente</span>
+            <Button className="networking-plan-notice" disabled={noticesLoading || noticeWorking || noticeReadFailed}
+              aria-pressed={notices.has("BUSINESS_DEVELOPMENT")}
+              onClick={() => void changeNotice("BUSINESS_DEVELOPMENT")}
+              tone={notices.has("BUSINESS_DEVELOPMENT") ? "positive" : "secondary"}>
+              {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de negocios" /> : notices.has("BUSINESS_DEVELOPMENT") ? "✓ Te avisaremos" : "Avísame"}
+            </Button>
+          </article>
+          <article className="networking-plan is-unavailable">
+            <div className="networking-plan-heading"><Megaphone className="networking-plan-icon" size={22} strokeWidth={1.8} aria-hidden="true" /><h3>Posicionar tu marca</h3></div>
+            <span className="networking-plan-status">Próximamente</span>
+            <Button className="networking-plan-notice" disabled={noticesLoading || noticeWorking || noticeReadFailed}
+              aria-pressed={notices.has("PERSONAL_BRAND")}
+              onClick={() => void changeNotice("PERSONAL_BRAND")}
+              tone={notices.has("PERSONAL_BRAND") ? "positive" : "secondary"}>
+              {noticesLoading ? <ViewSkeleton kind="inline" label="Aviso de marca personal" /> : notices.has("PERSONAL_BRAND") ? "✓ Te avisaremos" : "Avísame"}
+            </Button>
+          </article>
+        </>}
       </div> : loading ? <ViewSkeleton kind="list" rows={1} label="Objetivo actual" /> : null}
       {noticeError && !showActiveBanner && showPlanGrid ? <div className="networking-notice-error" role="alert"><span>{noticeError}</span>
         <Button disabled={noticesLoading || noticeWorking} onClick={() => void loadNotices()}>Actualizar</Button>

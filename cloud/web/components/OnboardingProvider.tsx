@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   INITIAL_ONBOARDING_STATE,
@@ -39,6 +39,7 @@ type OnboardingContextValue = {
   skip: () => Promise<void>;
   confirmBoardExercise: () => Promise<void>;
   completing: boolean;
+  moving: boolean;
   error: string;
   exit: (step?: OnboardingStep) => Promise<void>;
   loadFailed: boolean;
@@ -65,6 +66,9 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState("");
   const [loadRequest, setLoadRequest] = useState(0);
+  const movePending = useRef(false);
+  const [moving, setMoving] = useState(false);
+  const [navigating, startNavigation] = useTransition();
   const completionPending = useRef(false);
   const [completing, setCompleting] = useState(false);
 
@@ -148,16 +152,21 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const routeId = onboardingRouteIdFromPathname(pathname);
   const routeReady = !loading && !loadFailed && isOnboardingRouteAdmitted(state, session, routeId);
 
-  async function persist(nextState: ProductOnboardingState) {
+  async function saveProgress(nextState: ProductOnboardingState) {
     setError("");
     try {
       await saveProductOnboardingState(nextState);
-      setState(nextState);
       return true;
     } catch {
       setError("No pudimos guardar tu avance. Vuelve a intentarlo.");
       return false;
     }
+  }
+
+  async function persist(nextState: ProductOnboardingState) {
+    if (!(await saveProgress(nextState))) return false;
+    setState(nextState);
+    return true;
   }
 
   function openIntro() {
@@ -166,7 +175,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
   async function start() {
     if (isOnboardingReplayAllowed(state, session)) {
-      router.push(onboardingRouteFor("objectives"));
+      router.push(onboardingRouteFor("starting_point"));
       return;
     }
 
@@ -186,19 +195,32 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   }
 
   async function moveTo(step: OnboardingStep) {
-    if (!isOnboardingReplayAllowed(state, session)) {
-      const currentStep = state.status === "in_progress" ? state.lastStep ?? "objectives" : null;
-      if (!currentStep || !canMoveOnboardingToStep(currentStep, step)) {
-        setError("No pudimos continuar desde este paso.");
-        return;
+    if (movePending.current || navigating || completionPending.current) return;
+    movePending.current = true;
+    setMoving(true);
+    try {
+      let nextState = state;
+      if (!isOnboardingReplayAllowed(state, session)) {
+        const currentStep = state.status === "in_progress" ? state.lastStep ?? "starting_point" : null;
+        if (!currentStep || !canMoveOnboardingToStep(currentStep, step)) {
+          setError("No pudimos continuar desde este paso.");
+          return;
+        }
+        nextState = moveOnboardingToStep(state, step);
+        if (!(await saveProgress(nextState))) return;
       }
-      const nextState = moveOnboardingToStep(state, step);
-      if (!(await persist(nextState))) return;
+      const nextSession = { active: true, replay: session.replay };
+      writeOnboardingSession(nextSession);
+      // Commit the admitted step and its URL together, after persistence succeeds.
+      startNavigation(() => {
+        setState(nextState);
+        setSession(nextSession);
+        router.push(onboardingRouteFor(step));
+      });
+    } finally {
+      movePending.current = false;
+      setMoving(false);
     }
-    const nextSession = { active: true, replay: session.replay };
-    writeOnboardingSession(nextSession);
-    setSession(nextSession);
-    router.push(onboardingRouteFor(step));
   }
 
   async function confirmBoardExercise() {
@@ -218,7 +240,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
     const replayAllowed = isOnboardingReplayAllowed(state, session);
     if (!replayAllowed) {
-      if (state.status !== "in_progress" || (!skipped && (currentOnboardingStep(state.lastStep ?? "objectives") !== "contacts" || !state.boardExerciseCompleted))) {
+      if (state.status !== "in_progress" || (!skipped && (currentOnboardingStep(state.lastStep ?? "starting_point") !== "contacts" || !state.boardExerciseCompleted))) {
         setError("Completa los pasos anteriores antes de finalizar la guía.");
         completionPending.current = false;
         setCompleting(false);
@@ -271,6 +293,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         skip,
         confirmBoardExercise,
         completing,
+        moving: moving || navigating,
         error,
         exit,
         loadFailed,

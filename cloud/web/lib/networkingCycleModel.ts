@@ -1,3 +1,7 @@
+export function suggestedName(now = new Date()) {
+  return `Búsqueda laboral · ${new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(now)}`;
+}
+
 export const NETWORKING_CYCLE_RESULTS = [
   { code: "new_job", label: "Conseguí un nuevo trabajo" },
   { code: "ended_without_job", label: "Terminé la búsqueda sin conseguir un nuevo trabajo" },

@@ -7,14 +7,18 @@ const layoutSource = readFileSync(new URL("../app/layout.tsx", import.meta.url),
 const stylesSource = readFileSync(new URL("../styles/components.css", import.meta.url), "utf8");
 const tokensSource = readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf8");
 
-test("landing no autenticada usa copy y asset oficiales de Coffeecito", () => {
-  assert.match(authGateSource, /Networking simple, estructurado y orientado a resultados\./);
-  assert.match(
-    authGateSource,
-    /Coffeecito te ayuda a organizar tus contactos, dar seguimiento a tus relaciones y avanzar hacia tus[\s\S]*objetivos profesionales\./
-  );
-  assert.match(authGateSource, /src="\/brand\/coffeecito-isotipo\.svg"/);
-  assert.match(authGateSource, /<BrandBetaWordmark className="auth-brand-wordmark" \/>/);
+const frameSource = readFileSync(new URL("../components/LandingFrame.tsx", import.meta.url), "utf8");
+const landingStyles = readFileSync(new URL("../styles/landing.css", import.meta.url), "utf8");
+
+test("acceso usa la misma portada sin publicidad y conserva el espacio de ayuda legal", () => {
+  assert.match(authGateSource, /<LandingFrame access headerAction=.*href="\/">/);
+  assert.match(authGateSource, /Entra a Coffeecito/);
+  assert.match(authGateSource, /aria-hidden=\{legalIntentChecked\}>Acepta los términos para continuar\./);
+  assert.match(landingStyles, /\.access-hint\[aria-hidden=true\] \{ visibility: hidden;/);
+  assert.match(frameSource, /Conseguir pega se hace <span>tomando cafés\.<\/span> Nosotros los ordenamos\./);
+  assert.match(frameSource, /<BrandBetaWordmark \/>/);
+  assert.match(frameSource, /<PublicSiteLinks \/>/);
+  assert.doesNotMatch(authGateSource, /ProductSlideshow|landing-features|landing-cta/);
 });
 
 test("landing conserva una sola implementacion de los flujos Google y email", () => {
@@ -30,8 +34,8 @@ test("landing conserva una sola implementacion de los flujos Google y email", ()
 });
 
 test("landing deja una capa de fondo reemplazable y no usa panel anidado", () => {
-  assert.match(authGateSource, /<main className="auth-landing">/);
-  assert.match(authGateSource, /<div aria-hidden="true" className="auth-landing-background" \/>/);
+  assert.match(frameSource, /public-landing landing-access/);
+  assert.match(frameSource, /<div className="auth-landing-background" aria-hidden="true" \/>/);
   assert.equal(/panel auth-entry-panel/.test(authGateSource), false);
   assert.match(stylesSource, /\.auth-landing-background\s*\{[\s\S]*url\("\/brand\/coffeecito-landing-bg\.webp"\)/);
   assert.match(stylesSource, /\.auth-landing-background\s*\{[\s\S]*background:[\s\S]*linear-gradient/);
@@ -41,15 +45,13 @@ test("wordmark carga solo Lato 900 y respeta la proporcion horizontal aprobada",
   assert.match(layoutSource, /import \{ Lato \} from "next\/font\/google"/);
   assert.match(layoutSource, /variable: "--font-coffeecito-wordmark"/);
   assert.match(layoutSource, /weight: "900"/);
-  assert.match(stylesSource, /\.auth-brand-lockup img\s*\{[\s\S]*width: 87px/);
-  assert.match(stylesSource, /\.auth-brand-wordmark\s*\{[\s\S]*font-size: 44px/);
-  assert.match(stylesSource, /letter-spacing: -0\.015em/);
+  assert.match(landingStyles, /\.public-landing-brand > img .*width: 48px/);
+  assert.match(landingStyles, /\.public-landing-brand .*font-weight: 900/);
 });
 
-test("landing mantiene una composicion compacta y CTAs equivalentes", () => {
-  assert.match(stylesSource, /\.auth-landing-content\s*\{[\s\S]*width: min\(100%, 840px\)/);
-  assert.match(stylesSource, /\.auth-landing-copy\s*\{[\s\S]*width: min\(100%, 800px\)/);
-  assert.match(stylesSource, /\.auth-landing-copy h1\s*\{[\s\S]*margin: 0 auto[\s\S]*max-width: 660px[\s\S]*font-size: 44px[\s\S]*letter-spacing: -0\.02em/);
+test("acceso mantiene una composición compacta y CTAs equivalentes", () => {
+  assert.match(landingStyles, /\.landing-access \.auth-entry-panel \{[\s\S]*width: min\(100%, 460px\)/);
+  assert.match(landingStyles, /max-height: 740px/);
   assert.match(stylesSource, /\.auth-google-button\s*\{[\s\S]*height: 52px[\s\S]*border-radius: 10px[\s\S]*font-size: 15px[\s\S]*font-weight: 600/);
   assert.match(stylesSource, /\.auth-email-fallback summary,[\s\S]*\.auth-email-fallback-disabled\s*\{[\s\S]*min-height: 52px[\s\S]*border-radius: 10px[\s\S]*font-size: 15px[\s\S]*font-weight: 600/);
   assert.match(stylesSource, /\.auth-entry-actions\s*\{[\s\S]*gap: 10px/);

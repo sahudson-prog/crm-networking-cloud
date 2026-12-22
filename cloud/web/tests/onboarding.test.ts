@@ -84,7 +84,7 @@ test("solo completed admite producto y los estados incompletos tienen ruta oblig
   assert.equal(requiredOnboardingRoute(notStarted), "intro");
   assert.equal(requiredOnboardingRoute(dismissed), "intro");
   assert.equal(requiredOnboardingRoute(inProgress), "contacts");
-  assert.equal(requiredOnboardingRoute({ ...inProgress, lastStep: undefined }), "objectives");
+  assert.equal(requiredOnboardingRoute({ ...inProgress, lastStep: undefined }), "starting_point");
   assert.equal(isOnboardingRouteAdmitted(notStarted, { active: false, replay: false }, "intro"), true);
   assert.equal(isOnboardingRouteAdmitted(dismissed, { active: false, replay: false }, "intro"), true);
   assert.equal(isProductOnboardingComplete(completed), true);
@@ -93,11 +93,11 @@ test("solo completed admite producto y los estados incompletos tienen ruta oblig
   assert.equal(isOnboardingRouteAdmitted(completed, { active: false, replay: false }, "final"), false);
 });
 
-test("Empecemos inicia en Tu objetivo, compatible con el payload v1", () => {
+test("Empecemos inicia en Tu perfil, compatible con el payload v1", () => {
  const started = beginOnboarding(INITIAL_ONBOARDING_STATE);
- assert.deepEqual(started,{version:1,status:"in_progress",introSeen:true,lastStep:"objectives"});
- assert.equal(onboardingRouteFor(started.lastStep),"/onboarding/objetivos");
- assert.equal(onboardingRouteFor("starting_point"),"/onboarding/objetivos");
+ assert.deepEqual(started,{version:1,status:"in_progress",introSeen:true,lastStep:"starting_point"});
+ assert.equal(onboardingRouteFor(started.lastStep),"/onboarding/punto-de-partida");
+ assert.equal(onboardingRouteFor("starting_point"),"/onboarding/punto-de-partida");
 });
 
 test("una ruta guiada solo se admite cuando coincide con lastStep", () => {
@@ -125,18 +125,19 @@ test("replay solo es válido para completed y no cambia su estado persistente", 
 });
 
 test("transiciones consecutivas y aliases legacy sin saltar etapas", () => {
- for (const [a,b,allowed] of [["objectives","google",true],["google","contacts",true],["contacts","google",true],["objectives","contacts",false],["starting_point","contacts",false],["contact","google",true]] as const)
+ for (const [a,b,allowed] of [["starting_point","objectives",true],["objectives","starting_point",true],["starting_point","google",false],["objectives","google",true],["google","contacts",true],["contacts","google",true],["objectives","contacts",false],["starting_point","contacts",false],["contact","google",true]] as const)
  assert.equal(canMoveOnboardingToStep(a,b),allowed);
 });
 
-test("tres pasos guiados y rutas legacy conservadas como aliases", () => {
- assert.deepEqual(ONBOARDING_FLOW.map(s=>s.id),["intro","objectives","google","contacts"]);
- assert.deepEqual(onboardingRouteNavigation("objectives"),{back:"intro",next:"google"});
+test("cuatro pasos guiados y rutas legacy conservadas como aliases", () => {
+ assert.deepEqual(ONBOARDING_FLOW.map(s=>s.id),["intro","starting_point","objectives","google","contacts"]);
+ assert.deepEqual(onboardingRouteNavigation("starting_point"),{back:"intro",next:"objectives"});
+ assert.deepEqual(onboardingRouteNavigation("objectives"),{back:"starting_point",next:"google"});
  assert.deepEqual(onboardingRouteNavigation("google"),{back:"objectives",next:"contacts"});
  assert.deepEqual(onboardingRouteNavigation("contacts"),{back:"google",next:null});
  for(const legacy of ["starting_point","contact","final"] as const) {
  const state={...beginOnboarding(INITIAL_ONBOARDING_STATE),lastStep:legacy};
- assert.equal(requiredOnboardingRoute(state),legacy==="starting_point"?"objectives":"contacts");
+ assert.equal(requiredOnboardingRoute(state),legacy==="starting_point"?"starting_point":"contacts");
  }
  assert.ok(ONBOARDING_STEPS.includes("final"));
 });
@@ -173,38 +174,50 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
   const introStart = routeComponent.indexOf("function OnboardingIntro");
   const introEnd = routeComponent.indexOf("function OnboardingObjectivesStep", introStart);
   const introSource = routeComponent.slice(introStart, introEnd);
-  const slideCount = slidesSource.match(/<SwiperSlide>/g)?.length ?? 0;
+  const titles = Array.from(slidesSource.matchAll(/title: "([^"]+)"/g), match => match[1]);
   const navigationStart = slidesSource.indexOf('<div className="onboarding-intro-slide-navigation">');
   const navigationEnd = slidesSource.indexOf("</div>\n      </div>\n      {onExit", navigationStart);
   const primaryNavigation = slidesSource.slice(navigationStart, navigationEnd);
 
-  assert.match(routeComponent, /<AuthGate>[\s\S]*routeId === "intro"[\s\S]*<OnboardingProvider>/);
+  assert.match(routeComponent, /routeId === "intro" \? <AuthGate><OnboardingProvider>/);
   assert.match(introSource, /onboarding-intro-shell/);
-  assert.match(introSource, /Simplifica y ordena tu networking\./);
-  assert.match(introSource, /Organiza tu red, mantén visibles tus relaciones y pendientes, y enfócate en las conversaciones que importan/);
+  assert.ok(introSource.includes("Así funciona Coffeecito."));
+  assert.doesNotMatch(introSource, /Tus contactos, tus cafés y tus procesos de búsqueda/);
   assert.match(introSource, /onboarding-intro-background/);
   assert.match(styles, /url\("\/brand\/coffeecito-onboarding-bg\.webp"\)/);
   assert.match(styles, /\.onboarding-intro-layout \{[\s\S]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 3fr\)/);
   assert.match(styles, /@media \(max-width: 920px\) \{[\s\S]*\.onboarding-intro-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(introSource, /<OnboardingIntroSlides/);
-  assert.equal(slideCount, 4);
+  assert.deepEqual(titles, [
+    "Tus contactos, en un tablero.",
+    "Cada conversación y café, anotado en el historial del contacto.",
+    "Planifica tus próximos cafés con propósito.",
+    "Registra tus oportunidades, etapa por etapa."
+  ]);
+  assert.deepEqual(Array.from(slidesSource.matchAll(/description: "([^"]+)"/g), match => match[1]), [
+    "Importa tus contactos y gestiónalos como tarjetas, según el estado de la conversación.",
+    "Qué conversaron, qué te ofreció, qué quedaron de verse. No se te pierde nada.",
+    "Coffeecito te sugiere los próximos contactos y te avisa los compromisos y acciones pendientes.",
+    "Coffeecito se ocupa de ordenar y de llegar al objetivo. Tú, de los cafés y la conversación."
+  ]);
+  const scenes = Array.from(slidesSource.matchAll(/src: "(\/onboarding\/[^"]+\.svg)",\s+alt: "([^"]+)"/g));
+  assert.deepEqual(scenes.map(([, path]) => path), [
+    "/onboarding/01-contactos.svg", "/onboarding/02-historia.svg",
+    "/onboarding/03-planificar.svg", "/onboarding/04-oportunidades.svg"
+  ]);
+  for (const [, path] of scenes) {
+    const scene = source('../public' + path);
+    assert.match(scene, /viewBox="0 0 930 570"/);
+    assert.match(scene, /prefers-reduced-motion:\s*reduce[\s\S]*animation-play-state:paused/);
+    assert.doesNotMatch(scene, /<script\b|<foreignObject\b/i);
+  }
+  assert.match(slidesSource, /<h2>\{title\}<\/h2>\s*<div className="onboarding-intro-art">\s*\{index === activeIndex && \(\s*<Image src=\{src\} alt=\{alt\}[^>]*unoptimized[\s\S]*?<p>\{description\}<\/p>/);
+  assert.match(styles, /\.onboarding-intro-art img \{[^}]*object-fit: contain/);
+  assert.ok(slidesSource.includes("activeIndex < slides.length - 1"));
   assert.match(slidesSource, /pagination=\{\{ type: "progressbar" \}\}/);
   assert.match(slidesSource, />\s*Anterior\s*</);
   assert.match(slidesSource, />\s*Siguiente\s*</);
   assert.doesNotMatch(slidesSource, /Diapositiva \$\{activeIndex \+ 1\} de/);
-  assert.match(slidesSource, /Hay un diamante en bruto en tu red\./);
-  assert.match(slidesSource, /Tus contactos pueden ser el punto de partida de tu próximo trabajo, negocio o marca profesional\./);
-  assert.match(slidesSource, /Una red bien cultivada abre oportunidades\./);
-  assert.match(slidesSource, /Encontrar tu próximo trabajo:/);
-  assert.match(slidesSource, /Generar nuevos negocios:/);
-  assert.match(slidesSource, /Fortalecer tu posicionamiento:/);
-  assert.match(slidesSource, /<ul className="onboarding-intro-benefits">/);
-  assert.equal((slidesSource.match(/<li>/g) ?? []).length, 3);
-  assert.doesNotMatch(slidesSource, /7x|benchmarks|onboarding-intro-questions/);
-  assert.match(slidesSource, /Que organizar tu red no te quite tiempo para conectar\./);
-  assert.match(slidesSource, /Coffeecito se encarga de la gestión\. Tú del café y la conversación\./);
-  assert.match(slidesSource, /onboarding-intro-slide-final-content/);
-  assert.equal(slidesSource.match(/Coffeecito se encarga de la gestión\. Tú del café y la conversación\./g)?.length, 1);
   assert.doesNotMatch(slidesSource, /52% vs 35%|5,2% vs 3,1%|Ashby|Pinpoint|job boards|Para eso está Coffeecito/);
   assert.doesNotMatch(slidesSource, /autoplay/i);
   assert.doesNotMatch(routeComponent, /onboarding-flow|Define tus objetivos|Activa tus próximas conversaciones/);
@@ -216,10 +229,8 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
   assert.match(slidesSource, /<div className="onboarding-intro-replay-exit">[\s\S]*<Button onClick=\{onExit\} tone="ghost">Salir del tutorial<\/Button>/);
   assert.doesNotMatch(introSource, /Ahora no|onboarding\.defer|onboarding-intro-actions/);
   assert.doesNotMatch(introSource, /Comenzar recorrido/);
-  assert.match(styles, /--onboarding-intro-title-size: clamp\(24px, 2\.1vw, 32px\)/);
-  assert.match(styles, /--onboarding-intro-body-size: 15px/);
-  assert.match(styles, /\.onboarding-intro-slide-final-content \{[\s\S]*place-items: center[\s\S]*text-align: center/);
-  assert.match(styles, /\.onboarding-intro-slide-navigation \.button\.onboarding-intro-start \{[\s\S]*background: var\(--brand-espresso\)[\s\S]*color: var\(--brand-warm-white\)/);
+  assert.ok(styles.includes(".onboarding-intro-art {"));
+  assert.match(styles, /\.onboarding-intro-slide-navigation \.button\.onboarding-intro-start \{[\s\S]*background: var\(--brand-coffee\)[\s\S]*color: var\(--brand-warm-white\)/);
   assert.match(styles, /\.onboarding-intro-replay-exit \{[\s\S]*justify-content: center/);
   assert.match(styles, /\.onboarding-intro-slide-navigation \{[\s\S]*display: grid;[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.doesNotMatch(styles, /onboarding-intro-actions|onboarding-intro-defer|onboarding-intro-closing/);
@@ -228,7 +239,8 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
 
 test("los pasos guiados usan AuthGate y Shell antes del contenido real", () => {
   const routeComponent = source("../components/OnboardingRoutePage.tsx");
-  assert.match(routeComponent, /<AuthGate>[\s\S]*<Shell>[\s\S]*<OnboardingRouteContent/);
+  assert.match(source("../app/onboarding/layout.tsx"), /<AuthGate><Shell>\{children\}<\/Shell><\/AuthGate>/);
+  assert.match(routeComponent, /<OnboardingRouteContent routeId=\{routeId\}/);
 
   const routes = [
     ["../app/onboarding/punto-de-partida/page.tsx", "starting_point"],
@@ -241,6 +253,15 @@ test("los pasos guiados usan AuthGate y Shell antes del contenido real", () => {
   for (const [path, routeId] of routes) {
     assert.match(source(path), new RegExp(`OnboardingRoutePage routeId="${routeId}"`));
   }
+});
+
+test("el tour bloquea acciones duplicadas, conserva la etiqueta y espera la confirmación", () => {
+  const page = source("../components/OnboardingRoutePage.tsx");
+  const provider = source("../components/OnboardingProvider.tsx");
+  assert.doesNotMatch(page, /Guardando/);
+  assert.match(page, /disabled=\{disabled \|\| !ready\} aria-busy=\{disabled\}/);
+  assert.match(page, /setTimeout\(.*setShowProgress\(true\), 400\)/);
+  assert.match(provider, /if \(movePending.current.*return;[\s\S]*if \(!\(await saveProgress\(nextState\)\)\) return;[\s\S]*startNavigation[\s\S]*router.push\(onboardingRouteFor\(step\)\)/);
 });
 
 test("el shell del tutorial no monta navegación ni utilidades privadas", () => {
@@ -281,15 +302,21 @@ test("la navegación activa reconoce Objetivos y Contactos dentro del recorrido"
 
 test("pasos componen los bloques reales sin páginas paralelas", () => {
  const page=source("../components/OnboardingRoutePage.tsx");
- for(const name of ["StartingPointFields","NetworkingCyclePanel","ContactTable","CoachModule"]) assert.match(page,new RegExp("<"+name));
+ for(const name of ["StartingPointFields","OnboardingPriorities","ContactTable","CoachModule"]) assert.match(page,new RegExp("<"+name));
  assert.match(source("../components/ContactTable.tsx"),/!workspace && !tutorial/);
 });
 
-test("perfil y ciclo se reúnen en paso 1; guardar antes de avanzar", () => {
+test("el perfil se guarda antes de la búsqueda y las prioridades esperan al proceso", () => {
  const page=source("../components/OnboardingRoutePage.tsx");
- assert.match(page,/fields.current\?\.save\(\)[\s\S]*onboarding.moveTo\("google"\)/);
- assert.match(page,/profileReady && cycleReady && priorityReady/);
- assert.match(page,/<NetworkingCyclePanel title="Tu objetivo"/);
+ assert.match(page,/fields.current\?\.save\(\)[\s\S]*onboarding.moveTo\("objectives"\)/);
+ assert.match(page,/cycleReady && priorityReady/);
+ assert.match(page,/enabled=\{cycleReady\}/);
+ assert.match(page,/validateStartingPoint\(profile\)[\s\S]*onboarding.moveTo\("google"\)/);
+ assert.doesNotMatch(page.split("function OnboardingProfileStep")[1].split("function OnboardingObjectiveStep")[0], /NetworkingCyclePanel|OnboardingPriorities/);
+ assert.match(source("../components/OnboardingPriorities.tsx"), /disabled=\{!enabled \|\| busy/);
+ assert.match(source("../components/NetworkingCyclePanel.tsx"), /mode !== "onboarding" && <>\s*<article className="networking-plan is-unavailable"/);
+ assert.doesNotMatch(page,/NetworkingCyclePanel|Tu objetivo|Comenzar proceso/);
+ assert.match(page,/fields.current\?\.save\(\)[\s\S]*await ensureCycle\(\);[\s\S]*await onboarding.moveTo\("objectives"\)/);
 });
 
 test("campos aprobados son compartidos con Cuenta y usan una escritura RPC estrecha", () => {
@@ -403,7 +430,7 @@ test("Coach explicativo y navegación exterior única", () => {
  const page=source("../components/OnboardingRoutePage.tsx");
  assert.match(page,/<CoachModule mode="onboarding"><p>\{message\}<\/p><\/CoachModule>/);
  assert.match(page,/<nav className="onboarding-bottom-navigation"/);
- assert.match(page,/Paso \{index \+ 1\} de 3/);
+ assert.match(page,/Paso \{index \+ 1\} de \{guidedSteps.length\}/);
  assert.match(page,/Empezar!/);
 });
 
@@ -531,7 +558,8 @@ test("persistencia usa una clave versionada y un wrapper dedicado", () => {
 test("copy nuevo exacto, intro conservada y sin fecha duplicada", () => {
  const route=source("../components/OnboardingRoutePage.tsx");
  for(const text of [
- "Cuéntame quién eres y qué buscas: tu nombre, en qué punto está tu carrera hoy, y crea tu primer objetivo con los cafés:",
+ "Cuéntame quién eres y en qué momento de tu carrera estás.",
+ "¿Cuáles son tus prioridades para esta búsqueda laboral? Elige al menos una industria, cargo o empresa que te interese",
  "Partamos con lo más fácil: agrega a la persona que te invitó a Coffeecito.",
  "Este es tu tablero: acá vive tu red. Arrastra tu contacto a 'Contactado' y mira cómo funciona.",
  '¡Eso! Así se mueve tu red. Tu networking ya partió 🎉 Aprieta "Empezar" y sigamos con los próximos pasos.'
@@ -539,7 +567,7 @@ test("copy nuevo exacto, intro conservada y sin fecha duplicada", () => {
  const fields=source("../components/StartingPointFields.tsx");
  assert.doesNotMatch(fields,/type="date"/);
  assert.match(fields,/Tu punto de partida quedó guardado/);
- assert.match(source("../components/OnboardingIntroSlides.tsx"),/Hay un diamante en bruto en tu red/);
+ assert.match(source("../components/OnboardingIntroSlides.tsx"),/Tus contactos, en un tablero/);
 });
 
 function source(path: string) {

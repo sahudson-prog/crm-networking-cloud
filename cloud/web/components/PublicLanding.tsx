@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ProductSlideshow, type ProductSlide } from "./ProductSlideshow";
-import { BRAND_ACCESSIBLE_NAME, BrandBetaWordmark } from "./ui/BrandBetaWordmark";
-import { PublicSiteLinks } from "./PublicSiteLinks";
+import { LandingFrame } from "./LandingFrame";
 import { usePublicRegistrationStatus } from "./PublicRegistrationStatus";
 
 const slides: ProductSlide[] = [
@@ -26,39 +25,30 @@ export function PublicLanding() {
   const registration = usePublicRegistrationStatus();
   const checking = registration.status === "checking";
   const open = registration.status === "ready" && registration.enabled;
-  return <main className="public-landing">
-    <div className="auth-landing-background" aria-hidden="true" />
-    <header className="public-landing-header landing-inner">
-      <div className="public-landing-brand" role="img" aria-label={BRAND_ACCESSIBLE_NAME}>
-        <img src="/brand/coffeecito-isotipo.svg" alt="" width={48} height={48} />
-        <BrandBetaWordmark />
-      </div>
-      <Link className="button primary landing-enter" href="/ingresar">Entrar</Link>
-    </header>
-    <section className="landing-hero landing-inner" aria-labelledby="landing-title">
-      <div className="landing-proposal">
-        <h1 id="landing-title">Conseguir pega se hace <span>tomando cafés.</span> Nosotros los ordenamos.</h1>
-        <p className="landing-description">Organizar tu red no debería quitarte tiempo para conectar. Coffeecito ordena tus contactos, recuerda cada conversación y orienta tus próximos pasos.</p>
-        <div className="landing-action-slot" aria-busy={checking}>
-          {/* Measure the longest variant with the same font and wrapping, without a focusable fallback. */}
-          <div className="landing-invitation landing-invitation-size" aria-hidden="true">
-            <span className="button landing-cta" data-label={invitationLabel}><ArrowRight size={22} /></span>
-            <p data-label={invitationNote} />
-          </div>
-          {!checking && <div className="landing-invitation">
-            <Link href="/ingresar" className="button landing-cta">{open ? "Crear mi cuenta" : invitationLabel} <ArrowRight aria-hidden="true" size={22} /></Link>
-            {!open && <p>{invitationNote}</p>}
-          </div>}
+  return <LandingFrame
+    headerAction={<Link className="button primary landing-enter" href="/ingresar">Entrar</Link>}
+    actions={
+      <div className="landing-action-slot" aria-busy={checking}>
+        {/* Measure the longest variant with the same font and wrapping, without a focusable fallback. */}
+        <div className="landing-invitation landing-invitation-size" aria-hidden="true">
+          <span className="button landing-cta" data-label={invitationLabel}><ArrowRight size={22} /></span>
+          <p data-label={invitationNote} />
         </div>
+        {!checking && <div className="landing-invitation">
+          <Link href="/ingresar" className="button landing-cta">{open ? "Crear mi cuenta" : invitationLabel} <ArrowRight aria-hidden="true" size={22} /></Link>
+          {!open && <p>{invitationNote}</p>}
+        </div>}
       </div>
-      <ProductSlideshow slides={slides} />
-    </section>
-    <section className="landing-features landing-inner" aria-label="Tu networking con Coffeecito">
-      {features.map(feature => <article key={feature.icon}>
-        <img src={`/landing/${feature.icon}-icon.svg`} alt="" width={60} height={60} />
-        <h2>{feature.title}</h2><p>{feature.body}</p>
-      </article>)}
-    </section>
-    <footer className="landing-inner landing-footer"><PublicSiteLinks /></footer>
-  </main>;
+    }
+    features={
+      <section className="landing-features landing-inner" aria-label="Tu networking con Coffeecito">
+        {features.map(feature => <article key={feature.icon}>
+          <img src={`/landing/${feature.icon}-icon.svg`} alt="" width={60} height={60} />
+          <h2>{feature.title}</h2><p>{feature.body}</p>
+        </article>)}
+      </section>
+    }
+  >
+    <ProductSlideshow slides={slides} />
+  </LandingFrame>;
 }

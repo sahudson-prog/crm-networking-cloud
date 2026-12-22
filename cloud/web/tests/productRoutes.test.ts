@@ -5,28 +5,33 @@ import test from "node:test";
 const rootRoute = source("../app/page.tsx");
 const contactsRoute = source("../app/contactos/page.tsx");
 const dashboardRoute = source("../app/dashboard/page.tsx");
-const shell = source("../components/Shell.tsx");
-const authGate = source("../components/AuthGate.tsx");
+const frame = source("../components/ApplicationFrame.tsx");
+const views = source("../components/StructuralViews.tsx");
+const navigation = source("../components/WorkspaceNavigation.tsx");
 
-test("la home conserva AuthGate y usa la experiencia real de Contactos", () => {
-  assert.match(rootRoute, /<AuthGate>[\s\S]*<Shell>[\s\S]*<ReadOnlyContacts \/>/);
-  assert.doesNotMatch(rootRoute, /ReadOnlyDashboard/);
-  assert.match(authGate, /if \(!session\)[\s\S]*<main className="auth-landing">/);
+test("el marco protege Inicio, acceso y rutas privadas con AuthGate y Shell", () => {
+  const routes = frame.match(/const privateRoute=\[(.*?)\]/)?.[1] ?? "";
+  for (const route of ["/", "/ingresar", "/contactos", "/dashboard"]) assert.ok(routes.includes("'" + route + "'"));
+  assert.match(frame, /privateRoute\?[\s\S]*<AuthGate publicLanding=\{path==='\/'\?<PublicLanding\/>:undefined\}><Shell>\{children\}<\/Shell><\/AuthGate>/);
+  assert.match(source("../components/AuthGate.tsx"), /if \(!session\)[\s\S]*if \(publicLanding\) return publicLanding;[\s\S]*<LandingFrame access/);
 });
 
-test("Contactos conserva su ruta explícita", () => {
-  assert.match(contactsRoute, /<AuthGate>[\s\S]*<Shell>[\s\S]*<ReadOnlyContacts \/>/);
+test("Inicio conserva los enlaces directos a contactos", () => {
+  assert.match(rootRoute, /<HomeView \/>/);
+  assert.match(views, /get\("contactId"\)[\s\S]*contactId \? <ReadOnlyContacts view="contacts" \/>/);
 });
 
-test("Dashboard queda protegido en una ruta directa no navegable", () => {
-  assert.match(dashboardRoute, /<AuthGate>[\s\S]*<Shell>[\s\S]*<ReadOnlyDashboard \/>/);
-  assert.doesNotMatch(shell, /href="\/dashboard"|>\s*Dashboard\s*</);
+test("Contactos conserva su ruta y navegación explícitas", () => {
+  assert.match(contactsRoute, /<ContactsView \/>/);
+  assert.match(views, /function ContactsView[\s\S]*<ReadOnlyContacts view="contacts" \/>/);
+  assert.match(navigation, /href=\{href\('\/contactos'\)\}[\s\S]*Contactos/);
 });
 
-test("la home activa Contactos y el lockup conserva su destino explícito", () => {
-  assert.match(shell, /const isContacts = pathname === "\/"[\s\S]*\|\| pathname === "\/contactos"/);
-  assert.match(shell, /className="shell-brand-lockup" href="\/contactos"/);
-  assert.match(shell, /href="\/contactos"[\s\S]*Contactos/);
+test("Dashboard sigue siendo alias de Inicio y la marca enlaza a Inicio", () => {
+  assert.match(dashboardRoute, /<HomeView \/>/);
+  assert.match(navigation, /route==='\/'&&path==='\/dashboard'/);
+  assert.doesNotMatch(navigation, /href="\/dashboard"|>\s*Dashboard\s*</);
+  assert.match(source("../components/ShellHeader.tsx"), /<Link href="\/"[^>]*className="shell-brand-lockup"/);
 });
 
 function source(path: string) {

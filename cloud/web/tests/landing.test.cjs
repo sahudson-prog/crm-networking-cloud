@@ -6,10 +6,14 @@ const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8').replaceAll('\r\n','\n');
 
-test('the approved Auth gate is byte-for-byte unchanged by Planificar and Moka',()=>{
+test('auth logic and protected states stay identical around the new sign-in presentation',()=>{
  // Last reviewed origin/main before this candidate; includes REG-OPEN-01.
  const baseline=execFileSync('git',['show','8a4fa5e7754a58e9bb8b1b301aaaefad98a9a5cc:cloud/web/components/AuthGate.tsx'],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n');
- assert.equal(read('components/AuthGate.tsx'),baseline);
+ const current=read('components/AuthGate.tsx');
+ const logic=s=>s.slice(s.indexOf('export function AuthGate'),s.indexOf('if (publicLanding) return publicLanding;'));
+ const protectedStates=s=>s.slice(s.indexOf('if (access.status === "denied")'));
+ assert.equal(logic(current),logic(baseline));
+ assert.equal(protectedStates(current),protectedStates(baseline));
 });
 test('both entry actions target preserved gate; authenticated entry returns to Home only after AuthGate',()=>{
  const landing=read('components/PublicLanding.tsx'),frame=read('components/ApplicationFrame.tsx');
@@ -19,7 +23,7 @@ test('both entry actions target preserved gate; authenticated entry returns to H
  assert.match(read('app/ingresar/page.tsx'),/router.replace\("\/"\)/);
 });
 test('approved copy and three local real-component captures',()=>{
- const source=read('components/PublicLanding.tsx');
+ const source=read('components/PublicLanding.tsx')+read('components/LandingFrame.tsx');
  for(const copy of ['Conseguir pega se hace','tomando cafés.','Nosotros los ordenamos.','café concretado','Coach que te lleva la gestión','Para ir directo al grano.'])assert.ok(source.includes(copy));
  for(const id of ['kanban','coach','inicio']){
    const asset=read(`public/landing/${id}.svg`);

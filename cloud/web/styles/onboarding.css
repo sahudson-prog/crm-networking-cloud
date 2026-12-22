@@ -1,20 +1,36 @@
-/* Scoped variant: normal Account, Contactos, Objectives and intro stay unchanged. */
+/* Guided tour layout */
 .onboarding-guided { min-height: 100dvh; }
 /* Background, top-region paint and brand dimensions come directly from shell.css. */
-.onboarding-guided-top { position: sticky; top: 0; z-index: 30; }
+/* Keep controls in their own rows. On short screens the document can scroll too. */
+.application-shell-v2.onboarding-guided {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(12rem, 1fr) auto;
+  height: 100dvh;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.onboarding-guided-body > * { flex-shrink: 0; }
 .onboarding-tracker { display: grid; grid-template-columns: minmax(170px, auto) minmax(80px, 1fr) auto; align-items: center; gap: 24px; margin-top: 8px; font-size: 14px; }
 .onboarding-tracker ol { display: flex; list-style: none; margin: 0; padding: 0; gap: 6px; }
 .onboarding-tracker li { flex: 1; height: 7px; border-radius: 3px; background: var(--crm-border); }
 .onboarding-tracker li.complete { background: var(--brand-terracotta); }
 .onboarding-tracker li.current { background: var(--brand-apricot); }
 .onboarding-tracker .button { color: inherit; background: transparent; border-color: transparent; min-height: 40px; }
-.onboarding-guided-body { padding-block: 20px 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.onboarding-guided-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 24px;
+  padding-block: 10px 16px;
+  overflow-y: auto;
+  scroll-padding-block: 12px;
+}
 .onboarding-guided .coach-onboarding-content p { margin: 0; }
 .onboarding-guided .coach-onboarding-content { font-size: 16px; line-height: 1.6; }
-.onboarding-guided .coach-module { margin: 0; }
+.onboarding-guided .coach-module { margin: 0; padding-top: 0; }
 .onboarding-guided .coach-onboarding-bubble { padding: 18px 20px; }
 .onboarding-objective-content { display: flex; flex-direction: column; gap: 28px; padding: 24px; }
-.onboarding-objective-content .networking-cycle-panel > .panel-header { margin-bottom: 16px; }
 .onboarding-guided .field input, .onboarding-guided .field select { background: var(--crm-surface); border: 1px solid var(--crm-border-strong); border-radius: var(--crm-radius-sm); min-height: 42px; padding: 9px 12px; color: var(--crm-text); width: 100%; }
 .onboarding-guided input:focus-visible, .onboarding-guided select:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
 .onboarding-guided h2:not(.panel-title) { font-size: 17px; margin: 0 0 12px; }
@@ -28,14 +44,25 @@
 .onboarding-priority-chip[aria-pressed=true] { background: var(--brand-coffee); border-color: var(--brand-coffee); color: var(--brand-warm-white); }
 .onboarding-priority-options .onboarding-priority-add { background: transparent; color: var(--crm-muted); border-style: dashed; transform: none; }
 .onboarding-priority-chip:focus-visible, .onboarding-priority-options .onboarding-priority-add:focus-visible { outline: 2px solid var(--crm-primary); outline-offset: 3px; }
+.onboarding-guided-body > .panel.onboarding-search { padding: 12px; gap: 12px; }
+.onboarding-search .onboarding-priorities > .panel-header { margin-bottom: 8px; }
+.onboarding-search .onboarding-priorities { border-top: 0; padding-top: 0; }
+.onboarding-search .onboarding-priority-group { margin-block: 8px 0; }
 @media (hover: hover) {
   .onboarding-priority-chip:not(:disabled):hover { border-color: var(--brand-coffee); box-shadow: var(--shell-hover-glow); }
   .onboarding-priority-chip[aria-pressed=false]:not(:disabled):hover { background: var(--brand-cream); }
 }
 @media (prefers-reduced-motion: reduce) { .onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { transition: none; } }
-.onboarding-bottom-navigation { display: flex; justify-content: space-between; gap: 16px; }
+.onboarding-bottom-navigation { display: flex; flex-wrap: wrap; padding-top: 8px; justify-content: space-between; gap: 16px; }
 .onboarding-bottom-navigation .primary { background: var(--brand-terracotta); border-color: var(--brand-terracotta); color: #21150f; font-weight: 700; }
-.onboarding-bottom-navigation .primary:disabled { opacity: .5; }
+.onboarding-bottom-navigation .primary:disabled { opacity: .72; }
+.onboarding-bottom-navigation .primary[aria-busy=true] { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-bottom-navigation .primary[data-progress=true] .icon {
+    animation: onboarding-progress 1s linear infinite;
+  }
+}
+@keyframes onboarding-progress { to { transform: rotate(1turn); } }
 .onboarding-contacts-list .contacts-header, .onboarding-contacts-board .contacts-header,
 .onboarding-contacts-list .contacts-bulk-bar { display: none; }
 .onboarding-contacts-list .contacts-status-toolbar { justify-content: flex-start; flex-wrap: wrap; }
@@ -51,8 +78,37 @@
 .onboarding-contacts-board .contacts-status-board { grid-template-columns: repeat(5, minmax(0, 1fr)); min-width: 0; }
 .onboarding-contacts-board .contacts-status-column { min-width: 0; }
 .onboarding-contacts-board .contacts-status-scroll { height: 292px; min-height: 292px; max-height: 292px; overflow-y: auto; }
+@media (min-width: 280px) and (max-width: 780px) {
+  .onboarding-guided .coach-module.mode-onboarding {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .onboarding-guided .coach-bot { width: 48px; height: 52px; }
+  .onboarding-guided .coach-onboarding-bubble { padding: 10px 12px; overflow-wrap: anywhere; }
+  .onboarding-guided .coach-module .coach-onboarding-bubble::before {
+    left: -13px;
+    top: 15px;
+    border: 10px solid transparent;
+    border-left: 0;
+    border-right: 13px solid var(--crm-border);
+  }
+  .onboarding-guided .coach-module .coach-onboarding-bubble::after {
+    left: -11px;
+    top: 17px;
+    border: 8px solid transparent;
+    border-left: 0;
+    border-right: 12px solid var(--crm-surface);
+  }
+}
 @media (max-width: 760px) {
-  .application-shell-v2.onboarding-guided { padding-bottom: 24px; }
+  .onboarding-guided-body { gap: 12px; padding-block: 6px; }
+  .onboarding-guided .coach-onboarding-bubble { overflow-wrap: anywhere; }
+  .onboarding-guided .coach-onboarding-content { font-size: .9375rem; line-height: 1.4; }
+  .onboarding-contacts-list .contacts-empty-state { padding: 16px 8px; }
+  .onboarding-contacts-board .contacts-status-scroll {
+    height: clamp(120px, calc(100dvh - 440px), 292px);
+    min-height: 0;
+  }
   .onboarding-tracker { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: 12px; }
   .onboarding-tracker ol { grid-column: 1 / -1; grid-row: 2; }
   .onboarding-tracker .button { font-size: 12px; padding-inline: 4px; }
@@ -61,9 +117,19 @@
   .onboarding-priority-group h3 { margin: 4px 0 6px; }
   .onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { min-height: 38px; }
   .onboarding-guided-body > .panel { padding: 16px; }
+  .onboarding-search .onboarding-priority-group h3 { margin: 0; }
+  .onboarding-search .onboarding-priority-options { gap: 6px; }
+  .onboarding-search .onboarding-priority-options > button { padding-inline: 9px; min-height: 34px; }
   .onboarding-contacts-board .contacts-status-board { grid-template-columns: repeat(5, 200px); overflow-x: auto; max-width: 100%; }
   .onboarding-contacts-list .contacts-import-actions { gap: 8px; }
-  .onboarding-contacts-list .contacts-import-actions .meta { flex-basis: 100%; }
+  .onboarding-contacts-list .contacts-import-actions .meta { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) and (max-height: 650px) {
+  .onboarding-guided-body > .panel { padding: 10px; }
+  .onboarding-contacts-list .contacts-empty-state { padding: 8px; font-size: .9375rem; }
+  .onboarding-guided .coach-bot { width: 38px; height: 40px; }
+  .onboarding-tracker { margin-top: 0; }
 }
 
 /* The same slim chips as onboarding, with actions instead of selection. */
