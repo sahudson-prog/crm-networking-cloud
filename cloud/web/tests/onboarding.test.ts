@@ -302,7 +302,7 @@ test("la navegación activa reconoce Objetivos y Contactos dentro del recorrido"
 
 test("pasos componen los bloques reales sin páginas paralelas", () => {
  const page=source("../components/OnboardingRoutePage.tsx");
- for(const name of ["StartingPointFields","NetworkingCyclePanel","ContactTable","CoachModule"]) assert.match(page,new RegExp("<"+name));
+ for(const name of ["StartingPointFields","OnboardingPriorities","ContactTable","CoachModule"]) assert.match(page,new RegExp("<"+name));
  assert.match(source("../components/ContactTable.tsx"),/!workspace && !tutorial/);
 });
 
@@ -315,7 +315,8 @@ test("el perfil se guarda antes de la búsqueda y las prioridades esperan al pro
  assert.doesNotMatch(page.split("function OnboardingProfileStep")[1].split("function OnboardingObjectiveStep")[0], /NetworkingCyclePanel|OnboardingPriorities/);
  assert.match(source("../components/OnboardingPriorities.tsx"), /disabled=\{!enabled \|\| busy/);
  assert.match(source("../components/NetworkingCyclePanel.tsx"), /mode !== "onboarding" && <>\s*<article className="networking-plan is-unavailable"/);
- assert.match(page,/<NetworkingCyclePanel title="Tu objetivo"/);
+ assert.doesNotMatch(page,/NetworkingCyclePanel|Tu objetivo|Comenzar proceso/);
+ assert.match(page,/fields.current\?\.save\(\)[\s\S]*await ensureCycle\(\);[\s\S]*await onboarding.moveTo\("objectives"\)/);
 });
 
 test("campos aprobados son compartidos con Cuenta y usan una escritura RPC estrecha", () => {
@@ -558,7 +559,7 @@ test("copy nuevo exacto, intro conservada y sin fecha duplicada", () => {
  const route=source("../components/OnboardingRoutePage.tsx");
  for(const text of [
  "Cuéntame quién eres y en qué momento de tu carrera estás.",
- "Iniciemos tu búsqueda laboral. Define tus prioridades para que Coffeecito te ayude a enfocar tu proceso.",
+ "¿Cuáles son tus prioridades para esta búsqueda laboral? Elige al menos una industria, cargo o empresa que te interese",
  "Partamos con lo más fácil: agrega a la persona que te invitó a Coffeecito.",
  "Este es tu tablero: acá vive tu red. Arrastra tu contacto a 'Contactado' y mira cómo funciona.",
  '¡Eso! Así se mueve tu red. Tu networking ya partió 🎉 Aprieta "Empezar" y sigamos con los próximos pasos.'

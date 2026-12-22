@@ -8,7 +8,7 @@ import {
   adoptConfirmedOwnClose, closeNetworkingCycle, localDateTimeValue,
   readNetworkingCycles, startNetworkingCycle, type NetworkingCycle
 } from "../lib/networkingCycles";
-import { NETWORKING_CYCLE_RESULTS, type NetworkingCycleResult } from "../lib/networkingCycleModel";
+import { suggestedName, NETWORKING_CYCLE_RESULTS, type NetworkingCycleResult } from "../lib/networkingCycleModel";
 import { createCycleCloseFlow } from "../lib/networkingCycleCloseFlow";
 import { readMyNetworkingPlanNotices, requestNetworkingPlanNotice, withdrawNetworkingPlanNotice } from "../lib/networkingPlanNotice";
 import { reconcileNetworkingPlanNotice, type FutureNetworkingPlan } from "../lib/networkingPlanNoticeFlow";
@@ -21,10 +21,6 @@ import { readViewCycle, peekViewCycle } from "../lib/viewCycleRead";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OperationStatus } from "./ui/OperationStatus";
 import { reportReadFailure } from "../lib/readDiagnostics";
-
-function suggestedName() {
-  return `Búsqueda laboral · ${new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date())}`;
-}
 
 const futurePlans: Array<{ code: FutureNetworkingPlan; label: string }> = [
   { code: "BUSINESS_DEVELOPMENT", label: "Generación de negocios" },

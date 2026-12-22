@@ -77,6 +77,21 @@ export async function expectedNetworkingContext(): Promise<NetworkingContext> {
   return expectedContext;
 }
 
+// A lost response can leave this tab behind its own committed start. Never adopt another tab's change.
+export async function readCyclesForOnboarding(requestId?: string) {
+  const expected = await expectedNetworkingContext();
+  const cycles = await readNetworkingCycles();
+  const current = networkingContextFromCycles(cycles);
+  if (current.token !== expected.token) {
+    const active = cycles.find(cycle => cycle.status === "active");
+    if (!requestId || expected.cycleId || active?.start_request_id !== requestId || !active.started_at) {
+      throw new Error("El proceso cambió en otra pestaña. Actualiza la página antes de continuar.");
+    }
+    setExpectedNetworkingContext(current);
+  }
+  return cycles;
+}
+
 export async function expectedNetworkingCycleId(): Promise<string | null> {
   return (await expectedNetworkingContext()).cycleId;
 }

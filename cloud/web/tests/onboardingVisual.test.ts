@@ -46,7 +46,7 @@ test("onboarding hides management only; normal Objectives retains its actions", 
   assert.match(cycle, /\(!active\?\.started_at \|\| mode !== "onboarding"\) \? <div className="networking-plan-actions">/);
   assert.match(cycle, /onClick=\{openClose\}>Finalizar proceso/);
   assert.match(cycle, /onClick=\{openCreate\} tone="primary">Comenzar proceso/);
-  assert.match(source("../components/OnboardingRoutePage.tsx"), /<NetworkingCyclePanel title="Tu objetivo" mode="onboarding"/);
+  assert.doesNotMatch(source("../components/OnboardingRoutePage.tsx"), /<NetworkingCyclePanel/);
   assert.doesNotMatch(source("../components/ObjectivesPage.tsx"), /mode="onboarding"/);
 });
 

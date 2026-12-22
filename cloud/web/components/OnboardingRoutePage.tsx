@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createOnboardingCycleFlow } from "../lib/onboardingCycle";
+import { readCyclesForOnboarding, startNetworkingCycle } from "../lib/networkingCycles";
+import { readHistoryPolicy } from "../lib/historyPolicy";
 import { validateStartingPoint } from "../lib/startingPoint";
 import { readCurrentUserStartingPoint } from "../lib/startingPointActions";
 import { peekSharedView } from "../lib/indicatorReads";
@@ -12,7 +15,6 @@ import { AuthGate } from "./AuthGate";
 import { BRAND_ACCESSIBLE_NAME, BrandBetaWordmark } from "./ui/BrandBetaWordmark";
 import { CoachModule } from "./CoachPreview";
 import { ContactTable } from "./ContactTable";
-import { NetworkingCyclePanel } from "./NetworkingCyclePanel";
 import { OnboardingPriorities } from "./OnboardingPriorities";
 import { OnboardingIntroSlides } from "./OnboardingIntroSlides";
 import { OnboardingProvider, useOnboarding } from "./OnboardingProvider";
@@ -24,7 +26,7 @@ import { Panel } from "./ui/Panel";
 
 export const GUIDED_COPY = {
   starting_point: "Cuéntame quién eres y en qué momento de tu carrera estás.",
-  objectives: "Iniciemos tu búsqueda laboral. Define tus prioridades para que Coffeecito te ayude a enfocar tu proceso.",
+  objectives: "¿Cuáles son tus prioridades para esta búsqueda laboral? Elige al menos una industria, cargo o empresa que te interese",
   google: "Partamos con lo más fácil: agrega a la persona que te invitó a Coffeecito. Después suma 2 o 3 contactos más que quieras tener presentes en tu búsqueda.",
   contacts: "Este es tu tablero: acá vive tu red. Arrastra tu contacto a 'Contactado' y mira cómo funciona.",
   success: '¡Eso! Así se mueve tu red. Tu networking ya partió 🎉 Aprieta "Empezar" y sigamos con los próximos pasos.'
@@ -92,15 +94,33 @@ function OnboardingProfileStep() {
   const fields = useRef<StartingPointFieldsHandle>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [ensureCycle] = useState(() => createOnboardingCycleFlow(readCyclesForOnboarding, readHistoryPolicy, startNetworkingCycle));
+  const [cycleError, setCycleError] = useState("");
+  const pending = useRef(false);
   async function next() {
-    if (saving || !profileReady) return;
+    if (pending.current || !profileReady) return;
+    pending.current = true;
     setSaving(true);
-    try { if (await fields.current?.save()) await onboarding.moveTo("objectives"); }
-    finally { setSaving(false); }
+    setCycleError("");
+    try {
+      if (!await fields.current?.save()) return;
+      try {
+        await ensureCycle();
+      } catch (cause) {
+        setCycleError(cause instanceof Error && /^(El proceso|No pudimos confirmar)/.test(cause.message)
+          ? cause.message : "Tu perfil se guardó, pero no pudimos confirmar tu búsqueda. Vuelve a intentarlo.");
+        return;
+      }
+      await onboarding.moveTo("objectives");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
   }
   return <OnboardingFrame step="starting_point" message={GUIDED_COPY.starting_point} ready={profileReady} busy={saving} onNext={() => void next()}>
     <section className="panel onboarding-objective-content">
       <StartingPointFields mode="onboarding" ref={fields} onReadyChange={setProfileReady} requireComplete showSaveAction={false} />
+      {cycleError && <p className="form-error" role="alert">{cycleError}</p>}
     </section>
   </OnboardingFrame>;
 }
@@ -110,7 +130,23 @@ function OnboardingObjectiveStep() {
   const [cycleReady, setCycleReady] = useState(false);
   const [priorityReady, setPriorityReady] = useState(false);
   const [priorityBusy, setPriorityBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const [cycleError, setCycleError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setCycleError("");
+    void readCyclesForOnboarding().then(cycles => {
+      if (!current) return;
+      const active = cycles.find(cycle => cycle.status === "active");
+      if (active?.started_at) setCycleReady(true);
+      else setCycleError(active
+        ? "El proceso activo no tiene fecha. Salta el tour y completa la fecha en Objetivos."
+        : "Vuelve al paso anterior y pulsa Siguiente para iniciar tu búsqueda.");
+    }).catch(() => {
+      if (current) setCycleError("No pudimos verificar tu búsqueda. Reintenta o actualiza la página.");
+    });
+    return () => { current = false; };
+  }, [retry]);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   async function next() {
@@ -131,8 +167,8 @@ function OnboardingObjectiveStep() {
   }
   return <OnboardingFrame step="objectives" message={GUIDED_COPY.objectives} ready={cycleReady && priorityReady} busy={saving || priorityBusy} onNext={() => void next()}>
     <section className="panel onboarding-objective-content onboarding-search">
-      <NetworkingCyclePanel title="Tu objetivo" mode="onboarding" onReadyChange={setCycleReady} onCycleChange={() => setRevision(v => v + 1)} />
-      <OnboardingPriorities key={cycleReady ? revision : "inactive"} enabled={cycleReady} onReadyChange={setPriorityReady} onBusyChange={setPriorityBusy} />
+      {cycleError && <p className="form-error" role="alert">{cycleError} <Button onClick={() => setRetry(v => v + 1)}>Reintentar</Button></p>}
+      <OnboardingPriorities key={String(cycleReady)} enabled={cycleReady} onReadyChange={setPriorityReady} onBusyChange={setPriorityBusy} />
       {profileError && <p className="form-error" role="alert">{profileError}</p>}
     </section>
   </OnboardingFrame>;
