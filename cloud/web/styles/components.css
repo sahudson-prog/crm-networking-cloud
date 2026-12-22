@@ -7281,7 +7281,7 @@ textarea::placeholder {
 
 .onboarding-intro-slide h2 {
   margin: 0;
-  font-size: var(--onboarding-intro-title-size);
+  font-size: calc(var(--onboarding-intro-title-size) - 1px);
   line-height: 1.18;
   font-weight: 900;
 }
