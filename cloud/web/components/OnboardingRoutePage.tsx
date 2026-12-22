@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { validateStartingPoint } from "../lib/startingPoint";
+import { readCurrentUserStartingPoint } from "../lib/startingPointActions";
 import { peekSharedView } from "../lib/indicatorReads";
 import { subscribeNetworkingDataRevision, getNetworkingDataRevision, getServerNetworkingDataRevision } from "../lib/networkingDataRevision";
 import { readContactListRows } from "../lib/cloudData";
-import { currentOnboardingStep, type OnboardingRouteId, type OnboardingStep } from "../lib/onboarding";
+import { currentOnboardingStep, type OnboardingRouteId } from "../lib/onboarding";
 import type { ContactListRow } from "../lib/readModel";
 import { AuthGate } from "./AuthGate";
 import { BRAND_ACCESSIBLE_NAME, BrandBetaWordmark } from "./ui/BrandBetaWordmark";
@@ -22,13 +24,14 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { Panel } from "./ui/Panel";
 
 export const GUIDED_COPY = {
-  objectives: "Cuéntame quién eres y qué buscas: tu nombre, en qué punto está tu carrera hoy, y crea tu primer objetivo con los cafés: el cargo, la industria o el tipo de empresa que priorizarás. Con uno basta para partir, después sumas más.",
+  starting_point: "Cuéntame quién eres y en qué momento de tu carrera estás.",
+  objectives: "Iniciemos tu búsqueda laboral. Define tus prioridades para que Coffeecito te ayude a enfocar tu proceso.",
   google: "Partamos con lo más fácil: agrega a la persona que te invitó a Coffeecito. Después suma 2 o 3 contactos más que quieras tener presentes en tu búsqueda.",
   contacts: "Este es tu tablero: acá vive tu red. Arrastra tu contacto a 'Contactado' y mira cómo funciona.",
   success: '¡Eso! Así se mueve tu red. Tu networking ya partió 🎉 Aprieta "Empezar" y sigamos con los próximos pasos.'
 };
-const guidedSteps = ["objectives", "google", "contacts"] as const;
-const stepNames = ["Tu objetivo", "Carga tu red", "Tu tablero"];
+const guidedSteps = ["starting_point", "objectives", "google", "contacts"] as const;
+const stepNames = ["Tu perfil", "Tu búsqueda", "Carga tu red", "Tu tablero"];
 
 export function OnboardingRoutePage({ routeId }: { routeId: OnboardingRouteId }) {
   return <AuthGate>{routeId === "intro" ? <OnboardingProvider><OnboardingRouteContent routeId={routeId} /></OnboardingProvider>
@@ -42,11 +45,12 @@ function OnboardingRouteContent({ routeId }: { routeId: OnboardingRouteId }) {
   if (onboarding.loading || !onboarding.routeReady) return <main className="app-shell onboarding-guided"><ViewSkeleton kind="list" rows={3} label="Tutorial" /></main>;
   if (routeId === "intro") return <OnboardingIntro />;
   const step = currentOnboardingStep(routeId);
+  if (step === "starting_point") return <OnboardingProfileStep />;
   return step === "objectives" ? <OnboardingObjectiveStep /> : <OnboardingNetworkStep key={step} step={step === "google" ? "google" : "contacts"} />;
 }
 
 export function OnboardingFrame({ step, children, ready, busy = false, message, onNext }: {
-  step: "objectives" | "google" | "contacts"; children: ReactNode; ready: boolean; busy?: boolean; message: string; onNext: () => void;
+  step: (typeof guidedSteps)[number]; children: ReactNode; ready: boolean; busy?: boolean; message: string; onNext: () => void;
 }) {
   const onboarding = useOnboarding();
   const index = guidedSteps.indexOf(step);
@@ -55,7 +59,7 @@ export function OnboardingFrame({ step, children, ready, busy = false, message, 
     <div className="shell-top-region onboarding-guided-top">
         <ShellHeader linkedBrand={false} />
         <div className="onboarding-tracker">
-          <strong>Paso {index + 1} de 3 · {stepNames[index]}</strong>
+          <strong>Paso {index + 1} de {guidedSteps.length} · {stepNames[index]}</strong>
           <ol aria-label="Avance del tour">{stepNames.map((name, position) => <li key={name} aria-label={name} aria-current={position === index ? "step" : undefined} className={position < index ? "complete" : position === index ? "current" : "pending"} />)}</ol>
           <Button tone="ghost" disabled={disabled} icon="arrowRight" onClick={() => void onboarding.skip()}>Saltar el tour</Button>
         </div>
@@ -66,34 +70,61 @@ export function OnboardingFrame({ step, children, ready, busy = false, message, 
       <OnboardingError />
     </div>
     <nav className="onboarding-bottom-navigation" aria-label="Navegación del tour">
-      <div>{index > 0 ? <Button disabled={disabled} icon="arrowLeft" onClick={() => void onboarding.moveTo(guidedSteps[index - 1] as OnboardingStep)}>Anterior</Button> : null}</div>
-      <Button disabled={disabled || !ready} tone="primary" icon={index === 2 ? "check" : "arrowRight"} onClick={onNext}>
-        {disabled ? "Guardando..." : index === 2 ? "Empezar!" : "Siguiente"}
+      <div>{index > 0 ? <Button disabled={disabled} icon="arrowLeft" onClick={() => void onboarding.moveTo(guidedSteps[index - 1])}>Anterior</Button> : null}</div>
+      <Button disabled={disabled || !ready} tone="primary" icon={step === "contacts" ? "check" : "arrowRight"} onClick={onNext}>
+        {disabled ? "Guardando..." : step === "contacts" ? "Empezar!" : "Siguiente"}
       </Button>
     </nav>
   </main>;
 }
 
-function OnboardingObjectiveStep() {
+function OnboardingProfileStep() {
   const onboarding = useOnboarding();
   const fields = useRef<StartingPointFieldsHandle>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  async function next() {
+    if (saving || !profileReady) return;
+    setSaving(true);
+    try { if (await fields.current?.save()) await onboarding.moveTo("objectives"); }
+    finally { setSaving(false); }
+  }
+  return <OnboardingFrame step="starting_point" message={GUIDED_COPY.starting_point} ready={profileReady} busy={saving} onNext={() => void next()}>
+    <section className="panel onboarding-objective-content">
+      <StartingPointFields mode="onboarding" ref={fields} onReadyChange={setProfileReady} requireComplete showSaveAction={false} />
+    </section>
+  </OnboardingFrame>;
+}
+
+function OnboardingObjectiveStep() {
+  const onboarding = useOnboarding();
   const [cycleReady, setCycleReady] = useState(false);
   const [priorityReady, setPriorityReady] = useState(false);
   const [priorityBusy, setPriorityBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
   async function next() {
     if (saving || priorityBusy || !cycleReady || !priorityReady) return;
     setSaving(true);
-    try { if (await fields.current?.save()) await onboarding.moveTo("google"); }
-    finally { setSaving(false); }
+    setProfileError("");
+    try {
+      // Older sessions can resume at objectives before ever saving the profile.
+      const profile = await readCurrentUserStartingPoint();
+      if (Object.keys(validateStartingPoint(profile)).length) {
+        setProfileError("Vuelve al paso anterior para completar tu perfil.");
+        return;
+      }
+      await onboarding.moveTo("google");
+    } catch {
+      setProfileError("No pudimos verificar tu perfil. Vuelve a intentarlo.");
+    } finally { setSaving(false); }
   }
-  return <OnboardingFrame step="objectives" message={GUIDED_COPY.objectives} ready={profileReady && cycleReady && priorityReady} busy={saving || priorityBusy} onNext={() => void next()}>
-    <section className="panel onboarding-objective-content">
-      <StartingPointFields mode="onboarding" ref={fields} onReadyChange={setProfileReady} requireComplete showSaveAction={false} />
+  return <OnboardingFrame step="objectives" message={GUIDED_COPY.objectives} ready={cycleReady && priorityReady} busy={saving || priorityBusy} onNext={() => void next()}>
+    <section className="panel onboarding-objective-content onboarding-search">
       <NetworkingCyclePanel title="Tu objetivo" mode="onboarding" onReadyChange={setCycleReady} onCycleChange={() => setRevision(v => v + 1)} />
-      {cycleReady ? <OnboardingPriorities key={revision} onReadyChange={setPriorityReady} onBusyChange={setPriorityBusy} /> : <ViewSkeleton kind="chips" rows={3} label="Prioridades" />}
+      <OnboardingPriorities key={cycleReady ? revision : "inactive"} enabled={cycleReady} onReadyChange={setPriorityReady} onBusyChange={setPriorityBusy} />
+      {profileError && <p className="form-error" role="alert">{profileError}</p>}
     </section>
   </OnboardingFrame>;
 }

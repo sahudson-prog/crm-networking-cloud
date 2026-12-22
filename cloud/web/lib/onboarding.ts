@@ -12,6 +12,7 @@ export const ONBOARDING_STEPS = [
 
 export const ONBOARDING_FLOW = [
   { id: "intro", path: "/onboarding" },
+  { id: "starting_point", path: "/onboarding/punto-de-partida" },
   { id: "objectives", path: "/onboarding/objetivos" },
   { id: "google", path: "/onboarding/google" },
   { id: "contacts", path: "/onboarding/contactos" }
@@ -20,7 +21,7 @@ export const ONBOARDING_FLOW = [
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export type OnboardingRouteId = OnboardingStep | "intro";
 export function currentOnboardingStep(step: OnboardingStep): OnboardingStep {
-  return step === "starting_point" ? "objectives" : step === "contact" || step === "final" ? "contacts" : step;
+  return step === "contact" || step === "final" ? "contacts" : step;
 }
 export type OnboardingStatus = "not_started" | "in_progress" | "dismissed" | "completed";
 
@@ -88,7 +89,7 @@ export function isProductOnboardingComplete(state: ProductOnboardingState) {
 }
 
 export function requiredOnboardingRoute(state: ProductOnboardingState): OnboardingRouteId {
-  return state.status === "in_progress" ? currentOnboardingStep(state.lastStep ?? "objectives") : "intro";
+  return state.status === "in_progress" ? currentOnboardingStep(state.lastStep ?? "starting_point") : "intro";
 }
 
 export function isOnboardingReplayAllowed(
@@ -123,7 +124,7 @@ export function canMoveOnboardingToStep(current: OnboardingStep, next: Onboardin
   if (current === next) return true;
   const transitions: Record<OnboardingStep, readonly OnboardingStep[]> = {
     starting_point: ["objectives"],
-    objectives: ["google"],
+    objectives: ["starting_point", "google"],
     google: ["objectives", "contacts"],
     contacts: ["google"],
     contact: ["contacts", "final"],
@@ -141,7 +142,7 @@ export function beginOnboarding(_state: ProductOnboardingState): ProductOnboardi
     version: 1,
     status: "in_progress",
     introSeen: true,
-    lastStep: "objectives"
+    lastStep: "starting_point"
   };
 }
 
@@ -182,7 +183,6 @@ export function onboardingRouteFor(routeId: OnboardingRouteId) {
 }
 
 export function onboardingRouteIdFromPathname(pathname: string): OnboardingRouteId | null {
-  if (pathname === "/onboarding/punto-de-partida") return "objectives";
   if (pathname === "/onboarding/contacto" || pathname === "/onboarding/final") return "contacts";
   return ONBOARDING_FLOW.find((entry) => entry.path === pathname)?.id ?? null;
 }

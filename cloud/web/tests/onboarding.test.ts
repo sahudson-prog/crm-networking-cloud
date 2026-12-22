@@ -84,7 +84,7 @@ test("solo completed admite producto y los estados incompletos tienen ruta oblig
   assert.equal(requiredOnboardingRoute(notStarted), "intro");
   assert.equal(requiredOnboardingRoute(dismissed), "intro");
   assert.equal(requiredOnboardingRoute(inProgress), "contacts");
-  assert.equal(requiredOnboardingRoute({ ...inProgress, lastStep: undefined }), "objectives");
+  assert.equal(requiredOnboardingRoute({ ...inProgress, lastStep: undefined }), "starting_point");
   assert.equal(isOnboardingRouteAdmitted(notStarted, { active: false, replay: false }, "intro"), true);
   assert.equal(isOnboardingRouteAdmitted(dismissed, { active: false, replay: false }, "intro"), true);
   assert.equal(isProductOnboardingComplete(completed), true);
@@ -93,11 +93,11 @@ test("solo completed admite producto y los estados incompletos tienen ruta oblig
   assert.equal(isOnboardingRouteAdmitted(completed, { active: false, replay: false }, "final"), false);
 });
 
-test("Empecemos inicia en Tu objetivo, compatible con el payload v1", () => {
+test("Empecemos inicia en Tu perfil, compatible con el payload v1", () => {
  const started = beginOnboarding(INITIAL_ONBOARDING_STATE);
- assert.deepEqual(started,{version:1,status:"in_progress",introSeen:true,lastStep:"objectives"});
- assert.equal(onboardingRouteFor(started.lastStep),"/onboarding/objetivos");
- assert.equal(onboardingRouteFor("starting_point"),"/onboarding/objetivos");
+ assert.deepEqual(started,{version:1,status:"in_progress",introSeen:true,lastStep:"starting_point"});
+ assert.equal(onboardingRouteFor(started.lastStep),"/onboarding/punto-de-partida");
+ assert.equal(onboardingRouteFor("starting_point"),"/onboarding/punto-de-partida");
 });
 
 test("una ruta guiada solo se admite cuando coincide con lastStep", () => {
@@ -125,18 +125,19 @@ test("replay solo es válido para completed y no cambia su estado persistente", 
 });
 
 test("transiciones consecutivas y aliases legacy sin saltar etapas", () => {
- for (const [a,b,allowed] of [["objectives","google",true],["google","contacts",true],["contacts","google",true],["objectives","contacts",false],["starting_point","contacts",false],["contact","google",true]] as const)
+ for (const [a,b,allowed] of [["starting_point","objectives",true],["objectives","starting_point",true],["starting_point","google",false],["objectives","google",true],["google","contacts",true],["contacts","google",true],["objectives","contacts",false],["starting_point","contacts",false],["contact","google",true]] as const)
  assert.equal(canMoveOnboardingToStep(a,b),allowed);
 });
 
-test("tres pasos guiados y rutas legacy conservadas como aliases", () => {
- assert.deepEqual(ONBOARDING_FLOW.map(s=>s.id),["intro","objectives","google","contacts"]);
- assert.deepEqual(onboardingRouteNavigation("objectives"),{back:"intro",next:"google"});
+test("cuatro pasos guiados y rutas legacy conservadas como aliases", () => {
+ assert.deepEqual(ONBOARDING_FLOW.map(s=>s.id),["intro","starting_point","objectives","google","contacts"]);
+ assert.deepEqual(onboardingRouteNavigation("starting_point"),{back:"intro",next:"objectives"});
+ assert.deepEqual(onboardingRouteNavigation("objectives"),{back:"starting_point",next:"google"});
  assert.deepEqual(onboardingRouteNavigation("google"),{back:"objectives",next:"contacts"});
  assert.deepEqual(onboardingRouteNavigation("contacts"),{back:"google",next:null});
  for(const legacy of ["starting_point","contact","final"] as const) {
  const state={...beginOnboarding(INITIAL_ONBOARDING_STATE),lastStep:legacy};
- assert.equal(requiredOnboardingRoute(state),legacy==="starting_point"?"objectives":"contacts");
+ assert.equal(requiredOnboardingRoute(state),legacy==="starting_point"?"starting_point":"contacts");
  }
  assert.ok(ONBOARDING_STEPS.includes("final"));
 });
@@ -295,10 +296,15 @@ test("pasos componen los bloques reales sin páginas paralelas", () => {
  assert.match(source("../components/ContactTable.tsx"),/!workspace && !tutorial/);
 });
 
-test("perfil y ciclo se reúnen en paso 1; guardar antes de avanzar", () => {
+test("el perfil se guarda antes de la búsqueda y las prioridades esperan al proceso", () => {
  const page=source("../components/OnboardingRoutePage.tsx");
- assert.match(page,/fields.current\?\.save\(\)[\s\S]*onboarding.moveTo\("google"\)/);
- assert.match(page,/profileReady && cycleReady && priorityReady/);
+ assert.match(page,/fields.current\?\.save\(\)[\s\S]*onboarding.moveTo\("objectives"\)/);
+ assert.match(page,/cycleReady && priorityReady/);
+ assert.match(page,/enabled=\{cycleReady\}/);
+ assert.match(page,/validateStartingPoint\(profile\)[\s\S]*onboarding.moveTo\("google"\)/);
+ assert.doesNotMatch(page.split("function OnboardingProfileStep")[1].split("function OnboardingObjectiveStep")[0], /NetworkingCyclePanel|OnboardingPriorities/);
+ assert.match(source("../components/OnboardingPriorities.tsx"), /disabled=\{!enabled \|\| busy/);
+ assert.match(source("../components/NetworkingCyclePanel.tsx"), /mode !== "onboarding" && <>\s*<article className="networking-plan is-unavailable"/);
  assert.match(page,/<NetworkingCyclePanel title="Tu objetivo"/);
 });
 
@@ -413,7 +419,7 @@ test("Coach explicativo y navegación exterior única", () => {
  const page=source("../components/OnboardingRoutePage.tsx");
  assert.match(page,/<CoachModule mode="onboarding"><p>\{message\}<\/p><\/CoachModule>/);
  assert.match(page,/<nav className="onboarding-bottom-navigation"/);
- assert.match(page,/Paso \{index \+ 1\} de 3/);
+ assert.match(page,/Paso \{index \+ 1\} de \{guidedSteps.length\}/);
  assert.match(page,/Empezar!/);
 });
 
@@ -541,7 +547,8 @@ test("persistencia usa una clave versionada y un wrapper dedicado", () => {
 test("copy nuevo exacto, intro conservada y sin fecha duplicada", () => {
  const route=source("../components/OnboardingRoutePage.tsx");
  for(const text of [
- "Cuéntame quién eres y qué buscas: tu nombre, en qué punto está tu carrera hoy, y crea tu primer objetivo con los cafés:",
+ "Cuéntame quién eres y en qué momento de tu carrera estás.",
+ "Iniciemos tu búsqueda laboral. Define tus prioridades para que Coffeecito te ayude a enfocar tu proceso.",
  "Partamos con lo más fácil: agrega a la persona que te invitó a Coffeecito.",
  "Este es tu tablero: acá vive tu red. Arrastra tu contacto a 'Contactado' y mira cómo funciona.",
  '¡Eso! Así se mueve tu red. Tu networking ya partió 🎉 Aprieta "Empezar" y sigamos con los próximos pasos.'

@@ -166,7 +166,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
   async function start() {
     if (isOnboardingReplayAllowed(state, session)) {
-      router.push(onboardingRouteFor("objectives"));
+      router.push(onboardingRouteFor("starting_point"));
       return;
     }
 
@@ -187,7 +187,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
   async function moveTo(step: OnboardingStep) {
     if (!isOnboardingReplayAllowed(state, session)) {
-      const currentStep = state.status === "in_progress" ? state.lastStep ?? "objectives" : null;
+      const currentStep = state.status === "in_progress" ? state.lastStep ?? "starting_point" : null;
       if (!currentStep || !canMoveOnboardingToStep(currentStep, step)) {
         setError("No pudimos continuar desde este paso.");
         return;
@@ -218,7 +218,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
     const replayAllowed = isOnboardingReplayAllowed(state, session);
     if (!replayAllowed) {
-      if (state.status !== "in_progress" || (!skipped && (currentOnboardingStep(state.lastStep ?? "objectives") !== "contacts" || !state.boardExerciseCompleted))) {
+      if (state.status !== "in_progress" || (!skipped && (currentOnboardingStep(state.lastStep ?? "starting_point") !== "contacts" || !state.boardExerciseCompleted))) {
         setError("Completa los pasos anteriores antes de finalizar la guía.");
         completionPending.current = false;
         setCompleting(false);

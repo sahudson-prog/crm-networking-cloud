@@ -31,6 +31,9 @@
 .onboarding-guided .coach-module { margin: 0; padding-top: 0; }
 .onboarding-guided .coach-onboarding-bubble { padding: 18px 20px; }
 .onboarding-objective-content { display: flex; flex-direction: column; gap: 28px; padding: 24px; }
+.onboarding-search .networking-plan-grid { grid-template-columns: minmax(0, 1fr); }
+.onboarding-search .networking-plan > p { margin: 0; }
+.onboarding-search .networking-plan-actions { margin-top: 0; }
 .onboarding-objective-content .networking-cycle-panel > .panel-header { margin-bottom: 16px; }
 .onboarding-guided .field input, .onboarding-guided .field select { background: var(--crm-surface); border: 1px solid var(--crm-border-strong); border-radius: var(--crm-radius-sm); min-height: 42px; padding: 9px 12px; color: var(--crm-text); width: 100%; }
 .onboarding-guided input:focus-visible, .onboarding-guided select:focus-visible { outline: 2px solid var(--brand-coffee); outline-offset: 2px; }
@@ -45,6 +48,11 @@
 .onboarding-priority-chip[aria-pressed=true] { background: var(--brand-coffee); border-color: var(--brand-coffee); color: var(--brand-warm-white); }
 .onboarding-priority-options .onboarding-priority-add { background: transparent; color: var(--crm-muted); border-style: dashed; transform: none; }
 .onboarding-priority-chip:focus-visible, .onboarding-priority-options .onboarding-priority-add:focus-visible { outline: 2px solid var(--crm-primary); outline-offset: 3px; }
+.onboarding-guided-body > .panel.onboarding-search { padding: 12px; gap: 12px; }
+.onboarding-search .networking-cycle-panel > .panel-header,
+.onboarding-search .onboarding-priorities > .panel-header { margin-bottom: 8px; }
+.onboarding-search .onboarding-priorities { padding-top: 10px; }
+.onboarding-search .onboarding-priority-group { margin-block: 8px 0; }
 @media (hover: hover) {
   .onboarding-priority-chip:not(:disabled):hover { border-color: var(--brand-coffee); box-shadow: var(--shell-hover-glow); }
   .onboarding-priority-chip[aria-pressed=false]:not(:disabled):hover { background: var(--brand-cream); }
@@ -86,6 +94,9 @@
   .onboarding-priority-group h3 { margin: 4px 0 6px; }
   .onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { min-height: 38px; }
   .onboarding-guided-body > .panel { padding: 16px; }
+  .onboarding-search .onboarding-priority-group h3 { margin: 0; }
+  .onboarding-search .onboarding-priority-options { gap: 6px; }
+  .onboarding-search .onboarding-priority-options > button { padding-inline: 9px; min-height: 34px; }
   .onboarding-contacts-board .contacts-status-board { grid-template-columns: repeat(5, 200px); overflow-x: auto; max-width: 100%; }
   .onboarding-contacts-list .contacts-import-actions { gap: 8px; }
   .onboarding-contacts-list .contacts-import-actions .meta { grid-column: 1 / -1; }
