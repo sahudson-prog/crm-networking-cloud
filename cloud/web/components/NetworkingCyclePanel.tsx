@@ -27,7 +27,7 @@ const futurePlans: Array<{ code: FutureNetworkingPlan; label: string }> = [
   { code: "PERSONAL_BRAND", label: "Posicionamiento o marca personal" }
 ];
 
-export type EditCycle = (original: NetworkingCycle, changes: Pick<NetworkingCycle, "cycle_name" | "started_on" | "started_at">) => Promise<void>;
+export type EditCycle = (original: NetworkingCycle, name: string) => Promise<void>;
 
 export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange, onLoadingChange, title = "Mi objetivo", className = "", mode = "standard" }: {
   onEditCycle?: EditCycle;
@@ -99,7 +99,7 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
     try { cycleStartFromDate(start, startZone, lowerStart); return ""; }
     catch (cause) { return cause instanceof Error ? cause.message : "Selecciona una fecha válida."; }
   };
-  const startDateError = startFieldError || validateStart();
+  const startDateError = editing ? "" : startFieldError || validateStart();
   const endCandidates = candidatesFor(end, timezone);
   const validateEnd = () => cycleDateError(end, timezone, { choice: endChoice || undefined,
     minimum: active?.started_at, exclusiveMinimum: true, minimumMessage: "El fin debe ser posterior al inicio del proceso." });
@@ -121,7 +121,7 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
     const version = ++policyVersion.current;
     setEditing(original);
     setPolicy(null);
-    void readHistoryPolicy(zone).then(value => {
+    if (!original) void readHistoryPolicy(zone).then(value => {
       if (version === policyVersion.current) setPolicy(value);
     }).catch(cause => {
       if (version === policyVersion.current) setError(messageFor(cause));
@@ -206,27 +206,23 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
 
   async function saveProcess() {
     if (startPending.current || working || stale || !name.trim() || nameError) return;
-    const invalid = validateStart();
-    if (invalid || !policy) { setStartFieldError(invalid || "Espera a que se cargue el límite vigente."); return; }
+    const invalid = editing ? "" : validateStart();
+    if (!editing && (invalid || !policy)) { setStartFieldError(invalid || "Espera a que se cargue el límite vigente."); return; }
     startPending.current = true;
     setWorking(true);
     setError("");
     setStartFieldError("");
     try {
-      const resolvedStart = cycleStartFromDate(start, startZone, lowerStart);
       if (editing) {
-        if (!onEditCycle) return;
+        if (!onEditCycle || name.trim() === editing.cycle_name) return;
         if (!editing.started_at || active?.id !== editing.id || active.started_at !== editing.started_at
           || active.cycle_name !== editing.cycle_name || active.timezone_name !== editing.timezone_name) {
           setError("El proceso cambió. Cierra y vuelve a abrir el diálogo.");
           return;
         }
-        const originalDay = cycleDay(editing.started_at, startZone).date;
-        await onEditCycle(editing, {
-          cycle_name: name.trim(), started_on: start,
-          started_at: start === originalDay ? editing.started_at : resolvedStart.startedAt
-        });
+        await onEditCycle(editing, name.trim());
       } else {
+        const resolvedStart = cycleStartFromDate(start, startZone, lowerStart);
         await startNetworkingCycle({
           requestId: requestId.current, name, localStart: resolvedStart.localStart,
           repeatedTimeChoice: resolvedStart.repeatedTimeChoice,
@@ -401,7 +397,7 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
             <Button icon="close" square aria-label="Cerrar diálogo" disabled={working} onClick={() => createDialog.current?.close()} />
           </header>
           <p>{editing
-            ? onEditCycle ? "Actualiza el nombre o la fecha de inicio de tu búsqueda laboral." : "Vista previa de DEV. La edición aún no se puede guardar."
+            ? onEditCycle ? "Actualiza el nombre de tu búsqueda laboral." : "Vista previa de DEV. El cambio de nombre aún no se puede guardar."
             : needsConfiguration
             ? "Este proceso conserva tus Prioridades. Su fecha de inicio aún es desconocida."
             : "Define el inicio de tu búsqueda laboral."}</p>
@@ -410,19 +406,25 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
               <input maxLength={120} aria-invalid={Boolean(nameError)} disabled={working} value={name} onChange={(event) => setName(event.target.value)} />
             </label>
             {nameError && <small className="form-error" role="alert">{nameError}</small>}
-            <label className="field"><span>Fecha de inicio</span>
-              <input type="date" disabled={working} min={startMinimum}
-                max={localDateTimeValue(new Date(), startZone).slice(0, 10)} value={start}
-                aria-invalid={Boolean(startDateError)}
-                aria-describedby={[previousClosedAt ? "start-boundary-help" : "", startDateError ? "start-boundary-error" : ""].filter(Boolean).join(" ") || undefined}
-                onChange={(event) => { setStart(event.target.value); setStartFieldError(""); }} />
-            </label>
-            {policy ? <small>{needsConfiguration ? `La importación histórica tiene un máximo de ${policy.max_months} meses.` : `Puedes elegir una fecha de hasta ${policy.max_months} meses atrás.`}</small> : <ViewSkeleton kind="inline" label="Límite de fecha" />}
-            {needsConfiguration ? <small>Este proceso existente admite su inicio real, aunque sea anterior al límite de importación.</small> : null}
-            {previousClosedAt ? <small id="start-boundary-help">Cierre anterior: {formatDate(previousClosedAt, startZone)}.
-              Puedes iniciar otro proceso el mismo día; su inicio respetará el cierre anterior.</small> : null}
-            {startDateError ? <small className="form-error" id="start-boundary-error" role="alert">{startDateError}</small> : null}
-            <small>Zona horaria: {startZone}. Puedes indicar un inicio anterior a tu uso de Coffeecito.</small>
+            {editing ? (
+              <label className="field"><span>Fecha de inicio</span>
+                <input type="text" readOnly value={formatDate(editing.started_at, startZone)} />
+              </label>
+            ) : <>
+              <label className="field"><span>Fecha de inicio</span>
+                <input type="date" disabled={working} min={startMinimum}
+                  max={localDateTimeValue(new Date(), startZone).slice(0, 10)} value={start}
+                  aria-invalid={Boolean(startDateError)}
+                  aria-describedby={[previousClosedAt ? "start-boundary-help" : "", startDateError ? "start-boundary-error" : ""].filter(Boolean).join(" ") || undefined}
+                  onChange={(event) => { setStart(event.target.value); setStartFieldError(""); }} />
+              </label>
+              {policy ? <small>{needsConfiguration ? `La importación histórica tiene un máximo de ${policy.max_months} meses.` : `Puedes elegir una fecha de hasta ${policy.max_months} meses atrás.`}</small> : <ViewSkeleton kind="inline" label="Límite de fecha" />}
+              {needsConfiguration ? <small>Este proceso existente admite su inicio real, aunque sea anterior al límite de importación.</small> : null}
+              {previousClosedAt ? <small id="start-boundary-help">Cierre anterior: {formatDate(previousClosedAt, startZone)}.
+                Puedes iniciar otro proceso el mismo día; su inicio respetará el cierre anterior.</small> : null}
+              {startDateError ? <small className="form-error" id="start-boundary-error" role="alert">{startDateError}</small> : null}
+              <small>Zona horaria: {startZone}. Puedes indicar un inicio anterior a tu uso de Coffeecito.</small>
+            </>}
             {!editing && !needsConfiguration && hasHistory ? (
               <div className="networking-cycle-options">
                 <label><input type="checkbox" checked={resetStatus} disabled={working}
@@ -436,7 +438,8 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           <footer className="modal-actions">
             <Button disabled={working} onClick={() => createDialog.current?.close()}>Cancelar</Button>
-            <Button disabled={working || stale || !policy || Boolean(startDateError) || !name.trim() || Boolean(nameError) || Boolean(editing && !onEditCycle)} tone="primary" onClick={() => void saveProcess()}>
+            <Button disabled={working || stale || !name.trim() || Boolean(nameError)
+              || (editing ? !onEditCycle || name.trim() === editing.cycle_name : !policy || Boolean(startDateError))} tone="primary" onClick={() => void saveProcess()}>
               {working ? "Guardando..." : editing ? "Guardar" : needsConfiguration ? "Completar proceso" : "Comenzar proceso"}
             </Button>
           </footer>
@@ -500,6 +503,7 @@ function messageFor(cause: unknown) {
   if (message.includes("cycle_request_conflict")) return "El intento de cierre tiene datos distintos a los ya registrados. Recarga la página antes de continuar.";
   if (message.includes("networking_cycle_date_overlap")) return "El período se superpone con otro ciclo.";
   if (message.includes("cycle_end_invalid")) return "El fin debe ser posterior al inicio y no puede estar en el futuro.";
+  if (message.includes("cycle_name_invalid")) return "Escribe un nombre de hasta 120 caracteres.";
   if (message.includes("cycle_start_invalid")) return "El inicio no puede estar en el futuro.";
   if (message.includes("cycle_start_outside_policy")) return "El inicio supera el límite vigente o está en el futuro. Vuelve a abrir el formulario para actualizar el límite.";
   reportReadFailure("networkingCycle.ui", cause);

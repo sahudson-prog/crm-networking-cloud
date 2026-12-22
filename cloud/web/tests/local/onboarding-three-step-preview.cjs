@@ -59,10 +59,10 @@ write('coachRuleTriggers.ts', `export async function triggerCoachRuleReviewForCo
 write('googleSyncAuthorization.ts', `export async function readGoogleOAuthOperationEligibility(){return false;}`);
 write('supabaseClient.ts', `export const supabase=null;export const supabaseConfigError='Synthetic preview only';`);
 write('entry.tsx', `import React from 'react';import {createRoot} from 'react-dom/client';import {Router,usePathname} from './navigation';import OnboardingLayout from ${imp('app/onboarding/layout.tsx')};import {OnboardingRoutePage} from ${imp('components/OnboardingRoutePage.tsx')};import {OnboardingProvider} from ${imp('components/OnboardingProvider.tsx')};import {ObjectivesPage} from ${imp('components/ObjectivesPage.tsx')};import {ShellChrome} from ${imp('components/ShellChrome.tsx')};import {NetworkingCyclePanel} from ${imp('components/NetworkingCyclePanel.tsx')};import {StartingPointFields} from ${imp('components/StartingPointFields.tsx')};import {onboardingRouteIdFromPathname} from ${imp('lib/onboarding.ts')};import {read,write} from './db';
-async function editCycle(original, changes) {
+async function editCycle(original, name) {
  const cycles=read('cycles',[]);
  if(new URLSearchParams(location.search).has('fail-edit')||!cycles.some(row=>row.id===original.id&&row.status==='active'&&row.started_at===original.started_at&&row.cycle_name===original.cycle_name))throw Error('networking_context_stale');
- write('cycles',cycles.map(row=>row.id===original.id?{...row,...changes}:row));
+ write('cycles',cycles.map(row=>row.id===original.id?{...row,cycle_name:name}:row));
 }
 function App(){const path=usePathname();const surface=new URLSearchParams(location.search).get('surface');if(surface==='objectives'||surface==='account')return <OnboardingProvider><ShellChrome>{surface==='objectives'?<ObjectivesPage showOpportunities={false} onEditCycle={editCycle}/>:<section className="panel"><StartingPointFields mode="account"/><NetworkingCyclePanel title="Mis objetivos"/></section>}</ShellChrome></OnboardingProvider>;return path==='/'?<main><h1>Inicio sintético</h1><p>Tour terminado. No se enviaron datos.</p></main>:<OnboardingLayout><OnboardingRoutePage key={path} routeId={onboardingRouteIdFromPathname(path)||'intro'}/></OnboardingLayout>;}createRoot(document.getElementById('root')).render(<Router><App/></Router>);`);
 
