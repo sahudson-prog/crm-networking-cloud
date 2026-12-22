@@ -199,8 +199,19 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
     "Coffeecito te sugiere los próximos contactos y te avisa los compromisos y acciones pendientes.",
     "Coffeecito se ocupa de ordenar y de llegar al objetivo. Tú, de los cafés y la conversación."
   ]);
-  assert.ok(slidesSource.includes("slides.map(({ title, description })"));
-  assert.match(slidesSource, /<h2>\{title\}<\/h2>\s*<div className="onboarding-intro-art" aria-hidden="true" \/>\s*<p>\{description\}<\/p>/);
+  const scenes = Array.from(slidesSource.matchAll(/src: "(\/onboarding\/[^"]+\.svg)",\s+alt: "([^"]+)"/g));
+  assert.deepEqual(scenes.map(([, path]) => path), [
+    "/onboarding/01-contactos.svg", "/onboarding/02-historia.svg",
+    "/onboarding/03-planificar.svg", "/onboarding/04-oportunidades.svg"
+  ]);
+  for (const [, path] of scenes) {
+    const scene = source('../public' + path);
+    assert.match(scene, /viewBox="0 0 930 570"/);
+    assert.match(scene, /prefers-reduced-motion:\s*reduce[\s\S]*animation-play-state:paused/);
+    assert.doesNotMatch(scene, /<script\b|<foreignObject\b/i);
+  }
+  assert.match(slidesSource, /<h2>\{title\}<\/h2>\s*<div className="onboarding-intro-art">\s*\{index === activeIndex && \(\s*<Image src=\{src\} alt=\{alt\}[^>]*unoptimized[\s\S]*?<p>\{description\}<\/p>/);
+  assert.match(styles, /\.onboarding-intro-art img \{[^}]*object-fit: contain/);
   assert.ok(slidesSource.includes("activeIndex < slides.length - 1"));
   assert.match(slidesSource, /pagination=\{\{ type: "progressbar" \}\}/);
   assert.match(slidesSource, />\s*Anterior\s*</);

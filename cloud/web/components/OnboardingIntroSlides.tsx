@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRef, useState } from "react";
 import type { Swiper as SwiperInstance } from "swiper";
 import { A11y, Keyboard, Pagination } from "swiper/modules";
@@ -8,18 +9,26 @@ import { Button } from "./ui/Button";
 
 const slides = [
   {
+    src: "/onboarding/01-contactos.svg",
+    alt: "La tarjeta de Sol pasa de Pendiente a Contactado en el tablero.",
     title: "Tus contactos, en un tablero.",
     description: "Importa tus contactos y gestiónalos como tarjetas, según el estado de la conversación."
   },
   {
+    src: "/onboarding/02-historia.svg",
+    alt: "Dos mensajes en la ficha de Sol dan paso a un café agendado para mañana a las 15:00.",
     title: "Cada conversación y café, anotado en el historial del contacto.",
     description: "Qué conversaron, qué te ofreció, qué quedaron de verse. No se te pierde nada."
   },
   {
+    src: "/onboarding/03-planificar.svg",
+    alt: "Al crear una cita en el calendario externo, Sol aparece en Mi semana y faltan dos cafés para la meta.",
     title: "Planifica tus próximos cafés con propósito.",
     description: "Coffeecito te sugiere los próximos contactos y te avisa los compromisos y acciones pendientes."
   },
   {
+    src: "/onboarding/04-oportunidades.svg",
+    alt: "La oportunidad de Líder de TI avanza de Identificadas a Oferta recibida.",
     title: "Registra tus oportunidades, etapa por etapa.",
     description: "Coffeecito se ocupa de ordenar y de llegar al objetivo. Tú, de los cafés y la conversación."
   }
@@ -53,11 +62,15 @@ export function OnboardingIntroSlides({ onExit, onStart }: { onExit?: () => void
           slidesPerView={1}
           speed={420}
         >
-          {slides.map(({ title, description }) => (
+          {slides.map(({ title, description, src, alt }, index) => (
             <SwiperSlide key={title}>
               <article className="onboarding-intro-slide">
                 <h2>{title}</h2>
-                <div className="onboarding-intro-art" aria-hidden="true" />
+                <div className="onboarding-intro-art">
+                  {index === activeIndex && (
+                    <Image src={src} alt={alt} fill unoptimized loading="eager" draggable={false} />
+                  )}
+                </div>
                 <p>{description}</p>
               </article>
             </SwiperSlide>
