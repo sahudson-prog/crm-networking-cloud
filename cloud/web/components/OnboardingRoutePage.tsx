@@ -64,13 +64,13 @@ export function OnboardingFrame({ step, children, ready, busy = false, message, 
       <CoachModule mode="onboarding"><p>{message}</p></CoachModule>
       {children}
       <OnboardingError />
-      <nav className="onboarding-bottom-navigation" aria-label="Navegación del tour">
-        <div>{index > 0 ? <Button disabled={disabled} icon="arrowLeft" onClick={() => void onboarding.moveTo(guidedSteps[index - 1] as OnboardingStep)}>Anterior</Button> : null}</div>
-        <Button disabled={disabled || !ready} tone="primary" icon={index === 2 ? "check" : "arrowRight"} onClick={onNext}>
-          {disabled ? "Guardando..." : index === 2 ? "Empezar!" : "Siguiente"}
-        </Button>
-      </nav>
     </div>
+    <nav className="onboarding-bottom-navigation" aria-label="Navegación del tour">
+      <div>{index > 0 ? <Button disabled={disabled} icon="arrowLeft" onClick={() => void onboarding.moveTo(guidedSteps[index - 1] as OnboardingStep)}>Anterior</Button> : null}</div>
+      <Button disabled={disabled || !ready} tone="primary" icon={index === 2 ? "check" : "arrowRight"} onClick={onNext}>
+        {disabled ? "Guardando..." : index === 2 ? "Empezar!" : "Siguiente"}
+      </Button>
+    </nav>
   </main>;
 }
 

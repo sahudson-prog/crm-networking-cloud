@@ -7279,7 +7279,7 @@ textarea::placeholder {
   position: relative;
   display: grid;
   width: 100%;
-  min-height: 540px;
+  min-height: clamp(300px, 75dvh, 540px);
   overflow: hidden;
   isolation: isolate;
 }
@@ -8579,6 +8579,7 @@ textarea::placeholder {
 
 @media (max-width: 920px) {
   .onboarding-intro-layout {
+    gap: 14px;
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -8587,6 +8588,8 @@ textarea::placeholder {
     gap: 22px;
     padding-top: 0;
   }
+
+  .onboarding-intro-slide { min-height: clamp(230px, 43dvh, 460px); }
 
   .onboarding-intro-copy {
     max-width: 720px;
@@ -8608,7 +8611,7 @@ textarea::placeholder {
 
   .onboarding-intro-shell {
     place-items: start stretch;
-    padding: 24px 18px;
+    padding: 12px 14px max(12px, env(safe-area-inset-bottom));
   }
 
   .onboarding-intro-background {
@@ -8618,64 +8621,26 @@ textarea::placeholder {
   }
 
   .onboarding-intro {
-    gap: 22px;
     margin: auto 0;
+    --onboarding-intro-body-size: .9375rem;
+    --onboarding-intro-title-size: clamp(1.25rem, 3dvh, 1.6875rem);
   }
 
-  .onboarding-intro-layout {
-    gap: 24px;
-  }
-
-  .onboarding-intro-editorial {
-    gap: 18px;
-  }
-
-  .onboarding-brand-lockup img {
-    width: 62px;
-  }
-
-  .onboarding-brand-lockup > span {
-    font-size: 27px;
-  }
-
-  .onboarding-intro-copy h1,
-  .onboarding-intro-slide-opening h2,
-  .onboarding-intro-slide-benefits-content > h2,
-  .onboarding-intro-slide-practice-content > h2 {
-    font-size: 27px;
-  }
-
-  .onboarding-intro-copy p {
-    font-size: 16px;
-  }
-
-  .onboarding-intro-slideshow {
-    width: 100%;
-    backdrop-filter: blur(3px);
-  }
-
-  .onboarding-intro-slide {
-    min-height: 500px;
-  }
-
-  .onboarding-intro-slide-content {
-    align-content: start;
-    padding: 38px 20px 26px;
-  }
-
-  .onboarding-intro-slide-opening {
-    gap: 22px;
-  }
-
-  .onboarding-intro-benefits {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .onboarding-intro-benefits {
-    gap: 18px;
-  }
+  .onboarding-intro-editorial, .onboarding-intro-copy { gap: 8px; }
+  .onboarding-brand-lockup img { width: 44px; }
+  .onboarding-brand-lockup > span { font-size: 24px; }
+  .onboarding-intro-copy p { font-size: 1rem; line-height: 1.35; }
+  .onboarding-intro-slideshow { width: 100%; backdrop-filter: blur(3px); }
+  .onboarding-intro-slide-content { padding: 20px 14px 14px; }
+  .onboarding-intro-slide-opening,
+  .onboarding-intro-slide-benefits-content,
+  .onboarding-intro-slide-practice-content,
+  .onboarding-intro-benefits { gap: 10px; }
+  .onboarding-intro-slide p { line-height: 1.35; }
 
   .onboarding-intro-slide-navigation {
+    padding: 8px;
+    gap: 8px;
     align-items: stretch;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -9569,6 +9534,22 @@ code {
   .contact-import-dialog { padding: 16px; gap: 12px; }
   .contact-import-dialog > .modal-head h2 { font-size: 18px; }
   .contact-import-file { gap: 12px; }
+  .modal-card.contact-import-dialog:has(> .contact-methods) {
+    height: min(700px, calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))));
+    overflow-y: auto;
+  }
+  .contact-methods .contact-import-file { grid-template-rows: minmax(7rem, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+  .contact-methods .contact-import-instructions { scrollbar-gutter: auto; padding-bottom: 8px; }
+  .contact-methods .contact-import-help ol { margin-block: 8px; padding-left: 20px; }
+  .contact-methods .contact-import-help li + li { margin-top: 6px; }
+  .contact-methods .vcard-help-reference { white-space: normal; }
+  .contact-methods .contact-import-help .vcard-help-tabs > .button {
+    height: auto;
+    min-width: 0;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Producir: compact, horizontally scrollable contact rail. */
