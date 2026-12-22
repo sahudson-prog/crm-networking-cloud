@@ -179,7 +179,7 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
   const navigationEnd = slidesSource.indexOf("</div>\n      </div>\n      {onExit", navigationStart);
   const primaryNavigation = slidesSource.slice(navigationStart, navigationEnd);
 
-  assert.match(routeComponent, /<AuthGate>[\s\S]*routeId === "intro"[\s\S]*<OnboardingProvider>/);
+  assert.match(routeComponent, /routeId === "intro" \? <AuthGate><OnboardingProvider>/);
   assert.match(introSource, /onboarding-intro-shell/);
   assert.ok(introSource.includes("Así funciona Coffeecito."));
   assert.doesNotMatch(introSource, /Tus contactos, tus cafés y tus procesos de búsqueda/);
@@ -239,7 +239,8 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
 
 test("los pasos guiados usan AuthGate y Shell antes del contenido real", () => {
   const routeComponent = source("../components/OnboardingRoutePage.tsx");
-  assert.match(routeComponent, /<AuthGate>[\s\S]*<Shell>[\s\S]*<OnboardingRouteContent/);
+  assert.match(source("../app/onboarding/layout.tsx"), /<AuthGate><Shell>\{children\}<\/Shell><\/AuthGate>/);
+  assert.match(routeComponent, /<OnboardingRouteContent routeId=\{routeId\}/);
 
   const routes = [
     ["../app/onboarding/punto-de-partida/page.tsx", "starting_point"],
@@ -252,6 +253,15 @@ test("los pasos guiados usan AuthGate y Shell antes del contenido real", () => {
   for (const [path, routeId] of routes) {
     assert.match(source(path), new RegExp(`OnboardingRoutePage routeId="${routeId}"`));
   }
+});
+
+test("el tour bloquea acciones duplicadas, conserva la etiqueta y espera la confirmación", () => {
+  const page = source("../components/OnboardingRoutePage.tsx");
+  const provider = source("../components/OnboardingProvider.tsx");
+  assert.doesNotMatch(page, /Guardando/);
+  assert.match(page, /disabled=\{disabled \|\| !ready\} aria-busy=\{disabled\}/);
+  assert.match(page, /setTimeout\(.*setShowProgress\(true\), 400\)/);
+  assert.match(provider, /if \(movePending.current.*return;[\s\S]*if \(!\(await saveProgress\(nextState\)\)\) return;[\s\S]*startNavigation[\s\S]*router.push\(onboardingRouteFor\(step\)\)/);
 });
 
 test("el shell del tutorial no monta navegación ni utilidades privadas", () => {

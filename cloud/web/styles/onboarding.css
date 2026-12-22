@@ -60,7 +60,14 @@
 @media (prefers-reduced-motion: reduce) { .onboarding-priority-chip, .onboarding-priority-options .onboarding-priority-add { transition: none; } }
 .onboarding-bottom-navigation { display: flex; flex-wrap: wrap; padding-top: 8px; justify-content: space-between; gap: 16px; }
 .onboarding-bottom-navigation .primary { background: var(--brand-terracotta); border-color: var(--brand-terracotta); color: #21150f; font-weight: 700; }
-.onboarding-bottom-navigation .primary:disabled { opacity: .5; }
+.onboarding-bottom-navigation .primary:disabled { opacity: .72; }
+.onboarding-bottom-navigation .primary[aria-busy=true] { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-bottom-navigation .primary[data-progress=true] .icon {
+    animation: onboarding-progress 1s linear infinite;
+  }
+}
+@keyframes onboarding-progress { to { transform: rotate(1turn); } }
 .onboarding-contacts-list .contacts-header, .onboarding-contacts-board .contacts-header,
 .onboarding-contacts-list .contacts-bulk-bar { display: none; }
 .onboarding-contacts-list .contacts-status-toolbar { justify-content: flex-start; flex-wrap: wrap; }

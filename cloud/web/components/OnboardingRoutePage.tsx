@@ -16,7 +16,6 @@ import { NetworkingCyclePanel } from "./NetworkingCyclePanel";
 import { OnboardingPriorities } from "./OnboardingPriorities";
 import { OnboardingIntroSlides } from "./OnboardingIntroSlides";
 import { OnboardingProvider, useOnboarding } from "./OnboardingProvider";
-import { Shell } from "./Shell";
 import { ShellHeader } from "./ShellHeader";
 import { StartingPointFields, type StartingPointFieldsHandle } from "./StartingPointFields";
 import { Button } from "./ui/Button";
@@ -34,8 +33,8 @@ const guidedSteps = ["starting_point", "objectives", "google", "contacts"] as co
 const stepNames = ["Tu perfil", "Tu búsqueda", "Carga tu red", "Tu tablero"];
 
 export function OnboardingRoutePage({ routeId }: { routeId: OnboardingRouteId }) {
-  return <AuthGate>{routeId === "intro" ? <OnboardingProvider><OnboardingRouteContent routeId={routeId} /></OnboardingProvider>
-    : <Shell><OnboardingRouteContent routeId={routeId} /></Shell>}</AuthGate>;
+  const content = <OnboardingRouteContent routeId={routeId} />;
+  return routeId === "intro" ? <AuthGate><OnboardingProvider>{content}</OnboardingProvider></AuthGate> : content;
 }
 
 function OnboardingRouteContent({ routeId }: { routeId: OnboardingRouteId }) {
@@ -54,7 +53,16 @@ export function OnboardingFrame({ step, children, ready, busy = false, message, 
 }) {
   const onboarding = useOnboarding();
   const index = guidedSteps.indexOf(step);
-  const disabled = busy || onboarding.completing;
+  const disabled = busy || onboarding.moving || onboarding.completing;
+  const [showProgress, setShowProgress] = useState(false);
+  useEffect(() => {
+    if (!disabled) {
+      setShowProgress(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowProgress(true), 400);
+    return () => window.clearTimeout(timer);
+  }, [disabled]);
   return <main className="app-shell application-shell-v2 onboarding-guided">
     <div className="shell-top-region onboarding-guided-top">
         <ShellHeader linkedBrand={false} />
@@ -71,8 +79,9 @@ export function OnboardingFrame({ step, children, ready, busy = false, message, 
     </div>
     <nav className="onboarding-bottom-navigation" aria-label="Navegación del tour">
       <div>{index > 0 ? <Button disabled={disabled} icon="arrowLeft" onClick={() => void onboarding.moveTo(guidedSteps[index - 1])}>Anterior</Button> : null}</div>
-      <Button disabled={disabled || !ready} tone="primary" icon={step === "contacts" ? "check" : "arrowRight"} onClick={onNext}>
-        {disabled ? "Guardando..." : step === "contacts" ? "Empezar!" : "Siguiente"}
+      <Button disabled={disabled || !ready} aria-busy={disabled} data-progress={disabled && showProgress} tone="primary"
+        icon={disabled && showProgress ? "sync" : step === "contacts" ? "check" : "arrowRight"} onClick={onNext}>
+        {step === "contacts" ? "Empezar!" : "Siguiente"}
       </Button>
     </nav>
   </main>;
