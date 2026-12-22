@@ -63,7 +63,8 @@ test("la navegación pública conecta Términos, Privacidad y Contacto", () => {
   assert.match(links, /href="\/terminos">Términos/);
   assert.match(links, /href="\/privacidad">Privacidad/);
   assert.match(links, /href="\/contacto">Contacto/);
-  assert.match(source("../components/AuthGate.tsx"), /<PublicSiteLinks \/>/);
+  assert.match(source("../components/AuthGate.tsx"), /<LandingFrame access/);
+  assert.match(source("../components/LandingFrame.tsx"), /<PublicSiteLinks \/>/);
   assert.match(source("../components/PublicContactPage.tsx"), /<PublicSiteLinks \/>/);
 });
 

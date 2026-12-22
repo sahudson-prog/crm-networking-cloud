@@ -166,8 +166,8 @@ test('P2: permission errors are unavailable and reconciliation retains pending b
 });
 
 test('login distinguishes ON/OFF/unknown and preserves existing sign in', () => {
-  assert.match(publicRegistrationLoginMessage({ status: 'ready', enabled: true }), /crear tu cuenta o iniciar/);
-  assert.match(publicRegistrationLoginMessage({ status: 'ready', enabled: false }), /cerrado.*ya tienes acceso o una/);
+  assert.match(publicRegistrationLoginMessage({ status: 'ready', enabled: true }), /^Crea tu cuenta o entra si ya tienes una\.$/);
+  assert.match(publicRegistrationLoginMessage({ status: 'ready', enabled: false }), /^El registro está cerrado por ahora\. Si ya tienes cuenta o una invitación vigente, puedes entrar\.$/);
   for (const status of ['checking', 'unavailable']) {
     assert.match(publicRegistrationLoginMessage({ status, enabled: false }), /puedes iniciar/);
     assert.doesNotMatch(publicRegistrationLoginMessage({ status, enabled: false }), /^El registro libre está (disponible|cerrado)/);

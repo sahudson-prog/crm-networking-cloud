@@ -8,11 +8,10 @@ import * as ts from "typescript";
 
 const require = createRequire(import.meta.url);
 const lockupPaths = [
-  "AuthGate.tsx",
+  "LandingFrame.tsx",
   "LegalAcceptanceGate.tsx",
   "OnboardingRoutePage.tsx",
   "PublicContactPage.tsx",
-  "PublicLanding.tsx",
   "ShellHeader.tsx"
 ];
 

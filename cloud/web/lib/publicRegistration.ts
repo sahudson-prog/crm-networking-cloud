@@ -146,6 +146,6 @@ export function publicRegistrationLoginMessage(state: PublicRegistrationAvailabi
   if (state.status === "checking") return "Consultando disponibilidad del registro. Si ya tienes acceso, puedes iniciar sesión.";
   if (state.status === "unavailable") return "No pudimos confirmar si el registro libre está disponible. Si ya tienes acceso, puedes iniciar sesión.";
   return state.enabled
-    ? "El registro libre está disponible. Puedes crear tu cuenta o iniciar sesión si ya tienes acceso."
-    : "El registro libre está cerrado. Si ya tienes acceso o una invitación vigente, puedes continuar.";
+    ? "Crea tu cuenta o entra si ya tienes una."
+    : "El registro está cerrado por ahora. Si ya tienes cuenta o una invitación vigente, puedes entrar.";
 }

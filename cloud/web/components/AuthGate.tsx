@@ -3,12 +3,13 @@ import { ViewSkeleton } from "./ui/ViewSkeleton";
 
 import { cloneElement, isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { PublicSiteLinks } from "./PublicSiteLinks";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { LandingFrame } from "./LandingFrame";
 import { PublicRegistrationMessage } from "./PublicRegistrationStatus";
 import { supabase, supabaseConfigError } from "../lib/supabaseClient";
 import type { Session } from "@supabase/supabase-js";
 import { Button } from "./ui/Button";
-import { BRAND_ACCESSIBLE_NAME, BrandBetaWordmark } from "./ui/BrandBetaWordmark";
 import { ProviderIcon } from "./ui/ProviderIcon";
 import {
   applyAccessRevalidationResult,
@@ -321,99 +322,88 @@ export function AuthGate({ children, publicLanding }: { children: ReactNode; pub
   if (!session) {
     if (publicLanding) return publicLanding;
     return (
-      <main className="auth-landing">
-        <div aria-hidden="true" className="auth-landing-background" />
-        <section aria-labelledby="auth-landing-title" className="auth-landing-content">
-          <div aria-label={BRAND_ACCESSIBLE_NAME} className="auth-brand-lockup">
-            <img aria-hidden="true" src="/brand/coffeecito-isotipo.svg" />
-            <BrandBetaWordmark className="auth-brand-wordmark" />
-          </div>
-          <div className="auth-landing-copy">
-            <h1 id="auth-landing-title">Networking simple, estructurado y orientado a resultados.</h1>
-            <p>
-              Coffeecito te ayuda a organizar tus contactos, dar seguimiento a tus relaciones y avanzar hacia tus
-              objetivos profesionales.
-            </p>
-          </div>
-          <div className="auth-entry-panel">
-            <PublicRegistrationMessage />
-            {supabaseConfigError ? (
-              <div className="banner auth-config-banner">
-                <strong>Falta conectar Supabase.</strong>
-                <br />
-                Crea el archivo <code>.env.local</code> con la URL del proyecto y la anon key publica. Despues reinicia
-                esta app web.
-              </div>
-            ) : null}
-            {!supabaseConfigError ? (
-              <div className="auth-entry-actions">
+      <LandingFrame access headerAction={<Link className="access-back" href="/"><ArrowLeft size={18} aria-hidden="true" /> Volver</Link>}>
+        <section className="auth-entry-panel" aria-labelledby="access-title">
+          <h2 id="access-title">Entra a Coffeecito</h2>
+          <PublicRegistrationMessage />
+          {supabaseConfigError ? (
+            <div className="banner auth-config-banner">
+              <strong>Falta conectar Supabase.</strong>
+              <br />
+              Crea el archivo <code>.env.local</code> con la URL del proyecto y la anon key publica. Despues reinicia
+              esta app web.
+            </div>
+          ) : null}
+          {!supabaseConfigError ? (
+            <div className="auth-entry-actions">
+              <div className="access-consent">
                 <LegalAcceptanceCheckbox
                   checked={legalIntentChecked}
                   id="pre-auth-legal-acceptance"
                   onChange={updateLegalIntent}
                 />
-                <button
-                  className="button primary auth-google-button"
-                  disabled={signingInWithGoogle || !legalIntentChecked}
-                  onClick={signInWithGoogle}
-                  type="button"
-                >
-                  <ProviderIcon name="google" />
-                  <span>{signingInWithGoogle ? "Abriendo Google..." : "Continuar con Google"}</span>
-                </button>
-                {message ? <span className="meta auth-entry-message">{message}</span> : null}
-                {legalIntentChecked ? (
-                  <details className="auth-email-fallback">
-                    <summary>Continuar con email</summary>
-                    <form onSubmit={signIn} className="grid" style={{ marginTop: 12 }}>
-                      <input
-                        className="search"
-                        type="email"
-                        required
-                        placeholder="tu correo"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                      />
-                      {TURNSTILE_SITE_KEY ? (
-                        <TurnstileWidget
-                          key={turnstileResetKey}
-                          onError={handleCaptchaError}
-                          onExpired={handleCaptchaExpired}
-                          onResolved={handleCaptchaResolved}
-                          siteKey={TURNSTILE_SITE_KEY}
-                        />
-                      ) : (
-                        <span className="auth-captcha-message">{captchaStatusMessage("not_configured")}</span>
-                      )}
-                      <button
-                        className="button secondary"
-                        disabled={!canSubmitPasswordlessEmail({
-                          captchaStatus,
-                          captchaToken,
-                          siteKey: TURNSTILE_SITE_KEY
-                        })}
-                        type="submit"
-                      >
-                        Enviar link de acceso
-                      </button>
-                      {TURNSTILE_SITE_KEY && captchaStatus !== "resolved" ? (
-                        <span className="auth-captcha-message">{captchaStatusMessage(captchaStatus)}</span>
-                      ) : null}
-                    </form>
-                  </details>
-                ) : (
-                  <div className="auth-email-fallback">
-                    <button aria-disabled="true" className="auth-email-fallback-disabled" disabled type="button">
-                      Continuar con email
-                    </button>
-                  </div>
-                )}
+                <p className="access-hint" aria-hidden={legalIntentChecked}>Acepta los términos para continuar.</p>
               </div>
-            ) : null}
-          </div>
-          <PublicSiteLinks />
+              <button
+                className="button primary auth-google-button"
+                disabled={signingInWithGoogle || !legalIntentChecked}
+                onClick={signInWithGoogle}
+                type="button"
+              >
+                <ProviderIcon name="google" />
+                <span>{signingInWithGoogle ? "Abriendo Google..." : "Continuar con Google"}</span>
+              </button>
+              {message ? <span className="meta auth-entry-message">{message}</span> : null}
+              {legalIntentChecked ? (
+                <details className="auth-email-fallback">
+                  <summary>Continuar con email</summary>
+                  <form onSubmit={signIn} className="grid" style={{ marginTop: 12 }}>
+                    <input
+                      className="search"
+                      type="email"
+                      required
+                      placeholder="tu correo"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                    />
+                    {TURNSTILE_SITE_KEY ? (
+                      <TurnstileWidget
+                        key={turnstileResetKey}
+                        onError={handleCaptchaError}
+                        onExpired={handleCaptchaExpired}
+                        onResolved={handleCaptchaResolved}
+                        siteKey={TURNSTILE_SITE_KEY}
+                      />
+                    ) : (
+                      <span className="auth-captcha-message">{captchaStatusMessage("not_configured")}</span>
+                    )}
+                    <button
+                      className="button secondary"
+                      disabled={!canSubmitPasswordlessEmail({
+                        captchaStatus,
+                        captchaToken,
+                        siteKey: TURNSTILE_SITE_KEY
+                      })}
+                      type="submit"
+                    >
+                      Enviar link de acceso
+                    </button>
+                    {TURNSTILE_SITE_KEY && captchaStatus !== "resolved" ? (
+                      <span className="auth-captcha-message">{captchaStatusMessage(captchaStatus)}</span>
+                    ) : null}
+                  </form>
+                </details>
+              ) : (
+                <div className="auth-email-fallback">
+                  <button aria-disabled="true" className="auth-email-fallback-disabled" disabled type="button">
+                    Continuar con email
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
-      </main>
+      </LandingFrame>
     );
   }
 

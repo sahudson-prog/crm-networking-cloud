@@ -44,10 +44,15 @@ async function main() {
     for (const scenario of ['on', 'off', 'error']) {
       await page.evaluate(() => sessionStorage.clear());
       await goto('login', scenario);
-      await page.getByRole('status').filter({ hasText: scenario === 'on' ? 'Puedes crear tu cuenta' : scenario === 'off' ? 'registro libre está cerrado' : 'No pudimos confirmar' }).waitFor();
+      await page.getByRole('status').filter({ hasText: scenario === 'on' ? 'Crea tu cuenta o entra' : scenario === 'off' ? 'registro está cerrado por ahora' : 'No pudimos confirmar' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Continuar con Google', exact: true }).isDisabled(), true);
       assert.equal(await page.getByRole('button', { name: 'Continuar con email', exact: true }).isDisabled(), true);
+      const google = page.getByRole('button', { name: 'Continuar con Google', exact: true });
+      const before = await google.boundingBox();
+      await page.getByText('Acepta los términos para continuar.').waitFor();
       await page.getByRole('checkbox').check();
+      assert.equal(await page.locator('.access-hint').isVisible(), false);
+      assert.deepEqual(await google.boundingBox(), before);
       assert.equal(await page.getByRole('button', { name: 'Continuar con Google', exact: true }).isEnabled(), true);
       await page.locator('summary').filter({ hasText: 'Continuar con email' }).waitFor();
       assert.equal(await page.getByText('Private fixture must remain unmounted').count(), 0);
