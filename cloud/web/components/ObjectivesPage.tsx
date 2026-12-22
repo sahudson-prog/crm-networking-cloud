@@ -19,7 +19,7 @@ import { EmptyValue } from "./ui/EmptyValue";
 import { ViewSkeleton } from "./ui/ViewSkeleton";
 import { OperationStatus } from "./ui/OperationStatus";
 import { Icon } from "./ui/Icon";
-import { NetworkingCyclePanel, type EditCycle } from "./NetworkingCyclePanel";
+import { NetworkingCyclePanel } from "./NetworkingCyclePanel";
 import { OpportunityBoard } from "./OpportunityBoard";
 import { OpportunityEditor, type OpportunityEditorRequest } from "./OpportunityEditor";
 import { peekSharedView } from "../lib/indicatorReads";
@@ -36,8 +36,7 @@ const emptyDraft: ObjectiveEditorInput = {
   isActive: true
 };
 
-export function ObjectivesPage({ onEditCycle, onboardingCoach, onCycleReadyChange, showOpportunities = true }: {
-  onEditCycle?: EditCycle;
+export function ObjectivesPage({ onboardingCoach, onCycleReadyChange, showOpportunities = true }: {
   onboardingCoach?: ReactNode;
   onCycleReadyChange?: (ready: boolean) => void;
   showOpportunities?: boolean;
@@ -171,7 +170,7 @@ export function ObjectivesPage({ onEditCycle, onboardingCoach, onCycleReadyChang
     <>
     <div className={`objectives-page ${onboardingCoach ? "onboarding-objectives-page" : ""} ${showOpportunities ? "" : "structural-view"}`}>
       {onboardingCoach ? <div className="objectives-onboarding-coach">{onboardingCoach}</div> : null}
-      <NetworkingCyclePanel mode={showOpportunities ? "standard" : "objectives"} onEditCycle={onEditCycle} onReadyChange={setCycleReady} onLoadingChange={setCycleLoading}
+      <NetworkingCyclePanel mode={showOpportunities ? "standard" : "objectives"} onReadyChange={setCycleReady} onLoadingChange={setCycleLoading}
         title={showOpportunities ? "Mi objetivo" : "Mis objetivos"} className={showOpportunities ? "" : "panel functional-block"}
         onCycleChange={() => { void loadObjectives(); setOpportunityRevision((value) => value + 1); }} />
       {cycleLoading && !cycleReady ? <section className="panel functional-block">

@@ -27,10 +27,7 @@ const futurePlans: Array<{ code: FutureNetworkingPlan; label: string }> = [
   { code: "PERSONAL_BRAND", label: "Posicionamiento o marca personal" }
 ];
 
-export type EditCycle = (original: NetworkingCycle, changes: Pick<NetworkingCycle, "cycle_name" | "started_on" | "started_at">) => Promise<void>;
-
-export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange, onLoadingChange, title = "Mi objetivo", className = "", mode = "standard" }: {
-  onEditCycle?: EditCycle;
+export function NetworkingCyclePanel({ onReadyChange, onCycleChange, onLoadingChange, title = "Mi objetivo", className = "", mode = "standard" }: {
   onReadyChange?: (ready: boolean) => void;
   onCycleChange?: () => void;
   onLoadingChange?: (loading: boolean) => void;
@@ -62,9 +59,6 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
   const [start, setStart] = useState(() => localDateTimeValue().slice(0, 10));
   const [resetStatus, setResetStatus] = useState(false);
   const [clearFocus, setClearFocus] = useState(false);
-  const [editing, setEditing] = useState<NetworkingCycle | null>(null);
-  const startPending = useRef(false);
-  const policyVersion = useRef(0);
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState(false);
   const [end, setEnd] = useState(() => localDateTimeValue().slice(0, 16));
@@ -84,8 +78,6 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
   const ready = Boolean(active?.started_at && !stale);
   const hasHistory = cycles.some((cycle) => cycle.status === "closed");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const startZone = editing?.timezone_name || timezone;
-  const nameError = editing && (!name.trim() || name.trim().length > 120) ? "Escribe un nombre de hasta 120 caracteres." : "";
   const displayName = active?.cycle_name || "Búsqueda laboral";
   const activeStart = showActiveBanner && active?.started_at
     ? cycleDay(active.started_at, active.timezone_name || "UTC") : null;
@@ -94,9 +86,9 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
       ? cycle.closed_at : latest, null);
   const lowerStart = !needsConfiguration && policy && (!previousClosedAt || Date.parse(policy.earliest_start) > Date.parse(previousClosedAt))
     ? policy.earliest_start : previousClosedAt;
-  const startMinimum = lowerStart ? localDateTimeValue(new Date(firstSelectableStartInstant(lowerStart)), startZone).slice(0, 10) : undefined;
+  const startMinimum = lowerStart ? localDateTimeValue(new Date(firstSelectableStartInstant(lowerStart)), timezone).slice(0, 10) : undefined;
   const validateStart = () => {
-    try { cycleStartFromDate(start, startZone, lowerStart); return ""; }
+    try { cycleStartFromDate(start, timezone, lowerStart); return ""; }
     catch (cause) { return cause instanceof Error ? cause.message : "Selecciona una fecha válida."; }
   };
   const startDateError = startFieldError || validateStart();
@@ -114,20 +106,10 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
   useEffect(() => { if (creating && !createDialog.current?.open) createDialog.current?.showModal(); }, [creating]);
   useEffect(() => { if (closing && !closeDialog.current?.open) closeDialog.current?.showModal(); }, [closing]);
 
-  function openCreate() { openStartDialog(null); }
-
-  function openStartDialog(original: NetworkingCycle | null) {
-    const zone = original?.timezone_name || timezone;
-    const version = ++policyVersion.current;
-    setEditing(original);
+  function openCreate() {
     setPolicy(null);
-    void readHistoryPolicy(zone).then(value => {
-      if (version === policyVersion.current) setPolicy(value);
-    }).catch(cause => {
-      if (version === policyVersion.current) setError(messageFor(cause));
-    });
-    if (original) setName(original.cycle_name ?? "");
-    setStart(localDateTimeValue(original?.started_at ? new Date(original.started_at) : new Date(), zone).slice(0, 10));
+    void readHistoryPolicy(timezone).then(setPolicy).catch(cause => setError(messageFor(cause)));
+    setStart(localDateTimeValue().slice(0, 10));
     setResetStatus(false);
     setClearFocus(false);
     setError("");
@@ -204,38 +186,22 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
     }
   }
 
-  async function saveProcess() {
-    if (startPending.current || working || stale || !name.trim() || nameError) return;
+  async function createOrConfigure() {
     const invalid = validateStart();
     if (invalid || !policy) { setStartFieldError(invalid || "Espera a que se cargue el límite vigente."); return; }
-    startPending.current = true;
     setWorking(true);
     setError("");
     setStartFieldError("");
     try {
-      const resolvedStart = cycleStartFromDate(start, startZone, lowerStart);
-      if (editing) {
-        if (!onEditCycle) return;
-        if (!editing.started_at || active?.id !== editing.id || active.started_at !== editing.started_at
-          || active.cycle_name !== editing.cycle_name || active.timezone_name !== editing.timezone_name) {
-          setError("El proceso cambió. Cierra y vuelve a abrir el diálogo.");
-          return;
-        }
-        const originalDay = cycleDay(editing.started_at, startZone).date;
-        await onEditCycle(editing, {
-          cycle_name: name.trim(), started_on: start,
-          started_at: start === originalDay ? editing.started_at : resolvedStart.startedAt
-        });
-      } else {
-        await startNetworkingCycle({
-          requestId: requestId.current, name, localStart: resolvedStart.localStart,
-          repeatedTimeChoice: resolvedStart.repeatedTimeChoice,
-          resetStatus: needsConfiguration ? false : resetStatus,
-          clearFocus: needsConfiguration ? false : clearFocus,
-          legacyCycleId: needsConfiguration ? active?.id : undefined
-        });
-        requestId.current = crypto.randomUUID();
-      }
+      const resolvedStart = cycleStartFromDate(start, timezone, lowerStart);
+      await startNetworkingCycle({
+        requestId: requestId.current, name, localStart: resolvedStart.localStart,
+        repeatedTimeChoice: resolvedStart.repeatedTimeChoice,
+        resetStatus: needsConfiguration ? false : resetStatus,
+        clearFocus: needsConfiguration ? false : clearFocus,
+        legacyCycleId: needsConfiguration ? active?.id : undefined
+      });
+      requestId.current = crypto.randomUUID();
       createDialog.current?.close();
       await load();
       onCycleChange?.();
@@ -246,7 +212,6 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
         setError(messageFor(cause));
       }
     } finally {
-      startPending.current = false;
       setWorking(false);
     }
   }
@@ -324,9 +289,6 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="priority-context-menu" align="end" sideOffset={6} collisionPadding={8}>
-                  {(onEditCycle || process.env.NODE_ENV === "development") && (
-                    <Menu.Item className="priority-context-item" disabled={loading} onSelect={() => openStartDialog(active)}>Editar</Menu.Item>
-                  )}
                   <Menu.Item className="priority-context-item" onSelect={openClose}>Finalizar proceso</Menu.Item>
                 </Menu.Content>
               </Menu.Portal>
@@ -390,40 +352,32 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
       {!creating && !closing && error ? <p className="form-error" role="alert">{error} <Button disabled={loading} onClick={() => void load()}>Reintentar</Button></p> : null}
       {creating ? (
         <dialog ref={createDialog} className="modal-card networking-process-dialog" aria-labelledby="create-process-title"
-          onCancel={(event) => { if (working) event.preventDefault(); }} onClose={() => {
-            policyVersion.current++;
-            if (editing) setName(suggestedName());
-            setCreating(false);
-            setEditing(null);
-          }}>
+          onCancel={(event) => { if (working) event.preventDefault(); }} onClose={() => setCreating(false)}>
           <header className="modal-head">
-            <h2 id="create-process-title">{editing ? "Editar proceso" : needsConfiguration ? "Completar proceso" : "Comenzar proceso"}</h2>
+            <h2 id="create-process-title">{needsConfiguration ? "Completar proceso" : "Comenzar proceso"}</h2>
             <Button icon="close" square aria-label="Cerrar diálogo" disabled={working} onClick={() => createDialog.current?.close()} />
           </header>
-          <p>{editing
-            ? onEditCycle ? "Actualiza el nombre o la fecha de inicio de tu búsqueda laboral." : "Vista previa de DEV. La edición aún no se puede guardar."
-            : needsConfiguration
+          <p>{needsConfiguration
             ? "Este proceso conserva tus Prioridades. Su fecha de inicio aún es desconocida."
             : "Define el inicio de tu búsqueda laboral."}</p>
           <div className="networking-cycle-form">
             <label className="field"><span>Nombre del proceso</span>
-              <input maxLength={120} aria-invalid={Boolean(nameError)} disabled={working} value={name} onChange={(event) => setName(event.target.value)} />
+              <input maxLength={120} disabled={working} value={name} onChange={(event) => setName(event.target.value)} />
             </label>
-            {nameError && <small className="form-error" role="alert">{nameError}</small>}
             <label className="field"><span>Fecha de inicio</span>
               <input type="date" disabled={working} min={startMinimum}
-                max={localDateTimeValue(new Date(), startZone).slice(0, 10)} value={start}
+                max={localDateTimeValue(new Date(), timezone).slice(0, 10)} value={start}
                 aria-invalid={Boolean(startDateError)}
                 aria-describedby={[previousClosedAt ? "start-boundary-help" : "", startDateError ? "start-boundary-error" : ""].filter(Boolean).join(" ") || undefined}
                 onChange={(event) => { setStart(event.target.value); setStartFieldError(""); }} />
             </label>
             {policy ? <small>{needsConfiguration ? `La importación histórica tiene un máximo de ${policy.max_months} meses.` : `Puedes elegir una fecha de hasta ${policy.max_months} meses atrás.`}</small> : <ViewSkeleton kind="inline" label="Límite de fecha" />}
             {needsConfiguration ? <small>Este proceso existente admite su inicio real, aunque sea anterior al límite de importación.</small> : null}
-            {previousClosedAt ? <small id="start-boundary-help">Cierre anterior: {formatDate(previousClosedAt, startZone)}.
+            {previousClosedAt ? <small id="start-boundary-help">Cierre anterior: {formatDate(previousClosedAt, timezone)}.
               Puedes iniciar otro proceso el mismo día; su inicio respetará el cierre anterior.</small> : null}
             {startDateError ? <small className="form-error" id="start-boundary-error" role="alert">{startDateError}</small> : null}
-            <small>Zona horaria: {startZone}. Puedes indicar un inicio anterior a tu uso de Coffeecito.</small>
-            {!editing && !needsConfiguration && hasHistory ? (
+            <small>Zona horaria: {timezone}. Puedes indicar un inicio anterior a tu uso de Coffeecito.</small>
+            {!needsConfiguration && hasHistory ? (
               <div className="networking-cycle-options">
                 <label><input type="checkbox" checked={resetStatus} disabled={working}
                   onChange={(event) => setResetStatus(event.target.checked)} /> Reiniciar estados a Pendiente</label>
@@ -436,8 +390,8 @@ export function NetworkingCyclePanel({ onEditCycle, onReadyChange, onCycleChange
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           <footer className="modal-actions">
             <Button disabled={working} onClick={() => createDialog.current?.close()}>Cancelar</Button>
-            <Button disabled={working || stale || !policy || Boolean(startDateError) || !name.trim() || Boolean(nameError) || Boolean(editing && !onEditCycle)} tone="primary" onClick={() => void saveProcess()}>
-              {working ? "Guardando..." : editing ? "Guardar" : needsConfiguration ? "Completar proceso" : "Comenzar proceso"}
+            <Button disabled={working || stale || !policy || Boolean(startDateError) || !name.trim()} tone="primary" onClick={() => void createOrConfigure()}>
+              {working ? "Guardando..." : needsConfiguration ? "Completar proceso" : "Comenzar proceso"}
             </Button>
           </footer>
         </dialog>

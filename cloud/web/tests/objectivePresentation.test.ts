@@ -44,15 +44,3 @@ test("compact active cards share styles without overriding glow in onboarding", 
   assert.match(panel, /onClick=\{\(\) => void changeNotice\("BUSINESS_DEVELOPMENT"\)\}/);
   assert.match(panel, /onClick=\{\(\) => void changeNotice\("PERSONAL_BRAND"\)\}/);
 });
-
-test("Editar comparte el diálogo y no usa inicio ni cierre para guardar", () => {
-  const panel = source("../components/NetworkingCyclePanel.tsx");
-  assert.equal(panel.match(/id="create-process-title"/g)?.length, 1);
-  assert.match(panel, /onSelect=\{\(\) => openStartDialog\(active\)\}>Editar/);
-  assert.match(panel, /editing && !onEditCycle/);
-  const edit = panel.split("if (editing) {")[1].split("} else {")[0];
-  assert.match(edit, /await onEditCycle\(editing,/);
-  assert.match(edit, /start === originalDay \? editing.started_at : resolvedStart.startedAt/);
-  assert.doesNotMatch(edit, /startNetworkingCycle|closeNetworkingCycle|resetStatus|clearFocus/);
-  assert.doesNotMatch(source("../app/objetivos/page.tsx"), /onEditCycle/);
-});
