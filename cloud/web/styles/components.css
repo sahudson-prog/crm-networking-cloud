@@ -62,6 +62,8 @@
   font-size: 11px;
 }
 
+.onboarding-brand-lockup .brand-beta-wordmark { justify-items: start; }
+
 .onboarding-brand-lockup .brand-beta-mark {
   font-size: 10px;
 }
@@ -7165,7 +7167,7 @@ textarea::placeholder {
 }
 
 .onboarding-intro {
-  --onboarding-intro-body-size: 15px;
+  --onboarding-intro-body-size: 1.0625rem;
   --onboarding-intro-title-size: clamp(24px, 2.1vw, 32px);
   position: relative;
   z-index: 1;
@@ -7212,25 +7214,11 @@ textarea::placeholder {
   line-height: 1;
 }
 
-.onboarding-intro-copy {
-  display: grid;
-  gap: 12px;
-  max-width: 480px;
-}
-
-.onboarding-intro-copy h1 {
+.onboarding-intro-editorial h1 {
   margin: 0;
   color: var(--brand-espresso);
   font-size: var(--onboarding-intro-title-size);
   line-height: 1.05;
-}
-
-.onboarding-intro-copy p {
-  margin: 0;
-  max-width: 680px;
-  color: var(--brand-coffee);
-  font-size: 17px;
-  line-height: 1.55;
 }
 
 .onboarding-intro-slideshow-area {
@@ -7275,134 +7263,34 @@ textarea::placeholder {
 }
 
 .onboarding-intro-slide {
-  --onboarding-slide-background: none;
-  position: relative;
   display: grid;
+  grid-template-rows: auto minmax(4rem, 1fr) auto;
+  gap: clamp(12px, 2.4dvh, 24px);
   width: 100%;
-  min-height: clamp(300px, 75dvh, 540px);
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.onboarding-intro-slide-background,
-.onboarding-intro-slide-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.onboarding-intro-slide-background {
-  z-index: -2;
-  background-image: var(--onboarding-slide-background);
-  background-position: center;
-  background-size: cover;
-}
-
-.onboarding-intro-slide-overlay {
-  z-index: -1;
-  background:
-    linear-gradient(145deg, rgba(255, 253, 251, 0.94), rgba(250, 244, 236, 0.7)),
-    linear-gradient(0deg, rgba(227, 177, 140, 0.1), rgba(227, 177, 140, 0.1));
-}
-
-.onboarding-intro-slide-content {
-  display: grid;
-  align-content: center;
-  width: 100%;
-  padding: 46px clamp(28px, 4vw, 48px) 34px;
+  height: clamp(320px, 72dvh, 540px);
+  overflow-y: auto;
+  padding: 40px clamp(28px, 4vw, 48px) 34px;
   color: var(--brand-espresso);
 }
 
-.onboarding-intro-slide h2,
-.onboarding-intro-slide p {
-  margin: 0;
+/* Reserve the composition area until each illustration is ready. */
+.onboarding-intro-art {
+  border-radius: var(--crm-radius);
+  background: rgba(139, 90, 60, 0.045);
 }
 
 .onboarding-intro-slide h2 {
-  color: var(--brand-espresso);
-  letter-spacing: 0;
-}
-
-.onboarding-intro-slide-opening {
-  display: grid;
-  gap: 28px;
-}
-
-.onboarding-intro-slide-opening h2 {
-  max-width: 690px;
+  margin: 0;
   font-size: var(--onboarding-intro-title-size);
   line-height: 1.18;
+  font-weight: 900;
 }
 
-.onboarding-intro-slide-opening p {
-  max-width: 650px;
-  color: var(--brand-coffee);
-  font-size: var(--onboarding-intro-body-size);
-  line-height: 1.65;
-}
-
-.onboarding-intro-slide-benefits-content,
-.onboarding-intro-slide-practice-content {
-  display: grid;
-  gap: 24px;
-}
-
-.onboarding-intro-slide-benefits-content > h2,
-.onboarding-intro-slide-practice-content > h2 {
-  max-width: 650px;
-  font-size: var(--onboarding-intro-title-size);
-  line-height: 1.18;
-}
-
-.onboarding-intro-benefits {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+.onboarding-intro-slide p {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.onboarding-intro-benefits li {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-}
-
-.onboarding-intro-benefits h3 {
-  margin: 0;
-  color: var(--brand-espresso);
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.onboarding-intro-slide-benefits-content > p,
-.onboarding-intro-benefits p {
   color: var(--brand-coffee);
   font-size: var(--onboarding-intro-body-size);
-  line-height: 1.55;
-}
-
-.onboarding-intro-slide-practice-content > p {
-  max-width: 650px;
-  color: var(--brand-coffee);
-  font-size: var(--onboarding-intro-body-size);
-  line-height: 1.55;
-}
-
-.onboarding-intro-slide-final-content {
-  display: grid;
-  min-height: 100%;
-  place-items: center;
-  text-align: center;
-}
-
-.onboarding-intro-slide-final-content strong {
-  max-width: 620px;
-  color: var(--brand-espresso);
-  font-size: clamp(27px, 2.8vw, 38px);
-  line-height: 1.16;
+  line-height: 1.5;
 }
 
 .onboarding-intro-slide-navigation {
@@ -7436,10 +7324,16 @@ textarea::placeholder {
   outline-offset: 2px;
 }
 
+.onboarding-intro-slide-navigation .button:last-child {
+  background: var(--brand-warm-white);
+  border-color: rgba(139, 90, 60, 0.22);
+  box-shadow: 0 1px 4px rgba(65, 38, 22, 0.06);
+}
+
 .onboarding-intro-slide-navigation .button.onboarding-intro-start {
   border-color: var(--brand-espresso);
   border-radius: 10px;
-  background: var(--brand-espresso);
+  background: var(--brand-coffee);
   color: var(--brand-warm-white);
 }
 
@@ -7458,7 +7352,7 @@ textarea::placeholder {
 .onboarding-intro-replay-exit .button {
   min-height: 28px;
   border-color: transparent;
-  background: transparent;
+  background: rgba(255, 253, 251, .82);
   color: var(--brand-coffee);
   font-size: 12px;
   font-weight: 600;
@@ -7467,7 +7361,7 @@ textarea::placeholder {
 
 .onboarding-intro-replay-exit .button:not(:disabled):hover {
   border-color: transparent;
-  background: transparent;
+  background: var(--brand-warm-white);
   color: var(--brand-espresso);
   transform: none;
 }
@@ -8589,11 +8483,8 @@ textarea::placeholder {
     padding-top: 0;
   }
 
-  .onboarding-intro-slide { min-height: clamp(230px, 43dvh, 460px); }
+  .onboarding-intro-slide { height: clamp(240px, calc(100dvh - 21rem), 460px); }
 
-  .onboarding-intro-copy {
-    max-width: 720px;
-  }
 }
 
 @media (max-width: 780px) {
@@ -8610,46 +8501,62 @@ textarea::placeholder {
   }
 
   .onboarding-intro-shell {
-    place-items: start stretch;
-    padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+    --intro-top: clamp(12px, 3dvh, 28px);
+    --intro-bottom: max(8px, env(safe-area-inset-bottom));
+    padding: var(--intro-top) 4.6vw var(--intro-bottom);
   }
 
   .onboarding-intro-background {
     background:
-      linear-gradient(rgba(250, 244, 236, 0.88), rgba(250, 244, 236, 0.88)),
+      linear-gradient(90deg, rgba(250, 244, 236, .96), rgba(250, 244, 236, .72) 64%, rgba(250, 244, 236, .26)),
       url("/brand/coffeecito-onboarding-bg.webp") 58% center / cover no-repeat;
   }
 
   .onboarding-intro {
-    margin: auto 0;
-    --onboarding-intro-body-size: .9375rem;
-    --onboarding-intro-title-size: clamp(1.25rem, 3dvh, 1.6875rem);
+    --onboarding-intro-title-size: clamp(1.25rem, min(7vw, 3.8dvh), 1.875rem);
+    --onboarding-intro-body-size: clamp(.9375rem, 4vw, 1.0625rem);
   }
 
-  .onboarding-intro-editorial, .onboarding-intro-copy { gap: 8px; }
-  .onboarding-brand-lockup img { width: 44px; }
-  .onboarding-brand-lockup > span { font-size: 24px; }
-  .onboarding-intro-copy p { font-size: 1rem; line-height: 1.35; }
-  .onboarding-intro-slideshow { width: 100%; backdrop-filter: blur(3px); }
-  .onboarding-intro-slide-content { padding: 20px 14px 14px; }
-  .onboarding-intro-slide-opening,
-  .onboarding-intro-slide-benefits-content,
-  .onboarding-intro-slide-practice-content,
-  .onboarding-intro-benefits { gap: 10px; }
-  .onboarding-intro-slide p { line-height: 1.35; }
+  /* Keep the header and actions still as the slide changes. */
+  .onboarding-intro-layout {
+    height: min(58rem, calc(100dvh - var(--intro-top) - var(--intro-bottom)));
+    grid-template-rows: auto minmax(16rem, 1fr);
+    gap: clamp(12px, 3.5dvh, 28px);
+  }
 
+  .onboarding-intro-editorial { gap: clamp(12px, 3.2dvh, 26px); }
+  .onboarding-brand-lockup img { width: clamp(42px, 7.5dvh, 64px); }
+  .onboarding-brand-lockup > span { font-size: var(--onboarding-intro-title-size); }
+  .onboarding-intro-slideshow-area, .onboarding-intro-slideshow {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  .onboarding-intro-swiper { min-height: 0; height: 100%; }
+  .onboarding-intro-slide {
+    height: 100%;
+    padding: clamp(18px, 4dvh, 34px) 5vw clamp(14px, 3.5dvh, 30px);
+  }
+  .onboarding-intro-replay-exit { padding-top: clamp(8px, 2.5dvh, 24px); }
   .onboarding-intro-slide-navigation {
-    padding: 8px;
-    gap: 8px;
-    align-items: stretch;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 4.6vw;
+    gap: 12px;
   }
+  .onboarding-intro-slide-navigation .button { width: 100%; min-height: 40px; }
+}
 
-  .onboarding-intro-slide-navigation .button {
-    width: 100%;
-  }
+@media (max-width: 780px) and (max-height: 700px) {
+  .onboarding-intro-shell { --intro-top: 10px; }
+  .onboarding-intro { --onboarding-intro-body-size: .875rem; }
+  .onboarding-intro-layout, .onboarding-intro-editorial { gap: 12px; }
+  .onboarding-intro-slide { padding-block: 18px 14px; gap: 12px; }
+  .onboarding-intro-slide-navigation { padding: 8px; gap: 8px; }
+  .onboarding-intro-replay-exit { padding-top: 0; }
+}
 
+@media (max-width: 780px) {
   .onboarding-contacts-view .contacts-filter-main {
     flex-wrap: wrap;
     overflow-x: visible;
@@ -9105,28 +9012,6 @@ code {
     justify-content: flex-start;
     flex-wrap: wrap;
   }
-}
-
-/* Short tutorial screens reserve separate rows for the slide and controls. */
-@media (max-width: 780px) and (max-height: 700px) {
-  .onboarding-intro-shell { padding: 8px 10px max(8px, env(safe-area-inset-bottom)); }
-  .onboarding-intro { --onboarding-intro-body-size: .875rem; }
-  .onboarding-intro-layout { gap: 8px; }
-  .onboarding-intro-editorial, .onboarding-intro-copy { gap: 4px; }
-  .onboarding-brand-lockup img { width: 34px; }
-  .onboarding-intro-copy p { font-size: .875rem; }
-  /* Swiper measures each slide before updating the wrapper on resize. */
-  .onboarding-intro-swiper .swiper-slide { align-self: flex-start; }
-  .onboarding-intro-slide { min-height: 0; }
-  .onboarding-intro-slide-content {
-    height: max(12rem, calc(100dvh - 16.5rem));
-    padding: 14px 10px 10px;
-    align-content: safe center;
-    overflow-y: auto;
-  }
-  .onboarding-intro-benefits, .onboarding-intro-slide-benefits-content { gap: 6px; }
-  .onboarding-intro-benefits h3 { font-size: .9375rem; }
-  .onboarding-intro-replay-exit { padding-top: 0; }
 }
 
 @media (max-width: 330px) {

@@ -169,12 +169,7 @@ function OnboardingIntro() {
               <img aria-hidden="true" src="/brand/coffeecito-isotipo.svg" />
               <BrandBetaWordmark />
             </div>
-            <div className="onboarding-intro-copy">
-              <h1 id="onboarding-intro-title">Simplifica y ordena tu networking.</h1>
-              <p>
-                Organiza tu red, mantén visibles tus relaciones y pendientes, y enfócate en las conversaciones que importan
-              </p>
-            </div>
+            <h1 id="onboarding-intro-title">Así funciona Coffeecito.</h1>
           </div>
           <OnboardingIntroSlides
             onExit={onboarding.replaying ? () => void onboarding.exit() : undefined}

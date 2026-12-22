@@ -173,38 +173,39 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
   const introStart = routeComponent.indexOf("function OnboardingIntro");
   const introEnd = routeComponent.indexOf("function OnboardingObjectivesStep", introStart);
   const introSource = routeComponent.slice(introStart, introEnd);
-  const slideCount = slidesSource.match(/<SwiperSlide>/g)?.length ?? 0;
+  const titles = Array.from(slidesSource.matchAll(/title: "([^"]+)"/g), match => match[1]);
   const navigationStart = slidesSource.indexOf('<div className="onboarding-intro-slide-navigation">');
   const navigationEnd = slidesSource.indexOf("</div>\n      </div>\n      {onExit", navigationStart);
   const primaryNavigation = slidesSource.slice(navigationStart, navigationEnd);
 
   assert.match(routeComponent, /<AuthGate>[\s\S]*routeId === "intro"[\s\S]*<OnboardingProvider>/);
   assert.match(introSource, /onboarding-intro-shell/);
-  assert.match(introSource, /Simplifica y ordena tu networking\./);
-  assert.match(introSource, /Organiza tu red, mantén visibles tus relaciones y pendientes, y enfócate en las conversaciones que importan/);
+  assert.ok(introSource.includes("Así funciona Coffeecito."));
+  assert.doesNotMatch(introSource, /Tus contactos, tus cafés y tus procesos de búsqueda/);
   assert.match(introSource, /onboarding-intro-background/);
   assert.match(styles, /url\("\/brand\/coffeecito-onboarding-bg\.webp"\)/);
   assert.match(styles, /\.onboarding-intro-layout \{[\s\S]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 3fr\)/);
   assert.match(styles, /@media \(max-width: 920px\) \{[\s\S]*\.onboarding-intro-layout \{[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(introSource, /<OnboardingIntroSlides/);
-  assert.equal(slideCount, 4);
+  assert.deepEqual(titles, [
+    "Tus contactos, en un tablero.",
+    "Cada conversación y café, anotado en el historial del contacto.",
+    "Planifica tus próximos cafés con propósito.",
+    "Registra tus oportunidades, etapa por etapa."
+  ]);
+  assert.deepEqual(Array.from(slidesSource.matchAll(/description: "([^"]+)"/g), match => match[1]), [
+    "Importa tus contactos y gestiónalos como tarjetas, según el estado de la conversación.",
+    "Qué conversaron, qué te ofreció, qué quedaron de verse. No se te pierde nada.",
+    "Coffeecito te sugiere los próximos contactos y te avisa los compromisos y acciones pendientes.",
+    "Coffeecito se ocupa de ordenar y de llegar al objetivo. Tú, de los cafés y la conversación."
+  ]);
+  assert.ok(slidesSource.includes("slides.map(({ title, description })"));
+  assert.match(slidesSource, /<h2>\{title\}<\/h2>\s*<div className="onboarding-intro-art" aria-hidden="true" \/>\s*<p>\{description\}<\/p>/);
+  assert.ok(slidesSource.includes("activeIndex < slides.length - 1"));
   assert.match(slidesSource, /pagination=\{\{ type: "progressbar" \}\}/);
   assert.match(slidesSource, />\s*Anterior\s*</);
   assert.match(slidesSource, />\s*Siguiente\s*</);
   assert.doesNotMatch(slidesSource, /Diapositiva \$\{activeIndex \+ 1\} de/);
-  assert.match(slidesSource, /Hay un diamante en bruto en tu red\./);
-  assert.match(slidesSource, /Tus contactos pueden ser el punto de partida de tu próximo trabajo, negocio o marca profesional\./);
-  assert.match(slidesSource, /Una red bien cultivada abre oportunidades\./);
-  assert.match(slidesSource, /Encontrar tu próximo trabajo:/);
-  assert.match(slidesSource, /Generar nuevos negocios:/);
-  assert.match(slidesSource, /Fortalecer tu posicionamiento:/);
-  assert.match(slidesSource, /<ul className="onboarding-intro-benefits">/);
-  assert.equal((slidesSource.match(/<li>/g) ?? []).length, 3);
-  assert.doesNotMatch(slidesSource, /7x|benchmarks|onboarding-intro-questions/);
-  assert.match(slidesSource, /Que organizar tu red no te quite tiempo para conectar\./);
-  assert.match(slidesSource, /Coffeecito se encarga de la gestión\. Tú del café y la conversación\./);
-  assert.match(slidesSource, /onboarding-intro-slide-final-content/);
-  assert.equal(slidesSource.match(/Coffeecito se encarga de la gestión\. Tú del café y la conversación\./g)?.length, 1);
   assert.doesNotMatch(slidesSource, /52% vs 35%|5,2% vs 3,1%|Ashby|Pinpoint|job boards|Para eso está Coffeecito/);
   assert.doesNotMatch(slidesSource, /autoplay/i);
   assert.doesNotMatch(routeComponent, /onboarding-flow|Define tus objetivos|Activa tus próximas conversaciones/);
@@ -216,10 +217,8 @@ test("la intro es privada pero no monta Shell ni Coach", () => {
   assert.match(slidesSource, /<div className="onboarding-intro-replay-exit">[\s\S]*<Button onClick=\{onExit\} tone="ghost">Salir del tutorial<\/Button>/);
   assert.doesNotMatch(introSource, /Ahora no|onboarding\.defer|onboarding-intro-actions/);
   assert.doesNotMatch(introSource, /Comenzar recorrido/);
-  assert.match(styles, /--onboarding-intro-title-size: clamp\(24px, 2\.1vw, 32px\)/);
-  assert.match(styles, /--onboarding-intro-body-size: 15px/);
-  assert.match(styles, /\.onboarding-intro-slide-final-content \{[\s\S]*place-items: center[\s\S]*text-align: center/);
-  assert.match(styles, /\.onboarding-intro-slide-navigation \.button\.onboarding-intro-start \{[\s\S]*background: var\(--brand-espresso\)[\s\S]*color: var\(--brand-warm-white\)/);
+  assert.ok(styles.includes(".onboarding-intro-art {"));
+  assert.match(styles, /\.onboarding-intro-slide-navigation \.button\.onboarding-intro-start \{[\s\S]*background: var\(--brand-coffee\)[\s\S]*color: var\(--brand-warm-white\)/);
   assert.match(styles, /\.onboarding-intro-replay-exit \{[\s\S]*justify-content: center/);
   assert.match(styles, /\.onboarding-intro-slide-navigation \{[\s\S]*display: grid;[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.doesNotMatch(styles, /onboarding-intro-actions|onboarding-intro-defer|onboarding-intro-closing/);
@@ -539,7 +538,7 @@ test("copy nuevo exacto, intro conservada y sin fecha duplicada", () => {
  const fields=source("../components/StartingPointFields.tsx");
  assert.doesNotMatch(fields,/type="date"/);
  assert.match(fields,/Tu punto de partida quedó guardado/);
- assert.match(source("../components/OnboardingIntroSlides.tsx"),/Hay un diamante en bruto en tu red/);
+ assert.match(source("../components/OnboardingIntroSlides.tsx"),/Tus contactos, en un tablero/);
 });
 
 function source(path: string) {
