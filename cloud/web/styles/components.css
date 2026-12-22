@@ -9107,6 +9107,28 @@ code {
   }
 }
 
+/* Short tutorial screens reserve separate rows for the slide and controls. */
+@media (max-width: 780px) and (max-height: 700px) {
+  .onboarding-intro-shell { padding: 8px 10px max(8px, env(safe-area-inset-bottom)); }
+  .onboarding-intro { --onboarding-intro-body-size: .875rem; }
+  .onboarding-intro-layout { gap: 8px; }
+  .onboarding-intro-editorial, .onboarding-intro-copy { gap: 4px; }
+  .onboarding-brand-lockup img { width: 34px; }
+  .onboarding-intro-copy p { font-size: .875rem; }
+  /* Swiper measures each slide before updating the wrapper on resize. */
+  .onboarding-intro-swiper .swiper-slide { align-self: flex-start; }
+  .onboarding-intro-slide { min-height: 0; }
+  .onboarding-intro-slide-content {
+    height: max(12rem, calc(100dvh - 16.5rem));
+    padding: 14px 10px 10px;
+    align-content: safe center;
+    overflow-y: auto;
+  }
+  .onboarding-intro-benefits, .onboarding-intro-slide-benefits-content { gap: 6px; }
+  .onboarding-intro-benefits h3 { font-size: .9375rem; }
+  .onboarding-intro-replay-exit { padding-top: 0; }
+}
+
 @media (max-width: 330px) {
   .topbar {
     column-gap: 6px;
