@@ -76,10 +76,31 @@
 .onboarding-contacts-board .contacts-status-board { grid-template-columns: repeat(5, minmax(0, 1fr)); min-width: 0; }
 .onboarding-contacts-board .contacts-status-column { min-width: 0; }
 .onboarding-contacts-board .contacts-status-scroll { height: 292px; min-height: 292px; max-height: 292px; overflow-y: auto; }
+@media (min-width: 280px) and (max-width: 780px) {
+  .onboarding-guided .coach-module.mode-onboarding {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .onboarding-guided .coach-bot { width: 48px; height: 52px; }
+  .onboarding-guided .coach-onboarding-bubble { padding: 10px 12px; overflow-wrap: anywhere; }
+  .onboarding-guided .coach-module .coach-onboarding-bubble::before {
+    left: -13px;
+    top: 15px;
+    border: 10px solid transparent;
+    border-left: 0;
+    border-right: 13px solid var(--crm-border);
+  }
+  .onboarding-guided .coach-module .coach-onboarding-bubble::after {
+    left: -11px;
+    top: 17px;
+    border: 8px solid transparent;
+    border-left: 0;
+    border-right: 12px solid var(--crm-surface);
+  }
+}
 @media (max-width: 760px) {
   .onboarding-guided-body { gap: 12px; padding-block: 6px; }
-  .onboarding-guided .coach-bot { width: 48px; height: 52px; }
-  .onboarding-guided .coach-onboarding-bubble { padding: 10px 12px; }
+  .onboarding-guided .coach-onboarding-bubble { overflow-wrap: anywhere; }
   .onboarding-guided .coach-onboarding-content { font-size: .9375rem; line-height: 1.4; }
   .onboarding-contacts-list .contacts-empty-state { padding: 16px 8px; }
   .onboarding-contacts-board .contacts-status-scroll {
